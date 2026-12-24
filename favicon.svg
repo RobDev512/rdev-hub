@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <linearGradient id="hubRing" x1="12" y1="12" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22d3ee" />
+      <stop offset="50%" stop-color="#6366f1" />
+      <stop offset="100%" stop-color="#a855f7" />
+    </linearGradient>
+    <linearGradient id="gemStar" x1="28" y1="24" x2="92" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="48%" stop-color="#818cf8" />
+      <stop offset="100%" stop-color="#c084fc" />
+    </linearGradient>
+  </defs>
+  <circle cx="60" cy="60" r="52" fill="#070b14" stroke="url(#hubRing)" stroke-width="5" />
+  <circle cx="60" cy="60" r="42" stroke="#22d3ee" stroke-opacity="0.22" stroke-width="1.5" stroke-dasharray="5 5" />
+  <path d="M60 22 C60 44.5 75.5 60 98 60 C75.5 60 60 75.5 60 98 C60 75.5 44.5 60 22 60 C44.5 60 60 44.5 60 22 Z" fill="url(#gemStar)" />
+  <circle cx="60" cy="60" r="4.5" fill="#ffffff" fill-opacity="0.9" />
+</svg>
