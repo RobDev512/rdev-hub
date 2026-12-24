@@ -1,0 +1,262 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+-------------------------------------------------------------------------
+
+BLOQUE 2/4: index.html (en la raíz)
+
+-------------------------------------------------------------------------
+
+@'
+
+  <!-- Marca: RDev × [Logo Gemini] • Hub -->
+  <a href="./" class="flex items-center gap-2.5 group min-w-0">
+    <div class="w-9 h-9 rounded-xl bg-slate-900 border border-slate-700/80 flex items-center justify-center shadow-lg shadow-cyan-500/10 group-hover:border-cyan-400/60 transition shrink-0">
+      <img src="./favicon.svg" alt="RDev Hub" class="w-7 h-7" />
+    </div>
+    <div class="flex items-center gap-1.5 sm:gap-2 text-base sm:text-xl font-black tracking-tight text-white truncate">
+      <span class="bg-gradient-to-r from-white via-cyan-100 to-indigo-200 bg-clip-text text-transparent">RDev</span>
+      <span class="text-slate-500 font-bold text-sm sm:text-base">×</span>
+      <span class="inline-flex items-center justify-center gemini-sparkle" title="Gemini" aria-label="Gemini">
+        <svg class="w-5 h-5 sm:w-6 sm:h-6" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="navGemGrad" x1="2" y1="2" x2="26" y2="26" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#38bdf8" />
+              <stop offset="50%" stop-color="#818cf8" />
+              <stop offset="100%" stop-color="#c084fc" />
+            </linearGradient>
+          </defs>
+          <path d="M14 1.5 C14 8.6 19.4 14 26.5 14 C19.4 14 14 19.4 14 26.5 C14 19.4 8.6 14 1.5 14 C8.6 14 14 8.6 14 1.5 Z" fill="url(#navGemGrad)" />
+        </svg>
+      </span>
+      <span class="text-cyan-400">•</span>
+      <span class="text-slate-100">Hub</span>
+    </div>
+  </a>
+
+  <!-- Acciones rápidas -->
+  <div class="flex items-center gap-2 shrink-0">
+    <span id="cloud-badge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-[11px] font-semibold text-slate-400">
+      <span id="cloud-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+      <span id="cloud-text">Cargando...</span>
+    </span>
+
+    <a
+      href="./proyectmapg/"
+      class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-500 via-cyan-500 to-emerald-500 hover:from-indigo-400 hover:via-cyan-400 hover:to-emerald-400 text-slate-950 font-black text-xs sm:text-sm transition active:scale-95 shadow-lg shadow-cyan-500/20"
+    >
+      <span>🗺️</span>
+      <span>Abrir ProyectMapG</span>
+    </a>
+  </div>
+</div>
+
+
+<!-- HERO DE BIENVENIDA -->
+<section class="relative overflow-hidden glass-card rounded-3xl p-6 sm:p-10 border border-slate-800/90 shadow-2xl">
+  <div class="hero-glow pointer-events-none"></div>
+
+  <div class="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
+    <div class="space-y-4 max-w-2xl">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-400/30 text-cyan-200 text-xs font-bold">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span>Ecosistema de Proyectos Web Interactivos</span>
+      </div>
+
+      <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-white flex flex-wrap items-center gap-x-2.5 gap-y-1 leading-tight">
+        <span class="bg-gradient-to-r from-white via-cyan-100 to-indigo-200 bg-clip-text text-transparent">RDev</span>
+        <span class="text-slate-500 font-extrabold text-2xl sm:text-4xl">×</span>
+        <span class="inline-flex items-center justify-center gemini-sparkle" title="Gemini" aria-label="Gemini">
+          <svg class="w-8 h-8 sm:w-11 sm:h-11 drop-shadow-[0_0_16px_rgba(99,102,241,0.65)]" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="heroGemGrad" x1="2" y1="2" x2="26" y2="26" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#22d3ee" />
+                <stop offset="50%" stop-color="#6366f1" />
+                <stop offset="100%" stop-color="#c084fc" />
+              </linearGradient>
+            </defs>
+            <path d="M14 1.2 C14 8.5 19.5 14 26.8 14 C19.5 14 14 19.5 14 26.8 C14 19.5 8.5 14 1.2 14 C8.5 14 14 8.5 14 1.2 Z" fill="url(#heroGemGrad)" />
+          </svg>
+        </span>
+        <span class="text-cyan-400">•</span>
+        <span>Hub</span>
+      </h1>
+
+      <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
+        Portal central para lanzar todas las aplicaciones, herramientas, simuladores y experimentos web creados en conjunto. Sincronizado en vivo con <strong>ProyectMapG</strong>.
+      </p>
+
+      <div class="flex flex-wrap items-center gap-3 pt-1">
+        <a
+          href="./proyectmapg/"
+          class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-gradient-to-r from-indigo-500 via-cyan-500 to-emerald-500 hover:from-indigo-400 hover:via-cyan-400 hover:to-emerald-400 text-slate-950 font-black text-sm transition active:scale-95 shadow-xl shadow-cyan-500/20"
+        >
+          <span>🗺️</span>
+          <span>Gestionar en ProyectMapG</span>
+        </a>
+
+        <a
+          href="#catalogo-live"
+          class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-200 font-bold text-sm transition active:scale-95"
+        >
+          <span>🚀</span>
+          <span>Explorar proyectos</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Mini tarjetas de estadísticas en vivo -->
+    <div class="grid grid-cols-2 gap-3 w-full lg:w-72 shrink-0">
+      <div class="p-4 rounded-2xl bg-slate-950/75 border border-emerald-500/25">
+        <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Publicados</p>
+        <p id="hub-stat-published" class="text-2xl sm:text-3xl font-black text-emerald-300 mt-1 tabular-nums">—</p>
+      </div>
+      <div class="p-4 rounded-2xl bg-slate-950/75 border border-cyan-500/25">
+        <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">En Desarrollo</p>
+        <p id="hub-stat-progress" class="text-2xl sm:text-3xl font-black text-cyan-300 mt-1 tabular-nums">—</p>
+      </div>
+      <div class="p-4 rounded-2xl bg-slate-950/75 border border-indigo-500/25">
+        <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Pendientes</p>
+        <p id="hub-stat-pending" class="text-2xl sm:text-3xl font-black text-indigo-300 mt-1 tabular-nums">—</p>
+      </div>
+      <div class="p-4 rounded-2xl bg-slate-950/75 border border-fuchsia-500/25">
+        <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Total Roadmap</p>
+        <p id="hub-stat-total" class="text-2xl sm:text-3xl font-black text-fuchsia-300 mt-1 tabular-nums">—</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SECCIÓN 1: PROYECTOS PUBLICADOS Y LISTOS PARA ABRIR -->
+<section id="catalogo-live" class="space-y-5">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div>
+      <h2 class="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
+        <span>🚀</span>
+        <span>Aplicaciones Publicadas</span>
+      </h2>
+      <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+        Herramientas listas para usar ahora mismo con un clic.
+      </p>
+    </div>
+
+    <div class="relative w-full sm:w-64">
+      <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"></circle>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+      </svg>
+      <input
+        id="hub-search"
+        type="text"
+        placeholder="Buscar aplicación..."
+        class="w-full pl-10 pr-3.5 py-2 rounded-xl bg-slate-900/90 border border-slate-800 focus:border-cyan-400 outline-none text-xs sm:text-sm text-white placeholder:text-slate-500 transition"
+      />
+    </div>
+  </div>
+
+  <div id="published-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5"></div>
+</section>
+
+<!-- SECCIÓN 2: EN DESARROLLO Y PRÓXIMOS LANZAMIENTOS -->
+<section class="space-y-5">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
+        <span>⚡</span>
+        <span>En Desarrollo y Próximamente</span>
+      </h2>
+      <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+        Lo siguiente en el horno dentro de nuestro roadmap.
+      </p>
+    </div>
+
+    <a
+      href="./proyectmapg/"
+      class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-cyan-200 text-xs font-bold transition"
+    >
+      <span>Ver los <span id="roadmap-count-label">27</span> proyectos en ProyectMapG →</span>
+    </a>
+  </div>
+
+  <div id="upcoming-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+</section>
+
+
+<svg class="w-3.5 h-3.5 inline-block" viewBox="0 0 28 28" fill="none">
+        <path d="M14 1.5 C14 8.6 19.4 14 26.5 14 C19.4 14 14 19.4 14 26.5 C14 19.4 8.6 14 1.5 14 C8.6 14 14 8.6 14 1.5 Z" fill="#38bdf8" />
+      </svg>
+
+-------------------------------------------------------------------------
+
+BLOQUE 3/4: css\portal.css (en la raíz)
+
+-------------------------------------------------------------------------
+
+@'
+/* =========================================================================
+RDEV × GEMINI • HUB — ESTILOS DEL PORTAL PRINCIPAL
+========================================================================= */
+body {
+font-family: 'Inter', system-ui, -apple-system, sans-serif;
+background-color: #070b14;
+color: #f8fafc;
+overflow-x: hidden;
+padding-left: env(safe-area-inset-left);
+padding-right: env(safe-area-inset-right);
+}
+
+.ambient-bg {
+background-image:
+radial-gradient(circle at 15% 10%, rgba(56, 189, 248, 0.14), transparent 42%),
+radial-gradient(circle at 85% 15%, rgba(139, 92, 246, 0.15), transparent 44%),
+radial-gradient(circle at 50% 90%, rgba(16, 185, 129, 0.10), transparent 45%);
+}
+
+.glass-card {
+background: rgba(15, 23, 42, 0.74);
+backdrop-filter: blur(18px);
+-webkit-backdrop-filter: blur(18px);
+}
+
+.hero-glow {
+position: absolute;
+inset: -40%;
+background: radial-gradient(circle at 22% 35%, rgba(34, 211, 238, 0.12), transparent 42%),
+radial-gradient(circle at 80% 60%, rgba(168, 85, 247, 0.12), transparent 45%);
+filter: blur(40px);
+}
+
+@keyframes sparkleFloat {
+0%, 100% {
+transform: scale(1) rotate(0deg);
+filter: drop-shadow(0 0 8px rgba(99, 102, 241, 0.45));
+}
+50% {
+transform: scale(1.07) rotate(6deg);
+filter: drop-shadow(0 0 16px rgba(34, 211, 238, 0.75));
+}
+}
+
+.gemini-sparkle {
+animation: sparkleFloat 4.5s ease-in-out infinite;
+}
+
+.portal-card {
+transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.portal-card:hover {
+transform: translateY(-4px);
+box-shadow: 0 18px 36px -14px rgba(6, 182, 212, 0.22);
+}
