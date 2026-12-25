@@ -114,6 +114,7 @@
             🆕 Radar de Lanzamientos (0) ▾
           </button>
           <button type="button" id="sync-now-btn" class="btn-sync">🔄 Sincronizar</button>
+          <button type="button" id="iatlas-cloud-save-btn" class="btn-sync btn-cloud" title="Guardar tu colección de IAs en Google Sheets (Hoja IAtlas)">☁️ Guardar en Sheets</button>
           <button type="button" id="sources-open-btn" class="btn-sync">⚙️ Fuentes / JSON</button>
         </div>
       </div>
@@ -424,6 +425,20 @@
         </div>
 
         <div class="note-box">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+            <h4 style="margin:0;">☁️ Nube RDev (Google Sheets · Hoja IAtlas)</h4>
+            <span id="iatlas-cloud-status" class="sync-badge local">☁️ Verificando nube...</span>
+          </div>
+          <p class="field-help" style="margin-bottom:10px;">
+            Sincroniza tu colección personal (<strong>Tu Colección de IAs</strong>), tu URL de Feed JSON opcional y ajustes del catálogo entre dispositivos. Tu <code>aaApiKey</code> privada nunca se sube a la nube.
+          </p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button type="button" id="iatlas-modal-cloud-save" class="btn-primary">☁️ Guardar en Sheets</button>
+            <button type="button" id="iatlas-modal-cloud-load" class="btn-secondary">🔄 Cargar desde Sheets</button>
+          </div>
+        </div>
+
+        <div class="note-box">
           <h4>📦 Exportar o Importar Catálogo (.json)</h4>
           <p class="field-help" style="margin-bottom:10px;">Respalda el catálogo completo de 25 plataformas o carga un archivo actualizado desde cualquier equipo.</p>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
@@ -452,6 +467,7 @@
   <!-- BOTÓN FLOTANTE DE REGRESO AL PORTAL RDEV HUB -->
   <a href="../" id="rdev-hub-back" class="rdev-hub-back" title="Volver a RDev × Gemini • Hub"><span>←</span><span>RDev Hub</span></a>
 
+  <script src="../js/rdev-cloud.js"></script>
   <script src="./js/data.js"></script>
   <script src="./js/tools.js"></script>
   <script src="./js/app.js"></script>

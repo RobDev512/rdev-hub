@@ -366,6 +366,10 @@
     importJsonBtn: document.getElementById('import-json-btn'),
     importJsonFile: document.getElementById('import-json-file'),
     restoreSnapshotBtn: document.getElementById('restore-snapshot-btn'),
+    iatlasCloudSaveBtn: document.getElementById('iatlas-cloud-save-btn'),
+    iatlasCloudStatus: document.getElementById('iatlas-cloud-status'),
+    iatlasModalCloudSave: document.getElementById('iatlas-modal-cloud-save'),
+    iatlasModalCloudLoad: document.getElementById('iatlas-modal-cloud-load'),
     toast: document.getElementById('toast')
   };
 
@@ -1665,6 +1669,14 @@
       });
     }
 
+    if (el.iatlasCloudSaveBtn) el.iatlasCloudSaveBtn.addEventListener('click', saveIAtlasToCloud);
+    if (el.iatlasModalCloudSave) el.iatlasModalCloudSave.addEventListener('click', saveIAtlasToCloud);
+    if (el.iatlasModalCloudLoad) {
+      el.iatlasModalCloudLoad.addEventListener('click', function () {
+        syncIAtlasFromCloud(true);
+      });
+    }
+
     if (el.searchInput) {
       el.searchInput.addEventListener('input', function (e) {
         state.search = e.target.value;
@@ -1833,10 +1845,133 @@
     });
   }
 
+  function setIAtlasCloudStatus(kind, text) {
+    if (!el.iatlasCloudStatus) return;
+    const cls = kind === 'live' ? 'sync-badge live' : (kind === 'loading' ? 'sync-badge loading' : 'sync-badge local');
+    el.iatlasCloudStatus.className = cls;
+    el.iatlasCloudStatus.textContent = text;
+  }
+
+  async function syncIAtlasFromCloud(manual) {
+    const cloud = window.RDEV_CLOUD;
+    if (!cloud || !cloud.isConfigured()) {
+      setIAtlasCloudStatus('local', '💾 Solo local');
+      return;
+    }
+
+    setIAtlasCloudStatus('loading', '🔄 Sincronizando...');
+    if (el.iatlasModalCloudLoad && manual) el.iatlasModalCloudLoad.disabled = true;
+
+    try {
+      const resp = await cloud.fetchApp('iatlas');
+      if (resp && resp.legacyBackend) {
+        setIAtlasCloudStatus('local', '⚠️ Actualiza Code.gs');
+        if (manual) showToast(resp.error);
+        return;
+      }
+
+      if (resp && resp.ok) {
+        if (resp.empty || !resp.data) {
+          setIAtlasCloudStatus('live', '☁️ Hoja IAtlas vacía');
+          if (manual) showToast('La hoja "IAtlas" en Sheets aún no tiene datos guardados.');
+          return;
+        }
+
+        const data = resp.data;
+        let changed = false;
+
+        if (Array.isArray(data.customCatalog) && data.customCatalog.length > 0) {
+          platforms = mergePlatformOverrides(deepClone(DEFAULT_PLATFORMS), data.customCatalog);
+          platforms.forEach(resolvePlatformTemplates);
+          safeWriteJson(CUSTOM_CATALOG_KEY, platforms);
+          changed = true;
+        }
+
+        if (Array.isArray(data.ownedIds)) {
+          state.ownedIds = sanitizeOwnedIds(data.ownedIds);
+          safeWriteJson(OWNED_KEY, state.ownedIds);
+          changed = true;
+        }
+
+        if (typeof data.feedUrl === 'string' && data.feedUrl !== state.sourcesCfg.feedUrl && (manual || !state.sourcesCfg.feedUrl)) {
+          state.sourcesCfg = Object.assign({}, state.sourcesCfg, { feedUrl: data.feedUrl });
+          safeWriteJson(SOURCES_CONFIG_KEY, state.sourcesCfg);
+          if (el.feedUrlInput) el.feedUrlInput.value = data.feedUrl;
+          changed = true;
+        }
+
+        if (changed) {
+          renderAll();
+          try { window.dispatchEvent(new CustomEvent('iatlas:updated', { detail: { source: 'cloud' } })); } catch (_) {}
+        }
+
+        setIAtlasCloudStatus('live', '☁️ En línea · ' + state.ownedIds.length + ' / ' + platforms.length);
+        if (manual) showToast('☁️ Colección de IAtlas cargada desde Google Sheets.');
+      } else {
+        setIAtlasCloudStatus('local', '⚠️ Sin respuesta');
+        if (manual) showToast((resp && resp.error) || 'No se pudo leer la hoja IAtlas.');
+      }
+    } catch (err) {
+      console.warn('Error sincronizando IAtlas con Sheets:', err);
+      setIAtlasCloudStatus('local', '💾 Copia local');
+      if (manual) showToast('Error de conexión con Google Sheets.');
+    } finally {
+      if (el.iatlasModalCloudLoad) el.iatlasModalCloudLoad.disabled = false;
+    }
+  }
+
+  async function saveIAtlasToCloud() {
+    const cloud = window.RDEV_CLOUD;
+    if (!cloud || !cloud.isConfigured()) {
+      showToast('Nube RDev no configurada.');
+      return;
+    }
+
+    const pin = cloud.ensurePin('🔐 Ingresa tu PIN de administrador para guardar IAtlas en Sheets:');
+    if (!pin) return;
+
+    setIAtlasCloudStatus('loading', '☁️ Guardando...');
+    if (el.iatlasCloudSaveBtn) el.iatlasCloudSaveBtn.disabled = true;
+    if (el.iatlasModalCloudSave) el.iatlasModalCloudSave.disabled = true;
+
+    try {
+      // Nunca enviar state.sourcesCfg.aaApiKey a Google Sheets
+      const customCatalog = safeReadJson(CUSTOM_CATALOG_KEY);
+      const payload = {
+        ownedIds: state.ownedIds.slice(),
+        feedUrl: state.sourcesCfg.feedUrl || '',
+        customCatalog: Array.isArray(customCatalog) && customCatalog.length > 0 ? customCatalog : null
+      };
+      const resp = await cloud.saveApp('iatlas', payload, pin);
+
+      if (resp && resp.legacyBackend) {
+        setIAtlasCloudStatus('local', '⚠️ Actualiza Code.gs');
+        showToast(resp.error);
+        return;
+      }
+
+      if (resp && resp.ok) {
+        setIAtlasCloudStatus('live', '☁️ Guardado en Sheets ✓');
+        showToast('☁️ Guardado en la hoja "IAtlas" de Google Sheets.');
+      } else {
+        setIAtlasCloudStatus('local', '⚠️ Error al guardar');
+        showToast('❌ ' + ((resp && resp.error) || 'No se pudo guardar en Sheets.'));
+      }
+    } catch (err) {
+      console.warn('Error guardando IAtlas en Sheets:', err);
+      setIAtlasCloudStatus('local', '⚠️ Error de red');
+      showToast('❌ Error de conexión con Google Sheets.');
+    } finally {
+      if (el.iatlasCloudSaveBtn) el.iatlasCloudSaveBtn.disabled = false;
+      if (el.iatlasModalCloudSave) el.iatlasModalCloudSave.disabled = false;
+    }
+  }
+
   function initApp() {
     bindEvents();
     renderAll();
     runLiveSync(false);
+    syncIAtlasFromCloud(false);
   }
 
   if (document.readyState === 'loading') {

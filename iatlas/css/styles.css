@@ -385,6 +385,18 @@ opacity: 0.55;
 cursor: not-allowed;
 }
 
+.btn-sync.btn-cloud {
+background: rgba(56, 189, 248, 0.14);
+border-color: rgba(56, 189, 248, 0.42);
+color: #bae6fd;
+}
+
+.btn-sync.btn-cloud:hover {
+background: rgba(56, 189, 248, 0.24);
+border-color: rgba(56, 189, 248, 0.72);
+color: #ffffff;
+}
+
 .btn-radar {
 background: rgba(52, 211, 153, 0.14);
 border-color: rgba(52, 211, 153, 0.42);

@@ -38,6 +38,7 @@
     presentationMode: false,
     activeTab: 'wheels', // 'wheels' | 'results'
     editingWheelIdx: 0, // 0..5
+    weightsPanelOpen: false,
     gameFinished: false,
 
     wheels: Array.from({ length: MAX_WHEELS }, (_, i) => STORAGE.createDefaultWheel(i)),
@@ -185,6 +186,13 @@
     wheelSortBtn: document.getElementById('wheel-sort-btn'),
     wheelResetWeightsBtn: document.getElementById('wheel-reset-weights-btn'),
     wheelClearBtn: document.getElementById('wheel-clear-btn'),
+    wheelWeightsSection: document.getElementById('wheel-weights-section'),
+    wheelWeightsToggle: document.getElementById('wheel-weights-toggle'),
+    wheelWeightsBadge: document.getElementById('wheel-weights-badge'),
+    wheelWeightsChevron: document.getElementById('wheel-weights-chevron'),
+    wheelWeightsBody: document.getElementById('wheel-weights-body'),
+    wheelWeightsList: document.getElementById('wheel-weights-list'),
+    wheelWeightsEmpty: document.getElementById('wheel-weights-empty'),
     wheelItemsList: document.getElementById('wheel-items-list'),
     wheelEmptyState: document.getElementById('wheel-empty-state'),
 
@@ -231,6 +239,9 @@
     presetNameInput: document.getElementById('preset-name-input'),
     presetsList: document.getElementById('presets-list'),
     presetsEmpty: document.getElementById('presets-empty'),
+    ruletaCloudStatus: document.getElementById('ruleta-cloud-status'),
+    ruletaCloudSaveBtn: document.getElementById('ruleta-cloud-save-btn'),
+    ruletaCloudLoadBtn: document.getElementById('ruleta-cloud-load-btn'),
     presetShareLinkBtn: document.getElementById('preset-share-link-btn'),
     exportJsonBtn: document.getElementById('export-json-btn'),
     importJsonBtn: document.getElementById('import-json-btn'),
@@ -1623,10 +1634,89 @@
     el.wheelRemovedCount.textContent = wheel.removed.length;
     el.wheelRestoreBtn.classList.toggle('hidden', wheel.removed.length === 0);
 
-    const anyWeighted = wheel.items.some((it) => (it.weight || 1) > 1);
-    el.wheelResetWeightsBtn.classList.toggle('hidden', !anyWeighted);
+    const customWeightCount = wheel.items.filter((it) => (it.weight || 1) > 1).length;
+    const anyWeighted = customWeightCount > 0;
+    const totalWeight = wheel.items.reduce((acc, it) => acc + (it.weight || 1), 0) || 1;
 
-    // Lista de opciones con peso ×1..×20
+    // Estado de la sección desplegable "Pesos de probabilidad"
+    if (el.wheelWeightsBody) {
+      el.wheelWeightsBody.classList.toggle('hidden', !state.weightsPanelOpen);
+    }
+    if (el.wheelWeightsToggle) {
+      el.wheelWeightsToggle.setAttribute('aria-expanded', String(state.weightsPanelOpen));
+    }
+    if (el.wheelWeightsChevron) {
+      el.wheelWeightsChevron.classList.toggle('rotate-180', state.weightsPanelOpen);
+    }
+    if (el.wheelWeightsBadge) {
+      if (anyWeighted) {
+        el.wheelWeightsBadge.textContent = `${customWeightCount} personalizada${customWeightCount === 1 ? '' : 's'}`;
+        el.wheelWeightsBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/35 text-amber-200';
+      } else {
+        el.wheelWeightsBadge.textContent = 'Iguales (×1)';
+        el.wheelWeightsBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400';
+      }
+    }
+    if (el.wheelResetWeightsBtn) {
+      el.wheelResetWeightsBtn.classList.toggle('hidden', !anyWeighted);
+    }
+
+    // Lista interna de pesos de probabilidad (con barras de % en vivo)
+    if (el.wheelWeightsList && el.wheelWeightsEmpty) {
+      el.wheelWeightsList.innerHTML = '';
+      if (wheel.items.length === 0) {
+        el.wheelWeightsEmpty.classList.remove('hidden');
+      } else {
+        el.wheelWeightsEmpty.classList.add('hidden');
+        const wFrag = document.createDocumentFragment();
+        wheel.items.forEach((item, i) => {
+          const color = WHEEL.getWheelColor(idx, i, wheel.items.length);
+          const wVal = item.weight || 1;
+          const pct = Math.round((wVal / totalWeight) * 100);
+          const pctExact = ((wVal / totalWeight) * 100).toFixed(1).replace(/\.0$/, '');
+          const weightBadgeCls =
+            wVal > 1
+              ? 'px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[11px] font-extrabold tabular-nums'
+              : 'px-1.5 py-0.5 rounded-md bg-slate-800/80 text-slate-400 text-[11px] font-bold tabular-nums';
+
+          const wRow = document.createElement('div');
+          wRow.className = 'px-2.5 py-2 rounded-xl bg-slate-950/70 border border-slate-800/80 space-y-1.5';
+          wRow.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0 flex-1">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${color}"></span>
+                <span class="text-xs font-semibold text-slate-100 truncate">${escapeHtml(item.text)}</span>
+                <span class="text-[10px] font-bold text-cyan-300/90 tabular-nums shrink-0">${pctExact}%</span>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  data-weight-dec="${i}"
+                  class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-black flex items-center justify-center transition active:scale-90 disabled:opacity-30"
+                  title="Reducir peso"
+                  ${wVal <= 1 ? 'disabled' : ''}
+                >−</button>
+                <span class="${weightBadgeCls}" title="Peso ×${wVal} (${pctExact}%)">×${wVal}</span>
+                <button
+                  type="button"
+                  data-weight-inc="${i}"
+                  class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-200 text-xs font-black flex items-center justify-center transition active:scale-90 disabled:opacity-30"
+                  title="Aumentar peso (más grande y más probable)"
+                  ${wVal >= STORAGE.MAX_WEIGHT ? 'disabled' : ''}
+                >+</button>
+              </div>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-slate-800/90 overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-200" style="width:${Math.max(2, pct)}%;background:${color}"></div>
+            </div>
+          `;
+          wFrag.appendChild(wRow);
+        });
+        el.wheelWeightsList.appendChild(wFrag);
+      }
+    }
+
+    // Lista principal limpia de opciones (sin controles de peso expuestos)
     el.wheelItemsList.innerHTML = '';
     if (wheel.items.length === 0) {
       el.wheelEmptyState.classList.remove('hidden');
@@ -1634,17 +1724,12 @@
     }
     el.wheelEmptyState.classList.add('hidden');
 
-    const totalWeight = wheel.items.reduce((acc, it) => acc + (it.weight || 1), 0) || 1;
     const frag = document.createDocumentFragment();
 
     wheel.items.forEach((item, i) => {
       const color = WHEEL.getWheelColor(idx, i, wheel.items.length);
       const wVal = item.weight || 1;
       const pct = Math.round((wVal / totalWeight) * 100);
-      const weightBadgeCls =
-        wVal > 1
-          ? 'px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[11px] font-extrabold tabular-nums'
-          : 'px-1.5 py-0.5 rounded-md bg-slate-800/80 text-slate-400 text-[11px] font-bold tabular-nums';
 
       const row = document.createElement('div');
       row.className =
@@ -1654,28 +1739,13 @@
           <span class="w-3 h-3 rounded-full shrink-0" style="background:${color}"></span>
           <span class="text-[11px] font-bold text-slate-500 w-4 shrink-0">${i + 1}.</span>
           <span class="text-xs sm:text-sm font-medium text-slate-100 truncate">${escapeHtml(item.text)}</span>
-          ${anyWeighted ? `<span class="text-[10px] font-semibold text-cyan-300/80 shrink-0">${pct}%</span>` : ''}
         </div>
-        <div class="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            data-weight-dec="${i}"
-            class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-black flex items-center justify-center transition active:scale-90 disabled:opacity-30"
-            title="Reducir peso"
-            ${wVal <= 1 ? 'disabled' : ''}
-          >−</button>
-          <span class="${weightBadgeCls}" title="Peso de probabilidad ×${wVal} (${pct}%)">×${wVal}</span>
-          <button
-            type="button"
-            data-weight-inc="${i}"
-            class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-200 text-xs font-black flex items-center justify-center transition active:scale-90 disabled:opacity-30"
-            title="Aumentar peso (mayor tamaño y probabilidad)"
-            ${wVal >= STORAGE.MAX_WEIGHT ? 'disabled' : ''}
-          >+</button>
+        <div class="flex items-center gap-1.5 shrink-0">
+          ${wVal > 1 ? `<button type="button" data-open-weights="true" class="px-2 py-0.5 rounded-full bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/35 text-amber-200 text-[10px] font-extrabold tabular-nums transition" title="Peso personalizado ×${wVal} (${pct}% de probabilidad). Clic para ajustar.">×${wVal} · ${pct}%</button>` : ''}
           <button
             type="button"
             data-remove-item="${i}"
-            class="ml-0.5 p-1 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/15 transition"
+            class="p-1 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/15 transition"
             aria-label="Eliminar ${escapeHtml(item.text)}"
           >
             <svg class="w-4 h-4 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -2132,7 +2202,143 @@
   }
 
   // =========================================================================
-  // 9. EVENTOS E INTERACCIÓN
+  // 9B. NUBE RDEV (GOOGLE SHEETS · HOJA 'Ruleta')
+  // =========================================================================
+
+  function setCloudStatus(kind, text) {
+    if (!el.ruletaCloudStatus) return;
+    const styles = {
+      online: 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300',
+      syncing: 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-cyan-200',
+      warn: 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-200',
+      local: 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300',
+    };
+    el.ruletaCloudStatus.className = styles[kind] || styles.local;
+    el.ruletaCloudStatus.textContent = text;
+  }
+
+  function mergeCloudPresets(cloudPresets) {
+    if (!Array.isArray(cloudPresets)) return 0;
+    const validCloud = cloudPresets.filter((p) => p && typeof p.id === 'string' && typeof p.presetName === 'string');
+    if (!validCloud.length) return 0;
+
+    const merged = [];
+    const seenIds = new Set();
+    const seenNames = new Set();
+
+    validCloud.forEach((p) => {
+      const keyName = p.presetName.trim().toLowerCase();
+      seenIds.add(p.id);
+      seenNames.add(keyName);
+      merged.push(p);
+    });
+
+    state.presets.forEach((p) => {
+      const keyName = p.presetName.trim().toLowerCase();
+      if (!seenIds.has(p.id) && !seenNames.has(keyName)) {
+        merged.push(p);
+      }
+    });
+
+    state.presets = merged.slice(0, 40);
+    STORAGE.savePresets(state.presets);
+    return validCloud.length;
+  }
+
+  async function syncRuletaFromCloud(manual = false, allowApplyActive = false) {
+    const cloud = window.RDEV_CLOUD;
+    if (!cloud || !cloud.isConfigured()) {
+      setCloudStatus('local', '💾 Solo local');
+      return;
+    }
+
+    setCloudStatus('syncing', '🔄 Sincronizando...');
+    if (el.ruletaCloudLoadBtn && manual) el.ruletaCloudLoadBtn.disabled = true;
+
+    try {
+      const resp = await cloud.fetchApp('ruleta');
+      if (resp && resp.legacyBackend) {
+        setCloudStatus('warn', '⚠️ Actualiza Code.gs');
+        if (manual) showToast(resp.error);
+        return;
+      }
+
+      if (resp && resp.ok) {
+        if (resp.empty || !resp.data) {
+          setCloudStatus('online', '☁️ Hoja Ruleta vacía');
+          if (manual) showToast('La hoja "Ruleta" en Sheets aún no tiene datos guardados.');
+          return;
+        }
+
+        const mergedCount = mergeCloudPresets(resp.data.presets);
+        renderPresetsList();
+
+        const localTotalItems = getActiveWheels().reduce((acc, w) => acc + w.items.length + w.removed.length, 0);
+        if (resp.data.activeConfig && (manual || (allowApplyActive && localTotalItems === 0))) {
+          applyConfigSnapshot(resp.data.activeConfig, '☁️ Ruleta cargada desde Google Sheets ✓');
+        } else if (manual) {
+          showToast(`☁️ Sincronizado: ${mergedCount} guardada(s) desde Sheets.`);
+        }
+
+        setCloudStatus('online', `☁️ En línea · ${state.presets.length} guard.`);
+      } else {
+        setCloudStatus('warn', '⚠️ Sin respuesta');
+        if (manual) showToast((resp && resp.error) || 'No se pudo leer la hoja Ruleta.');
+      }
+    } catch (err) {
+      console.warn('Error sincronizando Ruleta con Sheets:', err);
+      setCloudStatus('local', '💾 Copia local');
+      if (manual) showToast('Error de conexión con Google Sheets.');
+    } finally {
+      if (el.ruletaCloudLoadBtn) el.ruletaCloudLoadBtn.disabled = false;
+    }
+  }
+
+  async function saveRuletaToCloud() {
+    const cloud = window.RDEV_CLOUD;
+    if (!cloud || !cloud.isConfigured()) {
+      showToast('Nube RDev no configurada.');
+      return;
+    }
+
+    const pin = cloud.ensurePin('🔐 Ingresa tu PIN de administrador para guardar Ruleta en Sheets:');
+    if (!pin) return;
+
+    setCloudStatus('syncing', '☁️ Guardando...');
+    if (el.ruletaCloudSaveBtn) el.ruletaCloudSaveBtn.disabled = true;
+
+    try {
+      const payload = {
+        presets: state.presets,
+        activeConfig: STORAGE.buildConfigSnapshot(state, state.appTitle),
+      };
+      const resp = await cloud.saveApp('ruleta', payload, pin);
+
+      if (resp && resp.legacyBackend) {
+        setCloudStatus('warn', '⚠️ Actualiza Code.gs');
+        showToast(resp.error);
+        return;
+      }
+
+      if (resp && resp.ok) {
+        setCloudStatus('online', '☁️ Guardado en Sheets ✓');
+        AUDIO.playAdd();
+        showToast('☁️ Guardado en la hoja "Ruleta" de Google Sheets.');
+      } else {
+        setCloudStatus('warn', '⚠️ Error al guardar');
+        showToast('❌ ' + ((resp && resp.error) || 'No se pudo guardar en Sheets.'));
+      }
+    } catch (err) {
+      console.warn('Error guardando Ruleta en Sheets:', err);
+      setCloudStatus('warn', '⚠️ Error de red');
+      showToast('❌ Error de conexión con Google Sheets.');
+    } finally {
+      if (el.ruletaCloudSaveBtn) el.ruletaCloudSaveBtn.disabled = false;
+    }
+  }
+
+  // =========================================================================
+  // 10. EVENTOS E INTERACCIÓN
   // =========================================================================
 
   function bindEvents() {
@@ -2215,6 +2421,8 @@
       }
     });
     el.exportJsonBtn.addEventListener('click', exportCurrentToJSON);
+    if (el.ruletaCloudSaveBtn) el.ruletaCloudSaveBtn.addEventListener('click', saveRuletaToCloud);
+    if (el.ruletaCloudLoadBtn) el.ruletaCloudLoadBtn.addEventListener('click', () => syncRuletaFromCloud(true, true));
     el.importJsonBtn.addEventListener('click', () => {
       el.importJsonFile.value = '';
       el.importJsonFile.click();
@@ -2390,20 +2598,38 @@
     });
 
     el.wheelRestoreBtn.addEventListener('click', () => restoreRemoved(state.editingWheelIdx));
+    if (el.wheelWeightsToggle) {
+      el.wheelWeightsToggle.addEventListener('click', () => {
+        state.weightsPanelOpen = !state.weightsPanelOpen;
+        renderEditor();
+      });
+    }
+    if (el.wheelWeightsList) {
+      el.wheelWeightsList.addEventListener('click', (e) => {
+        const decBtn = e.target.closest('[data-weight-dec]');
+        if (decBtn) {
+          changeItemWeight(state.editingWheelIdx, parseInt(decBtn.getAttribute('data-weight-dec'), 10), -1);
+          return;
+        }
+        const incBtn = e.target.closest('[data-weight-inc]');
+        if (incBtn) {
+          changeItemWeight(state.editingWheelIdx, parseInt(incBtn.getAttribute('data-weight-inc'), 10), +1);
+        }
+      });
+    }
     el.wheelShuffleBtn.addEventListener('click', () => shuffleWheel(state.editingWheelIdx));
     el.wheelSortBtn.addEventListener('click', () => sortWheelAZ(state.editingWheelIdx));
     el.wheelResetWeightsBtn.addEventListener('click', () => resetWheelWeights(state.editingWheelIdx));
     el.wheelClearBtn.addEventListener('click', () => clearWheel(state.editingWheelIdx));
 
     el.wheelItemsList.addEventListener('click', (e) => {
-      const decBtn = e.target.closest('[data-weight-dec]');
-      if (decBtn) {
-        changeItemWeight(state.editingWheelIdx, parseInt(decBtn.getAttribute('data-weight-dec'), 10), -1);
-        return;
-      }
-      const incBtn = e.target.closest('[data-weight-inc]');
-      if (incBtn) {
-        changeItemWeight(state.editingWheelIdx, parseInt(incBtn.getAttribute('data-weight-inc'), 10), +1);
+      const openWeightsBtn = e.target.closest('[data-open-weights]');
+      if (openWeightsBtn) {
+        state.weightsPanelOpen = true;
+        renderEditor();
+        if (el.wheelWeightsSection) {
+          el.wheelWeightsSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
         return;
       }
       const rmBtn = e.target.closest('[data-remove-item]');
@@ -2561,6 +2787,8 @@
     if (sharedCfg) {
       setTimeout(() => showToast('🔗 ¡Ruleta compartida cargada desde el enlace!'), 250);
     }
+
+    syncRuletaFromCloud(false, !sharedCfg);
   }
 
   init();

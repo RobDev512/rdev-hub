@@ -451,12 +451,12 @@
               <span id="wheel-index-tag" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 shrink-0">R1</span>
             </div>
 
-            <!-- Formulario añadir opción (soporta peso rápido "Texto *3") -->
+            <!-- Formulario añadir opción -->
             <form id="wheel-add-form" class="flex gap-2">
               <input
                 id="wheel-item-input"
                 type="text"
-                placeholder="Opción (o ej. Pizza *3 para peso ×3)..."
+                placeholder="Escribe una opción y pulsa Enter..."
                 maxlength="48"
                 autocomplete="off"
                 class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700/80 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/20 outline-none text-base sm:text-sm text-white placeholder:text-slate-500 transition"
@@ -560,19 +560,66 @@
               </button>
             </div>
 
-            <!-- Acciones rápidas de lista + Resetear pesos -->
-            <div class="flex flex-wrap gap-1.5">
-              <button id="wheel-shuffle-btn" type="button" class="flex-1 py-2 px-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/60 text-slate-200 text-xs font-semibold transition active:scale-95">🔀 Mezclar</button>
-              <button id="wheel-sort-btn" type="button" class="flex-1 py-2 px-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/60 text-sky-200 text-xs font-semibold transition active:scale-95">🔤 A-Z</button>
-              <button id="wheel-reset-weights-btn" type="button" class="hidden py-2 px-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 text-xs font-semibold transition active:scale-95" title="Devolver todos los pesos a ×1">⚖️ ×1</button>
-              <button id="wheel-clear-btn" type="button" class="flex-1 py-2 px-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-semibold transition active:scale-95">🗑️ Limpiar</button>
+            <!-- Sección desplegable: Pesos de probabilidad (avanzado) -->
+            <div id="wheel-weights-section" class="rounded-2xl bg-slate-900/70 border border-slate-800/90 overflow-hidden">
+              <button
+                id="wheel-weights-toggle"
+                type="button"
+                aria-expanded="false"
+                aria-controls="wheel-weights-body"
+                class="w-full p-3 flex items-center justify-between gap-2 text-left hover:bg-slate-800/40 transition"
+              >
+                <div class="min-w-0 flex items-center gap-2">
+                  <span class="text-base shrink-0">⚖️</span>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-xs sm:text-sm font-semibold text-slate-200">Pesos de probabilidad</span>
+                      <span id="wheel-weights-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">Iguales (×1)</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 truncate">Ajusta si alguna opción debe tener más probabilidad</p>
+                  </div>
+                </div>
+                <svg id="wheel-weights-chevron" class="w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+
+              <div id="wheel-weights-body" class="hidden px-3 pb-3 pt-1 border-t border-slate-800/80 space-y-2.5">
+                <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-400/25 text-[11px] text-amber-100/90 leading-relaxed">
+                  <strong class="text-amber-300">¿Cómo funciona?</strong> Todas las opciones empiezan con peso <strong>×1</strong> (misma probabilidad). Si subes una opción a <strong>×3</strong>, su rebanada en la ruleta será <strong>3 veces más grande</strong> y tendrá el <strong>triple de probabilidad</strong> de ganar.
+                </div>
+
+                <div id="wheel-weights-list" class="max-h-[210px] overflow-y-auto custom-scroll space-y-1.5 pr-1"></div>
+                <p id="wheel-weights-empty" class="text-[11px] text-slate-500 text-center py-3 rounded-xl border border-dashed border-slate-800 bg-slate-950/40">
+                  Agrega opciones arriba para ajustar sus pesos.
+                </p>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <span class="text-[10px] text-slate-400">Tip: también puedes escribir <code class="px-1 py-0.5 rounded bg-slate-800 text-amber-200">Texto *3</code> al añadir.</span>
+                  <button
+                    id="wheel-reset-weights-btn"
+                    type="button"
+                    class="hidden px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 text-[11px] font-bold transition active:scale-95 shrink-0"
+                    title="Devolver todos los pesos a ×1"
+                  >
+                    ⚖️ Igualar todas a ×1
+                  </button>
+                </div>
+              </div>
             </div>
 
-            <!-- Lista de opciones con controles de peso ×1..×20 -->
+            <!-- Acciones rápidas de lista -->
+            <div class="grid grid-cols-3 gap-1.5">
+              <button id="wheel-shuffle-btn" type="button" class="py-2 px-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/60 text-slate-200 text-xs font-semibold transition active:scale-95">🔀 Mezclar</button>
+              <button id="wheel-sort-btn" type="button" class="py-2 px-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/60 text-sky-200 text-xs font-semibold transition active:scale-95">🔤 A-Z</button>
+              <button id="wheel-clear-btn" type="button" class="py-2 px-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-semibold transition active:scale-95">🗑️ Limpiar</button>
+            </div>
+
+            <!-- Lista de opciones -->
             <div id="wheel-items-list" class="list-scroll max-h-[270px] lg:max-h-[340px] 2xl:max-h-[430px] overflow-y-auto custom-scroll space-y-1.5 pr-1"></div>
             <div id="wheel-empty-state" class="py-6 px-3 text-center rounded-2xl border border-dashed border-slate-700/70 bg-slate-950/40">
               <p class="text-xs sm:text-sm font-semibold text-slate-300 mb-1">Agrega al menos 2 opciones en esta ruleta</p>
-              <p class="text-[11px] text-slate-500">Ajusta su peso con <strong class="text-slate-300">− / +</strong> para dar mayor probabilidad.</p>
+              <p class="text-[11px] text-slate-500">Escribe arriba, pega tu lista o usa el generador rápido.</p>
             </div>
           </div>
 
@@ -858,7 +905,32 @@
         </div>
       </div>
 
-      <div class="mt-4 pt-3.5 border-t border-slate-800/80 space-y-2">
+      <div class="mt-4 pt-3.5 border-t border-slate-800/80 space-y-2.5">
+        <div class="p-3 rounded-2xl bg-slate-900/85 border border-cyan-500/25 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-[11px] font-extrabold uppercase tracking-wider text-cyan-300">☁️ Nube RDev (Google Sheets · Hoja Ruleta)</p>
+            <span id="ruleta-cloud-status" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">☁️ Nube lista</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              id="ruleta-cloud-save-btn"
+              type="button"
+              class="py-2 px-3 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 font-bold text-xs transition active:scale-[0.98] flex items-center justify-center gap-1.5"
+            >
+              <span>☁️</span>
+              <span>Guardar en Sheets</span>
+            </button>
+            <button
+              id="ruleta-cloud-load-btn"
+              type="button"
+              class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition active:scale-[0.98] flex items-center justify-center gap-1.5"
+            >
+              <span>🔄</span>
+              <span>Cargar de Sheets</span>
+            </button>
+          </div>
+        </div>
+
         <button
           id="preset-share-link-btn"
           type="button"
@@ -958,6 +1030,7 @@
   <a href="../" id="rdev-hub-back" class="rdev-hub-back" title="Volver a RDev × Gemini • Hub">← RDev Hub</a>
 
   <!-- Módulos clásicos en window (sin ES Modules) -->
+  <script src="../js/rdev-cloud.js"></script>
   <script src="./js/audio.js"></script>
   <script src="./js/wheel.js"></script>
   <script src="./js/storage.js"></script>
