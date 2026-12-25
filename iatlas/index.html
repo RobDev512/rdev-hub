@@ -3,3422 +3,458 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>IAtlas v1.2 · Atlas Vivo de IAs y Herramientas</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='64' y2='64' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0%25' stop-color='%2322d3ee'/%3E%3Cstop offset='50%25' stop-color='%23818cf8'/%3E%3Cstop offset='100%25' stop-color='%23c084fc'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='28' fill='%23070b14' stroke='url(%23g)' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='16' fill='none' stroke='%2338bdf8' stroke-opacity='.35' stroke-dasharray='4 4' stroke-width='1.5'/%3E%3Cpath d='M32 12 C32 23 41 32 52 32 C41 32 32 41 32 52 C32 41 23 32 12 32 C23 32 32 23 32 12 Z' fill='url(%23g)'/%3E%3C/svg%3E" />
-
-  <style>
-    /* =========================================================================
-       IATLAS v1.2 · DISEÑO AUTOCONTENIDO (CERO CDNs EXTERNOS)
-       ========================================================================= */
-    :root {
-      --bg: #060913;
-      --bg-2: #0b1122;
-      --surface: rgba(15, 23, 42, 0.78);
-      --surface-solid: #0f172a;
-      --surface-hover: rgba(30, 41, 59, 0.85);
-      --border: rgba(148, 163, 184, 0.16);
-      --border-strong: rgba(56, 189, 248, 0.42);
-      --text: #f8fafc;
-      --text-muted: #94a3b8;
-      --text-dim: #64748b;
-      --cyan: #22d3ee;
-      --indigo: #818cf8;
-      --emerald: #34d399;
-      --amber: #fbbf24;
-      --rose: #fb7185;
-      --fuchsia: #e879f9;
-      --radius-lg: 22px;
-      --radius-md: 16px;
-      --radius-sm: 11px;
-      --shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.72);
-    }
-
-    *, *::before, *::after { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Oxygen, sans-serif;
-      background-color: var(--bg);
-      background-image:
-        radial-gradient(circle at 12% 8%, rgba(56, 189, 248, 0.14), transparent 38%),
-        radial-gradient(circle at 86% 14%, rgba(129, 140, 248, 0.15), transparent 40%),
-        radial-gradient(circle at 50% 88%, rgba(16, 185, 129, 0.09), transparent 44%),
-        radial-gradient(circle at 82% 72%, rgba(245, 158, 11, 0.07), transparent 36%);
-      color: var(--text);
-      min-height: 100dvh;
-      line-height: 1.5;
-      overflow-x: hidden;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    a { color: inherit; text-decoration: none; }
-    button, input, select { font-family: inherit; color: inherit; touch-action: manipulation; }
-
-    /* Scrollbar limpio */
-    ::-webkit-scrollbar { width: 7px; height: 7px; }
-    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
-    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.28); border-radius: 999px; }
-    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.5); }
-
-    .container {
-      width: 100%;
-      max-width: 1320px;
-      margin: 0 auto;
-      padding: 0 16px;
-    }
-
-    /* =========================================================================
-       NAVBAR SUPERIOR
-       ========================================================================= */
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 40;
-      background: rgba(6, 9, 19, 0.86);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border-bottom: 1px solid var(--border);
-    }
-    .topbar-inner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 12px 0;
-      flex-wrap: wrap;
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-    }
-    .brand-icon {
-      width: 38px;
-      height: 38px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, rgba(34, 211, 238, 0.2), rgba(129, 140, 248, 0.2));
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      box-shadow: 0 0 18px rgba(34, 211, 238, 0.18);
-    }
-    .brand-title {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-weight: 900;
-      font-size: 1.15rem;
-      letter-spacing: -0.02em;
-    }
-    .brand-ver {
-      font-size: 0.68rem;
-      font-weight: 800;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(34, 211, 238, 0.14);
-      border: 1px solid rgba(34, 211, 238, 0.35);
-      color: #a5f3fc;
-      white-space: nowrap;
-    }
-    .nav-links {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-    .nav-pill {
-      font-size: 0.78rem;
-      font-weight: 700;
-      padding: 7px 12px;
-      border-radius: 10px;
-      background: rgba(15, 23, 42, 0.7);
-      border: 1px solid var(--border);
-      color: #cbd5e1;
-      transition: all 0.16s ease;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .nav-pill:hover {
-      border-color: var(--border-strong);
-      color: #fff;
-      background: rgba(30, 41, 59, 0.9);
-      transform: translateY(-1px);
-    }
-    .nav-pill.accent {
-      background: rgba(245, 158, 11, 0.12);
-      border-color: rgba(251, 191, 36, 0.36);
-      color: #fde68a;
-    }
-    .nav-pill.accent:hover {
-      background: rgba(245, 158, 11, 0.22);
-    }
-    .sync-btn {
-      font-size: 0.75rem;
-      font-weight: 800;
-      padding: 7px 12px;
-      border-radius: 10px;
-      background: rgba(16, 185, 129, 0.14);
-      border: 1px solid rgba(52, 211, 153, 0.35);
-      color: #a7f3d0;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      transition: all 0.16s ease;
-    }
-    .sync-btn:hover { background: rgba(16, 185, 129, 0.24); }
-    .sync-btn:disabled { opacity: 0.65; cursor: wait; }
-    .dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 999px;
-      background: var(--emerald);
-      display: inline-block;
-      flex-shrink: 0;
-    }
-    .dot.pulse { animation: pulseDot 1.3s ease-in-out infinite; background: var(--cyan); }
-    .dot.warn { background: var(--amber); }
-    @keyframes pulseDot {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.4; transform: scale(1.35); }
-    }
-
-    /* =========================================================================
-       HERO + LIVE SYNC BANNER
-       ========================================================================= */
-    .main-content {
-      padding: 26px 0 90px;
-      display: flex;
-      flex-direction: column;
-      gap: 34px;
-    }
-    .glass {
-      background: var(--surface);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      box-shadow: var(--shadow);
-    }
-    .hero {
-      padding: 28px;
-      position: relative;
-      overflow: hidden;
-    }
-    .hero::before {
-      content: '';
-      position: absolute;
-      inset: -40%;
-      background:
-        radial-gradient(circle at 20% 25%, rgba(34, 211, 238, 0.12), transparent 45%),
-        radial-gradient(circle at 85% 65%, rgba(168, 85, 247, 0.12), transparent 45%);
-      pointer-events: none;
-      filter: blur(36px);
-    }
-    .hero-grid {
-      position: relative;
-      z-index: 1;
-      display: grid;
-      grid-template-columns: 1.45fr 1fr;
-      gap: 24px;
-      align-items: center;
-    }
-    .live-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 5px 12px;
-      border-radius: 999px;
-      background: rgba(34, 211, 238, 0.1);
-      border: 1px solid rgba(34, 211, 238, 0.3);
-      color: #a5f3fc;
-      font-size: 0.74rem;
-      font-weight: 700;
-      margin-bottom: 12px;
-    }
-    .hero h1 {
-      margin: 0 0 10px;
-      font-size: clamp(1.75rem, 3.3vw, 2.75rem);
-      font-weight: 900;
-      letter-spacing: -0.03em;
-      line-height: 1.12;
-      background: linear-gradient(100deg, #ffffff 10%, #bae6fd 55%, #c4b5fd 95%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-    }
-    .hero p {
-      margin: 0 0 18px;
-      color: #cbd5e1;
-      font-size: 0.95rem;
-      max-width: 650px;
-    }
-    .hero-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 10px 16px;
-      border-radius: 12px;
-      font-size: 0.84rem;
-      font-weight: 800;
-      border: 1px solid transparent;
-      cursor: pointer;
-      transition: all 0.16s ease;
-    }
-    .btn-primary {
-      background: linear-gradient(95deg, #6366f1, #06b6d4, #10b981);
-      color: #04101f;
-      box-shadow: 0 10px 26px -10px rgba(34, 211, 238, 0.55);
-    }
-    .btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
-    .btn-ghost {
-      background: rgba(15, 23, 42, 0.85);
-      border-color: var(--border);
-      color: #e2e8f0;
-    }
-    .btn-ghost:hover { border-color: var(--border-strong); background: rgba(30, 41, 59, 0.95); }
-    .btn-amber {
-      background: rgba(245, 158, 11, 0.15);
-      border-color: rgba(251, 191, 36, 0.42);
-      color: #fde68a;
-    }
-    .btn-amber:hover { background: rgba(245, 158, 11, 0.26); }
-
-    .hero-stats {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-    }
-    .stat-box {
-      background: rgba(6, 10, 20, 0.72);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px;
-    }
-    .stat-label {
-      font-size: 0.68rem;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--text-muted);
-      font-weight: 700;
-    }
-    .stat-val {
-      font-size: 1.55rem;
-      font-weight: 900;
-      margin-top: 3px;
-      line-height: 1.1;
-    }
-    .stat-sub {
-      font-size: 0.72rem;
-      color: var(--text-dim);
-      margin-top: 4px;
-    }
-
-    /* =========================================================================
-       RADAR DE LANZAMIENTOS EN VIVO (AUTO-SYNC OPENROUTER)
-       ========================================================================= */
-    .section-head {
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 14px;
-      flex-wrap: wrap;
-      margin-bottom: 14px;
-    }
-    .section-title {
-      margin: 0;
-      font-size: 1.32rem;
-      font-weight: 900;
-      letter-spacing: -0.02em;
-      display: flex;
-      align-items: center;
-      gap: 9px;
-    }
-    .section-sub {
-      margin: 3px 0 0;
-      font-size: 0.84rem;
-      color: var(--text-muted);
-    }
-
-    .radar-strip {
-      display: flex;
-      gap: 10px;
-      overflow-x: auto;
-      padding-bottom: 8px;
-      scroll-snap-type: x proximity;
-    }
-    .radar-item {
-      flex: 0 0 250px;
-      scroll-snap-align: start;
-      background: rgba(10, 16, 32, 0.85);
-      border: 1px solid var(--border);
-      border-radius: 15px;
-      padding: 12px 14px;
-      cursor: pointer;
-      transition: all 0.18s ease;
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
-    .radar-item:hover {
-      border-color: var(--cyan);
-      transform: translateY(-2px);
-      background: rgba(15, 25, 48, 0.95);
-    }
-    .radar-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      font-size: 0.68rem;
-      font-weight: 800;
-    }
-    .radar-prov {
-      padding: 2px 7px;
-      border-radius: 999px;
-      background: rgba(56, 189, 248, 0.14);
-      color: #7dd3fc;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-    .radar-date { color: var(--emerald); }
-    .radar-name {
-      font-size: 0.88rem;
-      font-weight: 800;
-      color: #fff;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .radar-meta {
-      font-size: 0.72rem;
-      color: var(--text-muted);
-      display: flex;
-      justify-content: space-between;
-    }
-
-    /* =========================================================================
-       PODIO (LLMs / 3D & BLENDER) + RECOMENDADOR RÁPIDO
-       ========================================================================= */
-    .tabs {
-      display: inline-flex;
-      background: rgba(6, 10, 20, 0.82);
-      border: 1px solid var(--border);
-      padding: 4px;
-      border-radius: 13px;
-      gap: 4px;
-      flex-wrap: wrap;
-    }
-    .tab-btn {
-      padding: 7px 14px;
-      border-radius: 9px;
-      border: none;
-      background: transparent;
-      color: var(--text-muted);
-      font-size: 0.78rem;
-      font-weight: 800;
-      cursor: pointer;
-      transition: all 0.16s ease;
-    }
-    .tab-btn.active {
-      background: linear-gradient(95deg, #6366f1, #06b6d4);
-      color: #04101f;
-    }
-    .tab-btn.active-amber {
-      background: linear-gradient(95deg, #f59e0b, #fb7185);
-      color: #090d16;
-    }
-
-    .podium-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-      gap: 14px;
-    }
-    .podium-card {
-      position: relative;
-      background: rgba(12, 19, 36, 0.88);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 16px;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .podium-card:hover {
-      transform: translateY(-3px);
-      border-color: var(--border-strong);
-      box-shadow: 0 16px 32px -16px rgba(34, 211, 238, 0.32);
-    }
-    .podium-rank {
-      position: absolute;
-      top: 12px;
-      right: 14px;
-      font-size: 0.72rem;
-      font-weight: 900;
-      padding: 3px 9px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-    }
-    .podium-rank.r1 { background: rgba(250, 204, 21, 0.18); border-color: rgba(250, 204, 21, 0.5); color: #fde047; }
-    .podium-rank.r2 { background: rgba(203, 213, 225, 0.16); border-color: rgba(203, 213, 225, 0.45); color: #e2e8f0; }
-    .podium-rank.r3 { background: rgba(251, 146, 60, 0.16); border-color: rgba(251, 146, 60, 0.45); color: #fdba74; }
-
-    .ai-identity {
-      display: flex;
-      align-items: center;
-      gap: 11px;
-      padding-right: 48px;
-    }
-    .ai-avatar {
-      width: 44px;
-      height: 44px;
-      border-radius: 13px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 900;
-      font-size: 1.05rem;
-      flex-shrink: 0;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: #090e1c;
-      overflow: hidden;
-      position: relative;
-    }
-    .ai-avatar img {
-      width: 26px;
-      height: 26px;
-      object-fit: contain;
-      display: block;
-    }
-    .ai-name {
-      font-size: 1.02rem;
-      font-weight: 900;
-      color: #fff;
-      line-height: 1.2;
-    }
-    .ai-maker {
-      font-size: 0.74rem;
-      color: var(--text-muted);
-      margin-top: 2px;
-    }
-    .model-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.74rem;
-      font-weight: 800;
-      padding: 5px 10px;
-      border-radius: 10px;
-      background: rgba(34, 211, 238, 0.1);
-      border: 1px solid rgba(34, 211, 238, 0.28);
-      color: #a5f3fc;
-      width: fit-content;
-      max-width: 100%;
-    }
-    .model-pill.live-updated {
-      background: rgba(16, 185, 129, 0.13);
-      border-color: rgba(52, 211, 153, 0.42);
-      color: #a7f3d0;
-    }
-    .score-bar-wrap {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .score-track {
-      flex: 1;
-      height: 7px;
-      border-radius: 999px;
-      background: rgba(30, 41, 59, 0.9);
-      overflow: hidden;
-    }
-    .score-fill {
-      height: 100%;
-      border-radius: 999px;
-      background: linear-gradient(90deg, #6366f1, #22d3ee, #34d399);
-    }
-    .score-num {
-      font-size: 0.78rem;
-      font-weight: 900;
-      color: #7dd3fc;
-      min-width: 46px;
-      text-align: right;
-    }
-
-    /* Recomendador */
-    .rec-bar {
-      padding: 18px 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .rec-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .rec-chip {
-      padding: 7px 13px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: rgba(10, 16, 30, 0.85);
-      color: #cbd5e1;
-      font-size: 0.78rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all 0.16s ease;
-    }
-    .rec-chip:hover, .rec-chip.active {
-      border-color: var(--cyan);
-      background: rgba(34, 211, 238, 0.15);
-      color: #fff;
-    }
-    .rec-result {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-      padding: 12px 14px;
-      border-radius: 14px;
-      background: rgba(6, 10, 20, 0.76);
-      border: 1px dashed rgba(56, 189, 248, 0.35);
-      font-size: 0.84rem;
-      color: #e2e8f0;
-    }
-    .rec-pick {
-      padding: 5px 11px;
-      border-radius: 9px;
-      background: rgba(99, 102, 241, 0.18);
-      border: 1px solid rgba(129, 140, 248, 0.4);
-      color: #e0e7ff;
-      font-weight: 800;
-      font-size: 0.78rem;
-      cursor: pointer;
-    }
-    .rec-pick:hover { background: rgba(99, 102, 241, 0.34); }
-
-    /* =========================================================================
-       CONTROLES DE FILTRO Y CATÁLOGO PRINCIPAL DE IAS
-       ========================================================================= */
-    .filter-bar {
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-    .filter-top {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .search-box {
-      position: relative;
-      flex: 1 1 260px;
-      max-width: 440px;
-    }
-    .search-box input {
-      width: 100%;
-      padding: 10px 14px 10px 38px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: rgba(6, 10, 20, 0.9);
-      font-size: 0.86rem;
-      outline: none;
-      transition: border-color 0.16s ease;
-    }
-    .search-box input:focus { border-color: var(--cyan); }
-    .search-icon {
-      position: absolute;
-      left: 12px;
-      top: 50%;
-      transform: translateY(-50%);
-      color: var(--text-dim);
-      pointer-events: none;
-    }
-    .toggle-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .filter-toggle {
-      padding: 8px 12px;
-      border-radius: 11px;
-      border: 1px solid var(--border);
-      background: rgba(6, 10, 20, 0.85);
-      color: #cbd5e1;
-      font-size: 0.78rem;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.16s ease;
-    }
-    .filter-toggle:hover { border-color: var(--border-strong); color: #fff; }
-    .filter-toggle.active {
-      background: rgba(34, 211, 238, 0.16);
-      border-color: var(--cyan);
-      color: #a5f3fc;
-    }
-    .filter-toggle.active-star {
-      background: rgba(250, 204, 21, 0.16);
-      border-color: rgba(250, 204, 21, 0.55);
-      color: #fde047;
-    }
-
-    .cat-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 7px;
-    }
-    .cat-chip {
-      padding: 6px 12px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: rgba(15, 23, 42, 0.7);
-      color: var(--text-muted);
-      font-size: 0.76rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-    .cat-chip.active {
-      background: #e2e8f0;
-      color: #060913;
-      border-color: #fff;
-    }
-
-    .catalog-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-      gap: 15px;
-    }
-    .ai-card {
-      position: relative;
-      background: rgba(12, 19, 36, 0.86);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 13px;
-      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-      overflow: hidden;
-    }
-    .ai-card:hover {
-      transform: translateY(-3px);
-      border-color: rgba(56, 189, 248, 0.45);
-      box-shadow: 0 18px 34px -18px rgba(34, 211, 238, 0.28);
-    }
-    .ai-card-accent {
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 3px;
-    }
-    .ai-card-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 10px;
-    }
-    .card-actions-mini {
-      display: flex;
-      gap: 5px;
-      flex-shrink: 0;
-    }
-    .icon-btn {
-      width: 31px;
-      height: 31px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
-      background: rgba(6, 10, 20, 0.8);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      font-size: 0.85rem;
-      transition: all 0.15s ease;
-    }
-    .icon-btn:hover { border-color: var(--cyan); background: rgba(30, 41, 59, 0.95); }
-    .icon-btn.owned {
-      background: rgba(250, 204, 21, 0.18);
-      border-color: rgba(250, 204, 21, 0.55);
-      color: #fde047;
-    }
-    .icon-btn.compared {
-      background: rgba(34, 211, 238, 0.2);
-      border-color: var(--cyan);
-      color: #a5f3fc;
-    }
-    .ai-desc {
-      margin: 0;
-      font-size: 0.82rem;
-      color: #cbd5e1;
-      line-height: 1.5;
-    }
-    .specs-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-    .mini-badge {
-      font-size: 0.69rem;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 7px;
-      background: rgba(30, 41, 59, 0.85);
-      border: 1px solid rgba(148, 163, 184, 0.18);
-      color: #cbd5e1;
-    }
-    .mini-badge.desktop {
-      background: rgba(99, 102, 241, 0.16);
-      border-color: rgba(129, 140, 248, 0.35);
-      color: #c7d2fe;
-    }
-    .mini-badge.free {
-      background: rgba(16, 185, 129, 0.14);
-      border-color: rgba(52, 211, 153, 0.34);
-      color: #a7f3d0;
-    }
-    .card-footer {
-      display: flex;
-      gap: 8px;
-      padding-top: 8px;
-      border-top: 1px solid rgba(148, 163, 184, 0.1);
-    }
-    .card-footer .btn {
-      flex: 1;
-      padding: 8px 10px;
-      font-size: 0.77rem;
-      border-radius: 10px;
-    }
-
-    /* =========================================================================
-       SUBSECCIÓN INDEPENDIENTE: HERRAMIENTAS POTENCIADAS POR IA
-       (Visualmente separada del catálogo principal de IAs)
-       ========================================================================= */
-    .tools-subsection {
-      position: relative;
-      padding: 26px;
-      border-radius: 26px;
-      background: linear-gradient(155deg, rgba(24, 19, 12, 0.72), rgba(11, 18, 34, 0.88));
-      border: 1px solid rgba(251, 191, 36, 0.28);
-      box-shadow: 0 22px 44px -22px rgba(245, 158, 11, 0.25);
-    }
-    .subsection-kicker {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      font-size: 0.7rem;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      padding: 4px 11px;
-      border-radius: 999px;
-      background: rgba(245, 158, 11, 0.14);
-      border: 1px solid rgba(251, 191, 36, 0.38);
-      color: #fde68a;
-      margin-bottom: 10px;
-    }
-    .tools-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(295px, 1fr));
-      gap: 14px;
-      margin-top: 16px;
-    }
-    .tool-card {
-      background: rgba(8, 13, 26, 0.85);
-      border: 1px solid rgba(251, 191, 36, 0.18);
-      border-radius: 18px;
-      padding: 17px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 12px;
-      transition: all 0.18s ease;
-    }
-    .tool-card:hover {
-      border-color: rgba(251, 191, 36, 0.55);
-      transform: translateY(-3px);
-      box-shadow: 0 16px 30px -18px rgba(245, 158, 11, 0.3);
-    }
-    .tool-head {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .tool-icon-box {
-      width: 42px;
-      height: 42px;
-      border-radius: 12px;
-      background: rgba(245, 158, 11, 0.12);
-      border: 1px solid rgba(251, 191, 36, 0.32);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1.3rem;
-      flex-shrink: 0;
-    }
-    .tool-type-tag {
-      font-size: 0.67rem;
-      font-weight: 800;
-      padding: 3px 8px;
-      border-radius: 999px;
-      background: rgba(251, 191, 36, 0.13);
-      color: #fde68a;
-      border: 1px solid rgba(251, 191, 36, 0.3);
-      white-space: nowrap;
-    }
-    .tool-conn {
-      font-size: 0.74rem;
-      color: #93c5fd;
-      background: rgba(30, 58, 138, 0.25);
-      border: 1px solid rgba(96, 165, 250, 0.25);
-      padding: 6px 10px;
-      border-radius: 10px;
-    }
-    .ai-chip-link {
-      font-size: 0.71rem;
-      font-weight: 800;
-      padding: 4px 9px;
-      border-radius: 8px;
-      background: rgba(34, 211, 238, 0.1);
-      border: 1px solid rgba(34, 211, 238, 0.3);
-      color: #a5f3fc;
-      cursor: pointer;
-      transition: all 0.14s ease;
-    }
-    .ai-chip-link:hover {
-      background: rgba(34, 211, 238, 0.25);
-      color: #fff;
-      transform: translateY(-1px);
-    }
-
-    /* =========================================================================
-       FLUJOS / WORKFLOWS RECOMENDADOS
-       ========================================================================= */
-    .workflows-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-      gap: 14px;
-    }
-    .workflow-card {
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .wf-steps {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 7px;
-    }
-    .wf-node {
-      padding: 6px 10px;
-      border-radius: 10px;
-      font-size: 0.75rem;
-      font-weight: 800;
-      background: rgba(15, 23, 42, 0.9);
-      border: 1px solid var(--border);
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-    .wf-node.is-tool {
-      border-color: rgba(251, 191, 36, 0.42);
-      color: #fde68a;
-      background: rgba(245, 158, 11, 0.1);
-    }
-    .wf-node:hover { border-color: var(--cyan); transform: translateY(-1px); }
-    .wf-arrow { color: var(--text-dim); font-weight: 900; font-size: 0.8rem; }
-
-    /* =========================================================================
-       MAPA CONSTELACIÓN 2D / 3D
-       ========================================================================= */
-    .map-card {
-      padding: 20px;
-    }
-    .map-toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-    .map-controls {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
-    .map-canvas-wrap {
-      position: relative;
-      width: 100%;
-      height: 460px;
-      border-radius: 18px;
-      overflow: hidden;
-      background: radial-gradient(circle at 50% 45%, #0d162c 0%, #050811 100%);
-      border: 1px solid var(--border);
-    }
-    #constellation-canvas {
-      width: 100%;
-      height: 100%;
-      display: block;
-      cursor: grab;
-    }
-    #constellation-canvas:active { cursor: grabbing; }
-    .map-legend {
-      position: absolute;
-      left: 12px;
-      bottom: 12px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      pointer-events: none;
-    }
-    .map-legend span {
-      font-size: 0.69rem;
-      font-weight: 700;
-      padding: 4px 9px;
-      border-radius: 999px;
-      background: rgba(6, 10, 20, 0.8);
-      border: 1px solid var(--border);
-      color: #cbd5e1;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-    .map-tooltip {
-      position: absolute;
-      pointer-events: none;
-      padding: 8px 12px;
-      border-radius: 12px;
-      background: rgba(6, 10, 20, 0.94);
-      border: 1px solid rgba(56, 189, 248, 0.45);
-      font-size: 0.75rem;
-      color: #fff;
-      max-width: 240px;
-      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.65);
-      display: none;
-      z-index: 5;
-    }
-
-    /* =========================================================================
-       BARRA FLOTANTE DE COMPARADOR + MODALES
-       ========================================================================= */
-    .compare-dock {
-      position: fixed;
-      bottom: 16px;
-      right: 16px;
-      z-index: 45;
-      display: none;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 14px;
-      border-radius: 16px;
-      background: rgba(9, 14, 28, 0.94);
-      border: 1px solid rgba(34, 211, 238, 0.5);
-      backdrop-filter: blur(14px);
-      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65);
-    }
-    .compare-dock.visible { display: flex; }
-
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 60;
-      background: rgba(4, 7, 15, 0.82);
-      backdrop-filter: blur(8px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal-box {
-      width: 100%;
-      max-width: 680px;
-      max-height: 88dvh;
-      overflow-y: auto;
-      background: #0b1224;
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      border-radius: 24px;
-      padding: 24px;
-      position: relative;
-      box-shadow: 0 28px 60px rgba(0, 0, 0, 0.78);
-    }
-    .modal-box.wide { max-width: 920px; }
-    .modal-close {
-      position: absolute;
-      top: 16px;
-      right: 16px;
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: rgba(15, 23, 42, 0.9);
-      color: #cbd5e1;
-      font-size: 1rem;
-      cursor: pointer;
-    }
-    .modal-close:hover { color: #fff; border-color: var(--cyan); }
-    .detail-meta-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 10px;
-      margin: 16px 0;
-    }
-    .meta-tile {
-      background: rgba(6, 10, 20, 0.8);
-      border: 1px solid var(--border);
-      border-radius: 13px;
-      padding: 10px 12px;
-    }
-    .meta-tile small {
-      display: block;
-      font-size: 0.68rem;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      font-weight: 700;
-    }
-    .meta-tile strong {
-      display: block;
-      margin-top: 3px;
-      font-size: 0.86rem;
-      color: #fff;
-    }
-    .compare-table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 12px;
-      font-size: 0.82rem;
-    }
-    .compare-table th, .compare-table td {
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--border);
-      text-align: left;
-      vertical-align: top;
-    }
-    .compare-table th { color: var(--text-muted); font-size: 0.74rem; text-transform: uppercase; }
-
-    /* Botón flotante de regreso al Hub (RDev × Gemini • Hub) */
-    .rdev-hub-back {
-      position: fixed;
-      bottom: 16px;
-      left: 16px;
-      z-index: 45;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 8px 13px;
-      border-radius: 999px;
-      background: rgba(7, 11, 20, 0.88);
-      color: #a5f3fc;
-      border: 1px solid rgba(34, 211, 238, 0.38);
-      font-size: 0.76rem;
-      font-weight: 800;
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
-      transition: transform 0.15s ease, border-color 0.15s ease;
-    }
-    .rdev-hub-back:hover {
-      transform: translateY(-2px);
-      border-color: rgba(34, 211, 238, 0.9);
-    }
-
-    footer {
-      border-top: 1px solid var(--border);
-      padding: 22px 16px 72px;
-      text-align: center;
-      font-size: 0.78rem;
-      color: var(--text-dim);
-    }
-
-    .hidden { display: none !important; }
-
-    @media (max-width: 860px) {
-      .hero-grid { grid-template-columns: 1fr; }
-      .hero { padding: 20px; }
-      .tools-subsection { padding: 18px; }
-      .map-canvas-wrap { height: 370px; }
-    }
-    @media (max-width: 520px) {
-      .catalog-grid, .podium-grid, .tools-grid { grid-template-columns: 1fr; }
-      .nav-links { width: 100%; }
-      .compare-dock { left: 16px; right: 16px; bottom: 58px; justify-content: space-between; }
-    }
-  </style>
+  <title>IAtlas v1.2 · Constelación Viva — Mapa Vivo de Inteligencias Artificiales</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
+  <!-- DEFINICIONES SVG COMPARTIDAS PARA LOGOS VECTORIALES -->
+  <svg class="sr-svg-defs" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="museGradGlobal" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#0052E0" />
+        <stop offset="55%" stop-color="#0070FF" />
+        <stop offset="100%" stop-color="#1D8CFF" />
+      </linearGradient>
+      <linearGradient id="msCopGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#0078D4" />
+        <stop offset="100%" stop-color="#00C6FF" />
+      </linearGradient>
+      <linearGradient id="msCopGrad2" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#FF5E9C" />
+        <stop offset="100%" stop-color="#FF9A3C" />
+      </linearGradient>
+      <linearGradient id="msCopGrad3" x1="0%" y1="100%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#22C55E" />
+        <stop offset="100%" stop-color="#38BDF8" />
+      </linearGradient>
+    </defs>
+  </svg>
 
-  <!-- =========================================================================
-       BARRA SUPERIOR
-       ========================================================================= -->
-  <header class="topbar">
-    <div class="container topbar-inner">
-      <a href="#top" class="brand">
-        <div class="brand-icon" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 28 28" fill="none">
+  <!-- ENCABEZADO IATLAS -->
+  <header class="app-header">
+    <div class="container header-inner">
+      <div class="brand-group">
+        <div class="brand-logo-wrap" aria-hidden="true">
+          <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Logo de IAtlas">
             <defs>
-              <linearGradient id="iatlasG" x1="2" y1="2" x2="26" y2="26" gradientUnits="userSpaceOnUse">
+              <linearGradient id="iatlasBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#0ea5e9" />
+                <stop offset="50%" stop-color="#6366f1" />
+                <stop offset="100%" stop-color="#22d3ee" />
+              </linearGradient>
+              <radialGradient id="iatlasCoreGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.42" />
+                <stop offset="55%" stop-color="#6366f1" stop-opacity="0.16" />
+                <stop offset="100%" stop-color="#060b16" stop-opacity="0" />
+              </radialGradient>
+              <linearGradient id="iatlasOrbitGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stop-color="#22d3ee" />
                 <stop offset="50%" stop-color="#818cf8" />
-                <stop offset="100%" stop-color="#c084fc" />
+                <stop offset="100%" stop-color="#38bdf8" />
+              </linearGradient>
+              <linearGradient id="iatlasSparkGrad" x1="15%" y1="10%" x2="85%" y2="90%">
+                <stop offset="0%" stop-color="#ffffff" />
+                <stop offset="58%" stop-color="#e0f2fe" />
+                <stop offset="100%" stop-color="#67e8f9" />
               </linearGradient>
             </defs>
-            <path d="M14 1.5 C14 8.6 19.4 14 26.5 14 C19.4 14 14 19.4 14 26.5 C14 19.4 8.6 14 1.5 14 C8.6 14 14 8.6 14 1.5 Z" fill="url(#iatlasG)" />
+            <rect width="64" height="64" rx="16" fill="url(#iatlasBgGrad)" />
+            <rect x="2.2" y="2.2" width="59.6" height="59.6" rx="14" fill="#070e1f" fill-opacity="0.86" />
+            <circle cx="32" cy="32" r="26" fill="url(#iatlasCoreGlow)" />
+            <circle cx="32" cy="32" r="19" fill="none" stroke="#38bdf8" stroke-opacity="0.38" stroke-width="1.4" />
+            <ellipse cx="32" cy="32" rx="9.2" ry="19" fill="none" stroke="#818cf8" stroke-opacity="0.46" stroke-width="1.2" />
+            <path d="M14.5 26.2 Q32 22 49.5 26.2" fill="none" stroke="#38bdf8" stroke-opacity="0.30" stroke-width="1.1" />
+            <path d="M14.5 37.8 Q32 42 49.5 37.8" fill="none" stroke="#38bdf8" stroke-opacity="0.30" stroke-width="1.1" />
+            <ellipse cx="32" cy="32" rx="24.5" ry="9.2" transform="rotate(-28 32 32)" fill="none" stroke="url(#iatlasOrbitGrad)" stroke-width="1.8" stroke-opacity="0.92" />
+            <ellipse cx="32" cy="32" rx="22" ry="7.4" transform="rotate(34 32 32)" fill="none" stroke="#a5b4fc" stroke-width="1.1" stroke-opacity="0.42" stroke-dasharray="3.5 3.5" />
+            <line x1="38" y1="27" x2="50.5" y2="20.5" stroke="#22d3ee" stroke-opacity="0.55" stroke-width="1.1" />
+            <line x1="25" y1="36.5" x2="13.5" y2="43.5" stroke="#c4b5fd" stroke-opacity="0.50" stroke-width="1.1" />
+            <path d="M32 16.5 C33.9 26.2 37.8 30.1 47.5 32 C37.8 33.9 33.9 37.8 32 47.5 C30.1 37.8 26.2 33.9 16.5 32 C26.2 30.1 30.1 26.2 32 16.5 Z" fill="url(#iatlasSparkGrad)" />
+            <circle cx="32" cy="32" r="2.3" fill="#ffffff" />
+            <circle cx="51" cy="20.5" r="3.1" fill="#22d3ee" stroke="#070e1f" stroke-width="1.2" />
+            <circle cx="13" cy="43.5" r="2.7" fill="#c4b5fd" stroke="#070e1f" stroke-width="1.1" />
+            <circle cx="44.5" cy="48.5" r="2.4" fill="#34d399" stroke="#070e1f" stroke-width="1.1" />
           </svg>
         </div>
-        <div>
-          <div class="brand-title">
-            <span>IAtlas</span>
-            <span class="brand-ver">v1.2 · Vivo</span>
-          </div>
-        </div>
-      </a>
 
-      <nav class="nav-links" aria-label="Navegación rápida">
-        <a href="#radar-section" class="nav-pill">📡 Radar</a>
-        <a href="#podium-section" class="nav-pill">🏆 Podio</a>
-        <a href="#catalog-section" class="nav-pill">🤖 IAs (<span id="nav-ai-count">25</span>)</a>
-        <a href="#tools-section" class="nav-pill accent">🧰 Herramientas (<span id="nav-tool-count">10</span>)</a>
-        <a href="#workflows-section" class="nav-pill">🔗 Flujos</a>
-        <a href="#map-section" class="nav-pill">🌌 Mapa 3D</a>
-        <button id="btn-sync-now" type="button" class="sync-btn" title="Sincronizar modelos, nombres y fechas en vivo desde OpenRouter">
-          <span id="sync-dot" class="dot pulse"></span>
-          <span id="sync-label">Sincronizando...</span>
-        </button>
-      </nav>
+        <div>
+          <div class="brand-title-row">
+            <h1 class="brand-title"><span class="brand-ia">IA</span><span class="brand-tlas">tlas</span></h1>
+            <span id="app-version-pill" class="badge-version">
+              <span class="badge-version-dot"></span>
+              <span id="app-version-text">v1.2 · Constelación Viva</span>
+            </span>
+          </div>
+          <p class="brand-subtitle">Mapa vivo de Inteligencias Artificiales · 25 plataformas independientes · Auto-Sync + Herramientas</p>
+        </div>
+      </div>
+
+      <div class="header-right-actions">
+        <a href="#tools-section" class="header-jump-pill">🧰 Herramientas</a>
+        <div class="owned-pill">
+          <span class="owned-dot"></span>
+          <span id="header-owned-pill">4 / 25 en tu lista</span>
+        </div>
+      </div>
     </div>
   </header>
 
-  <main id="top" class="container main-content">
-
-    <!-- =======================================================================
-         HERO DINÁMICO (FECHA Y MODELOS SE ACTUALIZAN SOLOS)
-         ======================================================================= -->
-    <section class="glass hero">
-      <div class="hero-grid">
-        <div>
-          <div class="live-chip">
-            <span id="hero-live-dot" class="dot"></span>
-            <span id="hero-live-text">Atlas Auto-Actualizable · Cargando datos en vivo...</span>
-          </div>
-          <h1 id="hero-title">IAtlas · Mapa Vivo de IAs y Herramientas</h1>
-          <p id="hero-subtitle">
-            Catálogo interactivo con auto-sincronización directa desde OpenRouter: los modelos insignia, fechas de lanzamiento, ventanas de contexto y textos clave se actualizan solos sin editar código.
-          </p>
-          <div class="hero-actions">
-            <a href="#catalog-section" class="btn btn-primary">🤖 Explorar IAs</a>
-            <a href="#tools-section" class="btn btn-amber">🧰 Herramientas con IA (Blender, IDEs...)</a>
-            <a href="#map-section" class="btn btn-ghost">🌌 Mapa Constelación 2D/3D</a>
-          </div>
+  <!-- BARRA COMPACTA DE AUTO-SYNC EN VIVO -->
+  <div class="sync-strip">
+    <div class="container">
+      <div class="sync-inner">
+        <div class="sync-status-group">
+          <span id="sync-status-badge" class="sync-badge local">📡 Snapshot local · 24 Dic 2026</span>
+          <span id="sync-status-meta" class="sync-meta">Catálogo verificado · 24 Dic 2026</span>
         </div>
 
-        <div class="hero-stats">
-          <div class="stat-box">
-            <div class="stat-label">Plataformas IA</div>
-            <div class="stat-val" style="color: var(--cyan);" id="stat-ai-total">25</div>
-            <div class="stat-sub" id="stat-synced-providers">Sincronizando proveedores...</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">Herramientas con IA</div>
-            <div class="stat-val" style="color: var(--amber);" id="stat-tool-total">10</div>
-            <div class="stat-sub">Subsección independiente</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">Mis IAs (Checklist)</div>
-            <div class="stat-val" style="color: var(--emerald);" id="stat-owned-total">0</div>
-            <div class="stat-sub">Guardado en tu dispositivo</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">Último lanzamiento API</div>
-            <div class="stat-val" style="font-size: 1rem; color: var(--indigo); margin-top: 6px;" id="stat-latest-model">Cargando...</div>
-            <div class="stat-sub" id="stat-latest-date">—</div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- =======================================================================
-         RADAR EN VIVO DE LANZAMIENTOS RECIENTES
-         ======================================================================= -->
-    <section id="radar-section">
-      <div class="section-head">
-        <div>
-          <h2 class="section-title">📡 Radar de Lanzamientos en Vivo</h2>
-          <p class="section-sub" id="radar-sub">Detecta los modelos más recientes en OpenRouter e inyecta automáticamente sus nombres y specs en todo el Atlas.</p>
-        </div>
-      </div>
-      <div id="radar-strip" class="radar-strip"></div>
-    </section>
-
-    <!-- =======================================================================
-         PODIO + RECOMENDADOR RÁPIDO
-         ======================================================================= -->
-    <section id="podium-section">
-      <div class="section-head">
-        <div>
-          <h2 class="section-title">🏆 Podio Actualizado</h2>
-          <p class="section-sub" id="podium-sub">Los referentes líderes con su modelo insignia auto-actualizado en tiempo real.</p>
-        </div>
-        <div class="tabs" role="tablist">
-          <button type="button" class="tab-btn active" data-podium-tab="llm">🧠 Top 6 LLMs</button>
-          <button type="button" class="tab-btn" data-podium-tab="3d">🧊 3D &amp; Blender</button>
-          <button type="button" class="tab-btn" data-podium-tab="media">🎬 Video, Imagen &amp; Voz</button>
-        </div>
-      </div>
-      <div id="podium-grid" class="podium-grid"></div>
-
-      <div class="glass rec-bar" style="margin-top: 16px;">
-        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-          <strong style="font-size:0.9rem;">🧭 Recomendador rápido: ¿Qué quieres hacer hoy?</strong>
-          <span style="font-size:0.74rem; color:var(--text-muted);">Toca un objetivo para ver la mejor combinación</span>
-        </div>
-        <div id="rec-pills" class="rec-pills"></div>
-        <div id="rec-result" class="rec-result"></div>
-      </div>
-    </section>
-
-    <!-- =======================================================================
-         CATÁLOGO PRINCIPAL DE PLATAFORMAS IA
-         ======================================================================= -->
-    <section id="catalog-section">
-      <div class="section-head">
-        <div>
-          <h2 class="section-title">🤖 Catálogo Principal de IAs</h2>
-          <p class="section-sub">Plataformas de inteligencia artificial, modelos generativos y gestores de modelos. Toca ⭐ para tu checklist o ⚖️ para comparar.</p>
+        <div class="sync-actions">
+          <button type="button" id="radar-toggle-btn" class="btn-sync btn-radar hidden" aria-expanded="false">
+            🆕 Radar de Lanzamientos (0) ▾
+          </button>
+          <button type="button" id="sync-now-btn" class="btn-sync">🔄 Sincronizar</button>
+          <button type="button" id="sources-open-btn" class="btn-sync">⚙️ Fuentes / JSON</button>
         </div>
       </div>
 
-      <div class="glass filter-bar">
-        <div class="filter-top">
-          <div class="search-box">
-            <span class="search-icon">🔍</span>
-            <input id="ai-search" type="text" placeholder="Buscar IA, modelo reciente (ej. Opus 5.6, Astra, Helium, 3D)..." />
-          </div>
-          <div class="toggle-chips">
-            <button type="button" id="toggle-desktop" class="filter-toggle" title="Filtrar solo plataformas con App de Escritorio nativa">
-              <span>💻</span><span>App de Escritorio</span>
-            </button>
-            <button type="button" id="toggle-free" class="filter-toggle">
-              <span>🆓</span><span>Plan Gratis</span>
-            </button>
-            <button type="button" id="toggle-owned" class="filter-toggle">
-              <span>⭐</span><span>Mis IAs</span>
-            </button>
-          </div>
+      <div id="radar-drawer" class="radar-drawer hidden">
+        <div class="radar-head">
+          <span class="radar-title">📡 Radar de Lanzamientos · Modelos más recientes detectados en vivo vía OpenRouter</span>
+          <span id="radar-timestamp" class="sync-meta"></span>
         </div>
-        <div id="cat-chips" class="cat-chips"></div>
+        <div id="radar-grid" class="radar-grid"></div>
       </div>
+    </div>
+  </div>
 
-      <div id="catalog-grid" class="catalog-grid"></div>
-    </section>
-
-    <!-- =======================================================================
-         SUBSECCIÓN INDEPENDIENTE: HERRAMIENTAS POTENCIADAS POR IA
-         ======================================================================= -->
-    <section id="tools-section" class="tools-subsection">
-      <div class="section-head" style="margin-bottom: 12px;">
-        <div>
-          <span class="subsection-kicker">🧰 Subsección Independiente · Software que integra IA</span>
-          <h2 class="section-title">Herramientas Potenciadas por IA</h2>
-          <p class="section-sub">
-            Software creativo, motores 3D y entornos de desarrollo que <strong>usan o conectan</strong> con las IAs principales mediante addons, plugins o MCP. Toca cualquier chip de IA compatible para abrir su ficha.
+  <main class="container main-stack">
+    <!-- NOTA DE TRANSPARENCIA DESPLEGABLE -->
+    <section class="panel accordion-panel">
+      <button type="button" id="transparency-toggle" class="accordion-trigger" aria-expanded="false">
+        <div class="accordion-left">
+          <span>💡</span>
+          <span class="accordion-title">Nota de transparencia: Muse vs. Meta AI, Auto-Sync en vivo, plataformas Multi-modelo y Herramientas</span>
+        </div>
+        <span id="transparency-label" class="accordion-btn-tag">Ver detalle ▾</span>
+      </button>
+      <div id="transparency-body" class="accordion-body hidden">
+        <div class="note-box">
+          <h4>1. Muse vs. Meta AI (Dos plataformas distintas)</h4>
+          <p id="transparency-muse-text">
+            <strong>Muse</strong> es la app agente autónoma de Meta (Muse Wonder Full). Por separado, <strong>Meta AI</strong> (Meta AI Chat) es el chat rápido gratuito en WhatsApp, Instagram y Web. Ambos se mantienen separados en IAtlas.
           </p>
         </div>
-        <div class="tabs" id="tool-tabs">
-          <button type="button" class="tab-btn active-amber" data-tool-cat="all">Todas</button>
-          <button type="button" class="tab-btn" data-tool-cat="3D y Arte">🧊 3D y Arte</button>
-          <button type="button" class="tab-btn" data-tool-cat="Desarrollo">💻 IDEs y Agentes</button>
-          <button type="button" class="tab-btn" data-tool-cat="Video y Diseño">🎬 Video y Diseño</button>
-          <button type="button" class="tab-btn" data-tool-cat="Conocimiento">📚 Conocimiento</button>
+        <div class="note-box">
+          <h4>2. Plataformas Multi-modelo</h4>
+          <p>
+            <strong>Microsoft Copilot</strong> (familia MAI + GPT/Claude), <strong>GitHub Copilot</strong> (MAI Code 2 + Claude/GPT/Gemini), <strong>Cursor</strong> y <strong>Perplexity</strong> orquestan varios motores según cada tarea; por eso muestran la etiqueta <strong>Multi-modelo</strong> en lugar de un único puntaje AA fijo.
+          </p>
         </div>
+        <div class="note-box">
+          <h4>3. Auto-Sync en vivo con OpenRouter</h4>
+          <p>
+            IAtlas consulta automáticamente <code>openrouter.ai/api/v1/models</code> para hidratar nombres de modelos vigentes, alineaciones, fechas, ventanas de contexto, podio, recomendador y flujos, manteniendo respaldo local verificable.
+          </p>
+        </div>
+        <div class="note-box">
+          <h4>4. Catálogo de 25 IAs vs. Subsección de Herramientas</h4>
+          <p>
+            El catálogo principal reúne exclusivamente las <strong>25 plataformas de IA independientes</strong>. Entornos de escritorio como <strong>Blender, VS Code, Google Antigravity, LM Studio o ComfyUI</strong> se organizan abajo en su propia subsección de <strong>Herramientas Potenciadas por IA</strong>.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TU COLECCIÓN DE IAS + PODIO DUAL -->
+    <section class="top-grid">
+      <div class="panel">
+        <div class="collection-header">
+          <span class="section-eyebrow">📋 TU COLECCIÓN DE IAs</span>
+          <span id="progress-percent" class="percent-badge">16%</span>
+        </div>
+
+        <h2 id="progress-headline" class="collection-headline">Tienes 4 de 25 IAs</h2>
+        <p class="collection-desc">
+          Por defecto pre-marcamos <strong>ChatGPT, Claude, Gemini y Muse</strong> (o migramos automáticamente tu lista previa). Marca las que ya usas y tu avance se guarda al instante.
+        </p>
+
+        <div class="progress-track">
+          <div id="progress-bar-fill" class="progress-fill" style="width: 16%;"></div>
+        </div>
+
+        <span class="filter-label">Filtrar por tu lista:</span>
+        <div id="status-filter-chips" class="chip-row"></div>
+      </div>
+
+      <div class="panel">
+        <div class="podium-top">
+          <div>
+            <div class="podium-title-row">
+              <h2 id="podium-title" class="podium-title">🏆 Podio Top 6 LLMs</h2>
+              <span id="podium-data-badge" class="badge-data-ref">📊 Base 24 Dic 2026</span>
+            </div>
+            <p id="podium-subtitle" class="podium-subtitle">1 modelo flagship por plataforma · Auto-actualizado en vivo · Clic para abrir ficha</p>
+          </div>
+
+          <div class="podium-tabs" role="tablist">
+            <button type="button" id="tab-podium-llm" data-podium-tab="llm" class="podium-tab active-llm">🏆 Podio Top 6 LLMs</button>
+            <button type="button" id="tab-podium-3d" data-podium-tab="3d" class="podium-tab">🧊 Podio 3D &amp; Blender</button>
+          </div>
+        </div>
+
+        <div id="podium-list" class="podium-list grid-6"></div>
+
+        <div id="podium-blender-tip" class="blender-tip hidden">
+          <strong>💡 Tip Blender Python / MCP:</strong> combina cualquiera de estas 4 plataformas 3D con <strong>Claude</strong>, <strong>ChatGPT</strong> o <strong>GitHub Copilot</strong> (y <strong>Blender</strong> en la subsección de Herramientas) para generar scripts Python (<code>bpy</code>), geometría procedimental y flujos automatizados vía <strong>Blender MCP</strong>.
+        </div>
+      </div>
+    </section>
+
+    <!-- RECOMENDADOR RÁPIDO -->
+    <section class="panel">
+      <div class="rec-header">
+        <h2 class="rec-title">✨ Recomendador Rápido</h2>
+        <button type="button" id="clear-rec-btn" class="btn-link-clear hidden">Quitar recomendación</button>
+      </div>
+      <div id="recommender-buttons" class="chip-row"></div>
+      <div id="recommender-banner" class="rec-banner hidden"></div>
+    </section>
+
+    <!-- MAPA DE INTERCONEXIONES 2D / 3D -->
+    <section class="im-section" id="iatlas-map-section">
+      <div class="im-header">
+        <div class="im-title-wrap">
+          <h2>🌌 Mapa de Interconexiones</h2>
+          <p>Explora cómo se integran las 25 IAs entre sí y activa opcionalmente la órbita dorada de herramientas.</p>
+        </div>
+        <div class="im-mode-switch" role="tablist" aria-label="Vista del mapa">
+          <button type="button" class="im-mode-btn active" id="im-btn-2d">🕸️ Mapa 2D</button>
+          <button type="button" class="im-mode-btn" id="im-btn-3d">🌐 Órbita 3D</button>
+        </div>
+      </div>
+
+      <div class="im-toolbar">
+        <div class="im-filters">
+          <button type="button" class="im-chip active" data-type="multimodel" aria-pressed="true">
+            <span class="im-dot" style="background:#38bdf8"></span>Multi-modelo
+          </button>
+          <button type="button" class="im-chip active" data-type="ecosystem" aria-pressed="true">
+            <span class="im-dot" style="background:#c084fc"></span>Ecosistema
+          </button>
+          <button type="button" class="im-chip active" data-type="workflow" aria-pressed="true">
+            <span class="im-dot" style="background:#fb923c"></span>Flujos / MCP
+          </button>
+          <button type="button" class="im-chip" data-type="tools" aria-pressed="false">
+            <span class="im-dot" style="background:#fbbf24"></span>🧰 Herramientas
+          </button>
+        </div>
+
+        <div class="im-controls">
+          <button type="button" class="im-ctrl-btn" id="im-autorot-btn" style="display:none">⏸ Auto-giro</button>
+          <button type="button" class="im-ctrl-btn" id="im-zoom-in" title="Acercar">＋</button>
+          <button type="button" class="im-ctrl-btn" id="im-zoom-out" title="Alejar">－</button>
+          <button type="button" class="im-ctrl-btn" id="im-reset-btn" title="Centrar vista">⟲</button>
+        </div>
+      </div>
+
+      <div class="im-grid">
+        <div class="im-stage" id="im-stage">
+          <canvas id="im-canvas"></canvas>
+          <div class="im-hint" id="im-hint">Toca un nodo para ver sus conexiones · Arrastra para mover</div>
+        </div>
+
+        <aside class="im-inspector" id="im-inspector"></aside>
+      </div>
+    </section>
+
+    <!-- BUSCADOR, FILTROS Y ORDEN -->
+    <section class="panel">
+      <div class="controls-top">
+        <div class="search-wrap">
+          <span class="search-icon" aria-hidden="true">🔍</span>
+          <input
+            id="search-input"
+            type="search"
+            class="search-input"
+            placeholder="Buscar IA, empresa, modelo, categoría o fortaleza (ej. Opus, Astra, Neon, Muse, Blender, MCP, Open Source)..."
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="sort-wrap">
+          <label for="sort-select" class="sort-label">Ordenar por:</label>
+          <select id="sort-select" class="sort-select">
+            <option value="aa-desc">Mayor Inteligencia (AA Index)</option>
+            <option value="elo-desc">Preferencia Humana (LMArena Elo)</option>
+            <option value="owned-first">Tus IAs primero</option>
+            <option value="name-asc">Nombre (A-Z)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="filter-block">
+        <span class="filter-label">Categoría:</span>
+        <div id="category-chips" class="chip-row"></div>
+      </div>
+
+      <div class="filter-block filter-dual-row">
+        <div>
+          <span class="filter-label">Tipo de acceso:</span>
+          <div id="price-chips" class="chip-row"></div>
+        </div>
+
+        <div>
+          <span class="filter-label">Disponibilidad nativa:</span>
+          <button type="button" id="desktop-filter-btn" class="chip" aria-pressed="false">💻 Solo App de Escritorio</button>
+        </div>
+      </div>
+
+      <div class="results-bar">
+        <span id="results-counter">25 plataformas</span>
+        <button type="button" id="reset-filters-btn" class="btn-link-clear hidden">Reiniciar filtros</button>
+      </div>
+    </section>
+
+    <!-- CATÁLOGO PRINCIPAL DE LAS 25 IAS INDEPENDIENTES -->
+    <section id="cards-grid" class="cards-grid" aria-label="Catálogo de 25 plataformas de Inteligencia Artificial"></section>
+
+    <!-- ESTADO VACÍO -->
+    <section id="empty-state" class="panel empty-state hidden">
+      <h3>No encontramos plataformas con esos filtros</h3>
+      <p>Prueba ajustando tu búsqueda o reiniciando los filtros activos.</p>
+      <button type="button" id="empty-reset-btn" class="btn-primary">Mostrar las 25 plataformas</button>
+    </section>
+
+    <!-- SUBSECCIÓN INDEPENDIENTE: HERRAMIENTAS POTENCIADAS POR IA -->
+    <section id="tools-section" class="tools-subsection" aria-labelledby="tools-section-title">
+      <div class="tools-sub-head">
+        <div>
+          <span class="tools-kicker">🧰 Subsección Independiente · Software y Entornos Conectados</span>
+          <h2 id="tools-section-title" class="tools-title">Herramientas Potenciadas por IA</h2>
+          <p class="tools-subtitle">
+            Aplicaciones de escritorio, suites creativas, IDEs y servidores locales que se potencian conectándose a las 25 IAs principales mediante plugins, APIs o servidores MCP.
+          </p>
+        </div>
+        <div id="tools-category-chips" class="chip-row"></div>
       </div>
 
       <div id="tools-grid" class="tools-grid"></div>
-    </section>
 
-    <!-- =======================================================================
-         FLUJOS / WORKFLOWS RECOMENDADOS (IAS + HERRAMIENTAS)
-         ======================================================================= -->
-    <section id="workflows-section">
-      <div class="section-head">
-        <div>
-          <h2 class="section-title">🔗 Flujos y Combos Recomendados</h2>
-          <p class="section-sub">Recetas rápidas que encadenan IAs principales con tus herramientas de escritorio. Los nombres de modelos se actualizan solos.</p>
-        </div>
-      </div>
-      <div id="workflows-grid" class="workflows-grid"></div>
-    </section>
-
-    <!-- =======================================================================
-         MAPA CONSTELACIÓN 2D / 3D CON CAPA OPCIONAL DE HERRAMIENTAS
-         ======================================================================= -->
-    <section id="map-section" class="glass map-card">
-      <div class="map-toolbar">
-        <div>
-          <h2 class="section-title">🌌 Mapa de Interconexiones 2D / 3D</h2>
-          <p class="section-sub">Arrastra para rotar la órbita 3D, usa la rueda para zoom y haz clic en cualquier nodo para abrir su ficha.</p>
-        </div>
-        <div class="map-controls">
-          <div class="tabs">
-            <button type="button" id="btn-map-3d" class="tab-btn active">🌐 Órbita 3D</button>
-            <button type="button" id="btn-map-2d" class="tab-btn">🕸️ Plano 2D</button>
-          </div>
-          <button type="button" id="btn-map-tools" class="filter-toggle" title="Agregar órbita exterior con Blender, VS Code, Antigravity, etc.">
-            <span>🧰</span><span>Mostrar Herramientas</span>
-          </button>
-          <button type="button" id="btn-map-rotate" class="filter-toggle active">
-            <span>🔄</span><span>Auto-Giro</span>
-          </button>
-        </div>
-      </div>
-
-      <div class="map-canvas-wrap">
-        <canvas id="constellation-canvas"></canvas>
-        <div id="map-tooltip" class="map-tooltip"></div>
-        <div class="map-legend">
-          <span><i class="dot" style="background:#38bdf8;"></i> LLMs &amp; Agentes</span>
-          <span><i class="dot" style="background:#e879f9;"></i> Multimedia</span>
-          <span><i class="dot" style="background:#34d399;"></i> 3D / Mallas</span>
-          <span id="legend-tools" class="hidden"><i class="dot" style="background:#fbbf24;"></i> Herramientas (Órbita Exterior)</span>
-        </div>
+      <div class="workflows-block">
+        <span class="section-eyebrow" style="color:#fde68a;">⚡ FLUJOS COMBINADOS RECOMENDADOS (IAs + HERRAMIENTAS)</span>
+        <p style="font-size:0.78rem;color:var(--text-muted);margin-top:3px;">
+          Toca cualquier eslabón para abrir la ficha viva de la IA o desplazarte a su herramienta compatible.
+        </p>
+        <div id="workflows-grid" class="workflows-grid"></div>
       </div>
     </section>
 
+    <!-- PIE DE PÁGINA -->
+    <footer id="app-footer" class="app-footer">
+      <strong>IAtlas v1.2 · Constelación Viva</strong> · RDev × Gemini · 25 IAs + 10 Herramientas
+    </footer>
   </main>
 
-  <!-- Botón flotante de regreso al Portal Principal RDev × Gemini • Hub -->
-  <a href="../" class="rdev-hub-back" title="Volver a RDev × Gemini • Hub">
-    <span>←</span><span>RDev Hub</span>
-  </a>
-
-  <!-- Dock flotante del Comparador -->
-  <div id="compare-dock" class="compare-dock">
-    <span style="font-size:0.78rem; font-weight:800; color:#a5f3fc;">⚖️ Comparar (<span id="compare-count">0</span>/3)</span>
-    <button type="button" id="btn-open-compare" class="btn btn-primary" style="padding:6px 12px; font-size:0.76rem;">Ver tabla</button>
-    <button type="button" id="btn-clear-compare" class="btn btn-ghost" style="padding:6px 10px; font-size:0.74rem;">Limpiar</button>
-  </div>
-
-  <!-- Modal de Ficha Detallada -->
-  <div id="detail-modal" class="modal-backdrop" role="dialog" aria-modal="true">
-    <div class="modal-box">
-      <button type="button" class="modal-close" id="detail-close" aria-label="Cerrar">✕</button>
-      <div id="detail-body"></div>
+  <!-- BARRA FLOTANTE DE COMPARACIÓN -->
+  <div id="compare-bar" class="compare-bar hidden">
+    <div id="compare-chips" class="compare-chips"></div>
+    <div class="compare-bar-actions">
+      <button type="button" id="compare-clear-btn" class="btn-ghost">Limpiar</button>
+      <button type="button" id="compare-open-btn" class="btn-primary">Comparar ahora</button>
     </div>
   </div>
 
-  <!-- Modal de Comparador Lado a Lado -->
-  <div id="compare-modal" class="modal-backdrop" role="dialog" aria-modal="true">
-    <div class="modal-box wide">
-      <button type="button" class="modal-close" id="compare-close" aria-label="Cerrar">✕</button>
-      <h2 style="margin:0 0 6px; font-size:1.25rem; font-weight:900;">⚖️ Comparador Lado a Lado (En Vivo)</h2>
-      <p style="margin:0 0 12px; font-size:0.8rem; color:var(--text-muted);">Compara el modelo más reciente detectado, ventana de contexto, disponibilidad en escritorio y herramientas compatibles.</p>
-      <div id="compare-body" style="overflow-x:auto;"></div>
+  <!-- MODAL FICHA DETALLADA -->
+  <div id="detail-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Ficha detallada de la plataforma">
+    <div class="modal-dialog">
+      <div id="detail-modal-content"></div>
     </div>
   </div>
 
-  <footer>
-    <div id="footer-branding">IAtlas v1.2 · Ecosistema RDev × Gemini · Auto-Sync OpenRouter</div>
-  </footer>
+  <!-- MODAL COMPARADOR LADO A LADO -->
+  <div id="compare-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Comparador lado a lado">
+    <div class="modal-dialog wide">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">Comparador lado a lado</h2>
+          <p class="brand-subtitle">Compara hasta 3 plataformas independientes simultáneamente</p>
+        </div>
+        <button type="button" id="compare-modal-close" class="modal-close" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="compare-modal-body" class="modal-body"></div>
+    </div>
+  </div>
 
-  <script>
-    (function () {
-      'use strict';
+  <!-- MODAL FUENTES / AUTO-SYNC / JSON -->
+  <div id="sources-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Configuración de fuentes y respaldo JSON">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">⚙️ Fuentes en Vivo y Respaldo JSON</h2>
+          <p class="brand-subtitle">Auto-Sync con OpenRouter, Feed JSON propio o API key de Artificial Analysis</p>
+        </div>
+        <button type="button" id="sources-modal-close" class="modal-close" aria-label="Cerrar">✕</button>
+      </div>
 
-      /* =======================================================================
-         1. CONFIGURACIÓN Y RESPLADO BASE VERIFICADO (24 DIC 2026)
-         - Todos los textos usan plantillas dinámicas {{flagship}}, {{lineup}},
-           {{context}} y {{releaseDate}} para actualizarse solos cuando OpenRouter
-           publique modelos nuevos sin editar código.
-         ======================================================================= */
-      const OPENROUTER_API = 'https://openrouter.ai/api/v1/models';
-      const CACHE_KEY = 'iatlas_openrouter_cache_v2';
-      const OWNED_KEY = 'atlas_ia_owned_v5';
-      const LEGACY_OWNED_KEYS = ['atlas_ia_owned_v4', 'atlas_ia_owned_v3', 'atlas_ia_owned_v2'];
-      const CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutos
+      <div class="modal-body">
+        <div class="note-box">
+          <h4>📡 ¿Qué se sincroniza automáticamente?</h4>
+          <p style="font-size:0.81rem;color:var(--text-secondary);">
+            • <strong>OpenRouter (público y gratuito):</strong> consulta <code>openrouter.ai/api/v1/models</code> cada 6 horas para auto-hidratar modelos vigentes, fechas, ventanas de contexto, descripciones, podio, recomendador, workflows y el <strong>Radar de Lanzamientos</strong>.<br />
+            • <strong>Feed JSON / Artificial Analysis:</strong> opcionalmente puedes vincular una URL JSON propia o tu <code>x-api-key</code> gratuita de Artificial Analysis. Si no hay red, IAtlas opera al 100% sobre el snapshot local verificado.
+          </p>
+        </div>
 
-      const BASE_SNAPSHOT_LABEL = '24 Dic 2026';
+        <div class="field-group">
+          <label for="feed-url-input" class="field-label">URL de Feed JSON propio (opcional)</label>
+          <input id="feed-url-input" type="url" class="field-input" placeholder="https://gist.githubusercontent.com/.../raw/iatlas.json" />
+          <span class="field-help">Acepta un arreglo de plataformas o un objeto <code>{"platforms":[...]}</code> que actualiza el catálogo al sincronizar.</span>
+        </div>
 
-      const AI_CATALOG = [
-        {
-          id: 'claude',
-          name: 'Claude',
-          maker: 'Anthropic',
-          category: 'LLM',
-          color: '#FF9C32',
-          domain: 'claude.ai',
-          url: 'https://claude.ai',
-          rankLLM: 1,
-          score: 95,
-          desktopApp: true,
-          desktopNote: 'Windows y macOS (Claude Desktop + MCP + Claude Code)',
-          freeTier: true,
-          flagship: 'Claude Opus 5.6',
-          lineup: ['Claude Opus 5.6', 'Claude Sonnet 5.6', 'Claude Fable 5.2'],
-          context: '1M tokens',
-          releaseDate: '21 Dic 2026',
-          priceText: '$8 / $40 por 1M',
-          descTemplate: 'Referente absoluto en programación, arquitectura y uso de terminal con {{flagship}}. Su ecosistema actual ({{lineup}}) soporta servidores MCP nativos para conectar directo con Blender, VS Code y GitHub.',
-          strengths: ['Código complejo y terminal', 'Conectores MCP nativos', 'Escritura precisa y estructurada'],
-          sync: {
-            prefixes: ['anthropic/'],
-            flagshipRx: /(opus|fable|sonnet)/i,
-            excludeRx: /(instant|claude-2|claude-1|:beta|:free)/i,
-          },
-        },
-        {
-          id: 'chatgpt',
-          name: 'ChatGPT',
-          maker: 'OpenAI',
-          category: 'LLM',
-          color: '#5DF8B2',
-          domain: 'chatgpt.com',
-          url: 'https://chatgpt.com',
-          rankLLM: 2,
-          score: 95,
-          desktopApp: true,
-          desktopNote: 'Windows y macOS (App oficial + Codex)',
-          freeTier: true,
-          flagship: 'GPT-6.3 Astra',
-          lineup: ['GPT-6.3 Astra', 'GPT-6.2 Sol', 'GPT-6 Luna'],
-          context: '400K tokens',
-          releaseDate: '11 Dic 2026',
-          priceText: '$8 / $40 por 1M',
-          descTemplate: 'Líder todoterreno en razonamiento, investigación web y voz avanzada impulsado por {{flagship}}. Su familia vigente ({{lineup}}) combina potencia de frontera con respuestas ultrarrápidas y generación multimedia.',
-          strengths: ['Razonamiento y matemáticas', 'Investigación profunda', 'Ecosistema de apps y voz'],
-          sync: {
-            prefixes: ['openai/'],
-            flagshipRx: /(gpt-[5-9]|o[3-9]|astra|sol|luna)/i,
-            excludeRx: /(whisper|tts|dall|embedding|moderation|realtime|audio|batch|oss|:free)/i,
-          },
-        },
-        {
-          id: 'gemini',
-          name: 'Gemini',
-          maker: 'Google',
-          category: 'LLM',
-          color: '#77BAFF',
-          domain: 'gemini.google.com',
-          url: 'https://gemini.google.com',
-          rankLLM: 3,
-          score: 93,
-          desktopApp: true,
-          desktopNote: 'App de escritorio + integración Antigravity y Workspace',
-          freeTier: true,
-          flagship: 'Gemini 4 Neon',
-          lineup: ['Gemini 4 Neon', 'Gemini 4 Carbon', 'Gemini Helium'],
-          context: '1M–2M tokens',
-          releaseDate: '18 Dic 2026',
-          priceText: '$3 / $15 por 1M',
-          descTemplate: 'Multimodalidad nativa líder en texto, imagen, video, audio y código masivo con {{flagship}}. Junto a {{lineup}} ofrece contexto enorme ({{context}}), conexión con Google Workspace y puente hacia Antigravity.',
-          strengths: ['Contexto masivo multimodal', 'Velocidad/costo con Helium', 'Integración Google y Antigravity'],
-          sync: {
-            prefixes: ['google/'],
-            flagshipRx: /(gemini-[3-9]|neon|carbon|helium|titanium|pro|flash)/i,
-            excludeRx: /(gemma|embedding|imagen|veo|learnlm|banana|:free)/i,
-          },
-        },
-        {
-          id: 'deepseek',
-          name: 'DeepSeek',
-          maker: 'DeepSeek AI',
-          category: 'LLM',
-          color: '#00B8A9',
-          domain: 'chat.deepseek.com',
-          url: 'https://chat.deepseek.com',
-          rankLLM: 4,
-          score: 86,
-          desktopApp: false,
-          desktopNote: 'Web y API (ejecutable local vía Ollama / LM Studio)',
-          freeTier: true,
-          flagship: 'DeepSeek V4.1 Flash 1214',
-          lineup: ['DeepSeek V4.1 Flash 1214', 'DeepSeek V4.1 Flash', 'DeepSeek V4 Pro'],
-          context: '256K tokens',
-          releaseDate: '14 Dic 2026',
-          priceText: '$0.17 / $0.45 por 1M',
-          descTemplate: 'Rey indiscutible en relación calidad-precio y volumen global en OpenRouter gracias a {{flagship}}. Su línea open-weights ({{lineup}}) destaca en programación, visión y uso de herramientas a costo mínimo.',
-          strengths: ['Costo ultrabajo / open weights', 'Altísima velocidad y volumen', 'Gran rendimiento en código'],
-          sync: {
-            prefixes: ['deepseek/'],
-            flagshipRx: /(deepseek-v|deepseek-r)/i,
-            excludeRx: /(distill|:free)/i,
-          },
-        },
-        {
-          id: 'muse',
-          name: 'Muse (Meta AI)',
-          maker: 'Meta',
-          category: 'LLM',
-          color: '#A3E635',
-          domain: 'meta.ai',
-          url: 'https://www.meta.ai',
-          rankLLM: 5,
-          score: 85,
-          desktopApp: false,
-          desktopNote: 'Web, WhatsApp y ejecución local en pesos abiertos',
-          freeTier: true,
-          flagship: 'Muse Wonder Full',
-          lineup: ['Muse Wonder Full', 'Muse Ember 1.1', 'Muse Glimmer 1.5'],
-          context: '256K tokens',
-          releaseDate: '18 Dic 2026',
-          priceText: 'Gratis / Open Weights',
-          descTemplate: 'Familia moderna de Meta encabezada por {{flagship}} y la línea eficiente {{lineup}}. Combina accesibilidad gratuita masiva con modelos compactos líderes para correr en hardware local.',
-          note: 'Nota de transparencia: Muse es la familia insignia actual de modelos de Meta AI, desplegada tanto en meta.ai como en OpenRouter.',
-          strengths: ['Modelos open-weights compactos', 'Acceso gratuito amplio', 'Fuerte en tareas cotidianas y local'],
-          sync: {
-            prefixes: ['meta/', 'meta-llama/'],
-            flagshipRx: /(muse|llama-[4-9])/i,
-            excludeRx: /(guard|image|:free)/i,
-          },
-        },
-        {
-          id: 'kimi',
-          name: 'Kimi',
-          maker: 'Moonshot AI',
-          category: 'LLM',
-          color: '#E879D4',
-          domain: 'kimi.com',
-          url: 'https://www.kimi.com',
-          rankLLM: 6,
-          score: 84,
-          desktopApp: true,
-          desktopNote: 'Web y app de escritorio + agentes de investigación',
-          freeTier: true,
-          flagship: 'Kimi K3.2 Flash',
-          lineup: ['Kimi K3.2 Flash', 'Kimi K3.1 Pro'],
-          context: '1M tokens',
-          releaseDate: '22 Dic 2026',
-          priceText: '$0.60 / $2.40 por 1M',
-          descTemplate: 'Especialista en contexto largo, trabajo agéntico y uso de terminal con {{flagship}}. Junto a {{lineup}} brilla analizando documentos extensos, repositorios enteros y flujos autónomos.',
-          strengths: ['Top en Terminal-Bench', 'Contexto largo súper estable', 'Trabajo agéntico y archivos'],
-          sync: {
-            prefixes: ['moonshotai/'],
-            flagshipRx: /(kimi-k|moonshot)/i,
-            excludeRx: /(:free)/i,
-          },
-        },
-        {
-          id: 'qwen',
-          name: 'Qwen',
-          maker: 'Alibaba',
-          category: 'LLM',
-          color: '#615CED',
-          domain: 'chat.qwen.ai',
-          url: 'https://chat.qwen.ai',
-          rankLLM: 7,
-          score: 82,
-          desktopApp: true,
-          desktopNote: 'Web, app y familia open-weights para Ollama/LM Studio',
-          freeTier: true,
-          flagship: 'Qwen4 Max',
-          lineup: ['Qwen4 Max', 'Qwen3 Next 80B', 'Qwen3 Coder'],
-          context: '256K tokens',
-          releaseDate: 'Dic 2026',
-          priceText: '$1.42 / $4.27 por 1M',
-          descTemplate: 'Uno de los ecosistemas más versátiles en programación, multilingüe y modelos locales liderado por {{flagship}}. Su catálogo ({{lineup}}) cubre desde razonamiento en la nube hasta modelos locales rapidísimos.',
-          strengths: ['Excelente en código y matemáticas', 'Ecosistema open-source enorme', 'Muy veloz en primer token'],
-          sync: {
-            prefixes: ['qwen/'],
-            flagshipRx: /(qwen[3-9]|qwq)/i,
-            excludeRx: /(embedding|rerank|vl-7b|:free)/i,
-          },
-        },
-        {
-          id: 'mistral',
-          name: 'Mistral (Le Chat)',
-          maker: 'Mistral AI',
-          category: 'LLM',
-          color: '#F97316',
-          domain: 'chat.mistral.ai',
-          url: 'https://chat.mistral.ai',
-          rankLLM: 8,
-          score: 81,
-          desktopApp: false,
-          desktopNote: 'Web (Le Chat) + CLI Mistral Vibe + pesos abiertos',
-          freeTier: true,
-          flagship: 'Mistral 5 Flash',
-          lineup: ['Mistral 5 Flash', 'Mistral 5 Nano', 'Codestral'],
-          context: '256K tokens',
-          releaseDate: '17 Dic 2026',
-          priceText: '$0.40 / $1.20 por 1M',
-          descTemplate: 'Potencia europea de altísima velocidad y pesos abiertos encabezada por {{flagship}}. Su serie {{lineup}} es tendencia en desarrollo ágil, baja latencia y flujos privados.',
-          strengths: ['Velocidad extrema en Le Chat', 'Líder open-weights fuera de China', 'Privacidad y despliegue ágil'],
-          sync: {
-            prefixes: ['mistralai/'],
-            flagshipRx: /(mistral-[4-9]|large|codestral|devstral)/i,
-            excludeRx: /(embed|ocr|moderation|voxtral|batch|:free)/i,
-          },
-        },
-        {
-          id: 'grok',
-          name: 'Grok',
-          maker: 'xAI',
-          category: 'LLM',
-          color: '#FFD700',
-          domain: 'grok.com',
-          url: 'https://grok.com',
-          rankLLM: 9,
-          score: 83,
-          desktopApp: false,
-          desktopNote: 'Web y app móvil (integrado con X)',
-          freeTier: true,
-          flagship: 'Grok 4.7',
-          lineup: ['Grok 4.7', 'Grok 4.6'],
-          context: '256K tokens',
-          releaseDate: 'Dic 2026',
-          priceText: '$2 / $6 por 1M',
-          descTemplate: 'Modelo con pulso de noticias en tiempo real y razonamiento científico fuerte impulsado por {{flagship}}. Su familia ({{lineup}}) destaca en búsquedas de actualidad y análisis directo.',
-          strengths: ['Información en tiempo real', 'Fuerte en GPQA / ciencia', 'Estilo directo sin rodeos'],
-          sync: {
-            prefixes: ['x-ai/'],
-            flagshipRx: /(grok-[3-9])/i,
-            excludeRx: /(vision-beta|:free)/i,
-          },
-        },
-        {
-          id: 'copilot',
-          name: 'Microsoft Copilot',
-          maker: 'Microsoft',
-          category: 'LLM',
-          color: '#7C3AED',
-          domain: 'copilot.microsoft.com',
-          url: 'https://copilot.microsoft.com',
-          rankLLM: 10,
-          score: 80,
-          desktopApp: true,
-          desktopNote: 'Nativo en Windows 11, Edge y Microsoft 365',
-          freeTier: true,
-          flagship: 'Copilot Multi-Modelo',
-          lineup: ['Copilot Think Deeper', 'Copilot M365'],
-          context: '128K+ tokens',
-          releaseDate: 'Continuo',
-          priceText: 'Gratis / Pro',
-          descTemplate: 'Asistente integrado directo en Windows 11, Word, Excel y PowerPoint. Combina modelos frontera con contexto de tus archivos ofimáticos y búsqueda Bing.',
-          strengths: ['Integrado en Windows y Office', 'Voz y visión de pantalla', 'Ideal para documentos y Excel'],
-        },
-        {
-          id: 'ghcopilot',
-          name: 'GitHub Copilot',
-          maker: 'GitHub / Microsoft',
-          category: 'Código y Agentes',
-          color: '#E11D48',
-          domain: 'github.com',
-          url: 'https://github.com/features/copilot',
-          desktopApp: true,
-          desktopNote: 'Extensión en VS Code, Visual Studio, JetBrains y CLI',
-          freeTier: true,
-          flagship: 'Copilot Fusion Agent',
-          lineup: ['Copilot Fusion', 'Multi-Modelo (Claude/GPT/Gemini)'],
-          context: 'Workspace completo',
-          releaseDate: '17 Dic 2026',
-          priceText: 'Gratis (límite) / Pro',
-          descTemplate: 'Copiloto de desarrollo multi-modelo que permite alternar entre Claude, GPT y Gemini directo dentro de tu editor y PRs de GitHub con modo agente.',
-          strengths: ['Autocompletado + Agente PR', 'Selector multi-modelo', 'Integración nativa en GitHub'],
-        },
-        {
-          id: 'perplexity',
-          name: 'Perplexity',
-          maker: 'Perplexity AI',
-          category: 'Código y Agentes',
-          color: '#22D3EE',
-          domain: 'perplexity.ai',
-          url: 'https://www.perplexity.ai',
-          desktopApp: true,
-          desktopNote: 'App Windows/macOS, navegador Comet y Perplexity CLI',
-          freeTier: true,
-          flagship: 'Deep Research & CLI',
-          lineup: ['Sonar Pro', 'Deep Research', 'Perplexity CLI'],
-          context: 'Web en vivo + citas',
-          releaseDate: '17 Dic 2026',
-          priceText: 'Gratis / Pro',
-          descTemplate: 'Motor de respuestas con fuentes verificables en tiempo real y modo Deep Research. Su nuevo CLI también compite en el top de agentes de código.',
-          strengths: ['Citas verificables al instante', 'Investigación profunda rápida', 'Permite elegir modelo base'],
-        },
-        {
-          id: 'openrouter',
-          name: 'OpenRouter',
-          maker: 'OpenRouter',
-          category: 'Gestores de Modelos',
-          color: '#64748B',
-          domain: 'openrouter.ai',
-          url: 'https://openrouter.ai',
-          desktopApp: false,
-          desktopNote: 'API unificada y Chat Web (fuente en vivo de IAtlas)',
-          freeTier: true,
-          flagship: 'Gateway 300+ Modelos',
-          lineup: ['API Unificada', 'Rankings de uso en vivo', 'Modelos :free'],
-          context: 'Según modelo',
-          releaseDate: 'En vivo',
-          priceText: 'Pago por uso + modelos gratis',
-          descTemplate: 'Enrutador universal para probar y conectar cientos de LLMs con una sola clave API. Es el radar que alimenta en tiempo real los nombres y lanzamientos de este IAtlas.',
-          strengths: ['Una sola API para todos los LLMs', 'Métricas reales de uso global', 'Nivel gratuito de pruebas'],
-        },
-        {
-          id: 'lmstudio',
-          name: 'LM Studio / Ollama',
-          maker: 'Comunidad Local',
-          category: 'Gestores de Modelos',
-          color: '#38BDF8',
-          domain: 'lmstudio.ai',
-          url: 'https://lmstudio.ai',
-          desktopApp: true,
-          desktopNote: 'Apps nativas para Windows, macOS y Linux (GPU local)',
-          freeTier: true,
-          flagship: 'Ejecución 100% Local',
-          lineup: ['LM Studio GUI', 'Ollama CLI', 'API compatible OpenAI'],
-          context: 'Según VRAM',
-          releaseDate: 'Continuo',
-          priceText: '100% Gratis (Offline)',
-          descTemplate: 'Gestores para descargar y correr modelos open-weights (DeepSeek, Muse, Qwen, Mistral) directo en tu GPU local como RTX sin internet ni cuotas mensuales.',
-          strengths: ['Privacidad total offline', 'Aprovecha tu GPU local', 'Conecta con VS Code y Obsidian'],
-        },
-        {
-          id: 'midjourney',
-          name: 'Midjourney',
-          maker: 'Midjourney Inc.',
-          category: 'Imagen',
-          color: '#C084FC',
-          domain: 'midjourney.com',
-          url: 'https://www.midjourney.com',
-          rankMedia: 1,
-          score: 94,
-          desktopApp: false,
-          desktopNote: 'Editor Web completo y Discord',
-          freeTier: false,
-          flagship: 'Midjourney v7 / Web Editor',
-          lineup: ['v7', 'Style Reference', 'Inpainting Web'],
-          context: 'Imagen + Estilo',
-          releaseDate: '2026',
-          priceText: 'Desde $10/mes',
-          descTemplate: 'Estándar de dirección de arte, iluminación cinematográfica y concept art con control fino de consistencia de personajes y estilos.',
-          strengths: ['Estética y composición top', 'Referencias de estilo precisas', 'Ideal para concept art 3D'],
-        },
-        {
-          id: 'nanobanana',
-          name: 'Nano Banana (Imagen)',
-          maker: 'Google',
-          category: 'Imagen',
-          color: '#FACC15',
-          domain: 'deepmind.google',
-          url: 'https://gemini.google.com',
-          rankMedia: 2,
-          score: 92,
-          desktopApp: false,
-          desktopNote: 'Integrado en Gemini y Google AI Studio',
-          freeTier: true,
-          flagship: 'Nano Banana 3',
-          lineup: ['Nano Banana 3', 'Nano Banana 2 (Flash Image)'],
-          context: 'Texto + Edición nativa',
-          releaseDate: 'Dic 2026',
-          priceText: 'Gratis en Gemini / API',
-          descTemplate: 'Líder en generación y edición conversacional de imágenes con tipografía limpia, logos vectoriales y consistencia de múltiples referencias.',
-          strengths: ['Texto impecable en imágenes', 'Edición iterativa en chat', 'Top #1 uso imagen en OpenRouter'],
-        },
-        {
-          id: 'veo',
-          name: 'Veo',
-          maker: 'Google DeepMind',
-          category: 'Video',
-          color: '#60A5FA',
-          domain: 'deepmind.google',
-          url: 'https://deepmind.google/technologies/veo/',
-          rankMedia: 3,
-          score: 92,
-          desktopApp: false,
-          desktopNote: 'Web (Flow / Gemini / Vertex AI)',
-          freeTier: false,
-          flagship: 'Veo 3.1',
-          lineup: ['Veo 3.1', 'Audio Nativo Sincronizado'],
-          context: 'Video + Audio nativo',
-          releaseDate: '2026',
-          priceText: 'Incluido en planes Google AI',
-          descTemplate: 'Generación de video cinematográfico con física coherente, control de cámara y generación nativa de diálogos y efectos de sonido sincronizados.',
-          strengths: ['Video con audio nativo', 'Control cinematográfico de cámara', 'Alta coherencia física'],
-        },
-        {
-          id: 'sora',
-          name: 'Sora',
-          maker: 'OpenAI',
-          category: 'Video',
-          color: '#34D399',
-          domain: 'sora.com',
-          url: 'https://sora.com',
-          rankMedia: 4,
-          score: 90,
-          desktopApp: false,
-          desktopNote: 'Web (sora.com)',
-          freeTier: false,
-          flagship: 'Sora 2',
-          lineup: ['Storyboard', 'Remix', 'Blend'],
-          context: 'Video narrativo',
-          releaseDate: '2026',
-          priceText: 'Incluido en ChatGPT Plus/Pro',
-          descTemplate: 'Estudio de video generativo con Storyboard cuadro a cuadro, remezclas de escena y transiciones fluidas directo desde texto o imagen.',
-          strengths: ['Storyboard interactivo', 'Re-edición y remix rápido', 'Integrado en cuenta ChatGPT'],
-        },
-        {
-          id: 'runway',
-          name: 'Runway',
-          maker: 'RunwayML',
-          category: 'Video',
-          color: '#EC4899',
-          domain: 'runwayml.com',
-          url: 'https://runwayml.com',
-          rankMedia: 5,
-          score: 89,
-          desktopApp: false,
-          desktopNote: 'Suite Web de postproducción',
-          freeTier: true,
-          flagship: 'Gen-4 Turbo',
-          lineup: ['Gen-4', 'Act-One', 'Motion Brush'],
-          context: 'Video + Control preciso',
-          releaseDate: '2026',
-          priceText: 'Créditos gratis / Planes',
-          descTemplate: 'Herramienta favorita de cineastas y editores para control de movimiento, actuación facial (Act-One) y B-roll listo para llevar a DaVinci Resolve.',
-          strengths: ['Control fino de cámara y movimiento', 'Consistencia de escenas', 'Suite completa de VFX'],
-        },
-        {
-          id: 'elevenlabs',
-          name: 'ElevenLabs',
-          maker: 'ElevenLabs',
-          category: 'Audio y Voz',
-          color: '#E6E8EE',
-          domain: 'elevenlabs.io',
-          url: 'https://elevenlabs.io',
-          rankMedia: 6,
-          score: 94,
-          desktopApp: false,
-          desktopNote: 'Web y API (doblaje, SFX y agentes de voz)',
-          freeTier: true,
-          flagship: 'Eleven v3 / Conversational',
-          lineup: ['Multilingual v3', 'Sound Effects', 'Voice Cloning'],
-          context: 'Voz hiperrealista + SFX',
-          releaseDate: '2026',
-          priceText: 'Plan gratis mensual / Pro',
-          descTemplate: 'El estándar de oro en síntesis de voz emocional en español, clonación, doblaje de videos y generación de efectos de sonido a medida.',
-          strengths: ['Voces indistinguibles de humanas', 'Efectos de sonido por texto', 'Excelente acento en español'],
-        },
-        {
-          id: 'suno',
-          name: 'Suno',
-          maker: 'Suno AI',
-          category: 'Audio y Voz',
-          color: '#FB7185',
-          domain: 'suno.com',
-          url: 'https://suno.com',
-          desktopApp: false,
-          desktopNote: 'Web y app móvil',
-          freeTier: true,
-          flagship: 'Suno v4.5',
-          lineup: ['Canciones completas', 'Stems / Instrumental'],
-          context: 'Música + Letra + Voz',
-          releaseDate: '2026',
-          priceText: 'Créditos diarios gratis',
-          descTemplate: 'Genera canciones completas con instrumentación, coros y mezcla limpia en segundos, ideal para soundtracks de juegos, videos o prototipos.',
-          strengths: ['Calidad musical sobresaliente', 'Exportación de pistas/stems', 'Ideal para bandas sonoras'],
-        },
-        {
-          id: 'meshy',
-          name: 'Meshy',
-          maker: 'Meshy AI',
-          category: '3D y Blender',
-          color: '#34D399',
-          domain: 'meshy.ai',
-          url: 'https://www.meshy.ai',
-          rank3D: 1,
-          score: 93,
-          desktopApp: false,
-          desktopNote: 'Web + Addon oficial directo para Blender y Unity',
-          freeTier: true,
-          flagship: 'Meshy 5 (PBR + Rigging)',
-          lineup: ['Texto a 3D', 'Imagen a 3D', 'Auto-Rigging & Animación'],
-          context: 'GLB / FBX / OBJ / PBR',
-          releaseDate: '2026',
-          priceText: 'Créditos gratis / Pro',
-          descTemplate: 'Plataforma 3D líder para pasar de texto o imagen a modelos con texturas PBR y rigging automático, con puente directo a Blender en un clic.',
-          strengths: ['Addon oficial para Blender', 'Texturizado PBR sobresaliente', 'Auto-rigging para personajes'],
-        },
-        {
-          id: 'tripo',
-          name: 'Tripo AI',
-          maker: 'VAST',
-          category: '3D y Blender',
-          color: '#22D3EE',
-          domain: 'tripo3d.ai',
-          url: 'https://www.tripo3d.ai',
-          rank3D: 2,
-          score: 91,
-          desktopApp: false,
-          desktopNote: 'Web + plugin Blender + API rápida',
-          freeTier: true,
-          flagship: 'Tripo 2.5 Studio',
-          lineup: ['Mallas limpias', 'Segmentación', 'Auto-Retopo'],
-          context: 'Quads / GLB / FBX',
-          releaseDate: '2026',
-          priceText: 'Plan gratis / Suscripción',
-          descTemplate: 'Generación ultrarrápida de activos 3D con especial foco en topología limpia (quads), segmentación por partes y preparación lista para motores de juego.',
-          strengths: ['Topología más limpia para editar', 'Generación en segundos', 'Fácil de importar en Blender'],
-        },
-        {
-          id: 'hyper3d',
-          name: 'Hyper3D (Rodin)',
-          maker: 'Deemos',
-          category: '3D y Blender',
-          color: '#A855F7',
-          domain: 'hyper3d.ai',
-          url: 'https://hyper3d.ai',
-          rank3D: 3,
-          score: 90,
-          desktopApp: false,
-          desktopNote: 'Web + integración Blender / Unreal',
-          freeTier: true,
-          flagship: 'Rodin Gen-2',
-          lineup: ['Alta fidelidad geométrica', 'Control multi-vista'],
-          context: 'High-poly + PBR',
-          releaseDate: '2026',
-          priceText: 'Créditos gratis / Pro',
-          descTemplate: 'Destaca por un nivel de detalle geométrico superior en objetos hard-surface, props y personajes complejos partiendo de vistas de referencia.',
-          strengths: ['Detalle geométrico muy fino', 'Soporte multi-imagen', 'Excelente base para esculpir'],
-        },
-        {
-          id: 'hunyuan3d',
-          name: 'Hunyuan3D',
-          maker: 'Tencent',
-          category: '3D y Blender',
-          color: '#F59E0B',
-          domain: '3d.hunyuan.tencent.com',
-          url: 'https://3d.hunyuan.tencent.com',
-          rank3D: 4,
-          score: 88,
-          desktopApp: true,
-          desktopNote: 'Open-Source ejecutable local (ComfyUI / Blender addon)',
-          freeTier: true,
-          flagship: 'Hunyuan3D 2.5 Open',
-          lineup: ['Open Weights', 'Nodos ComfyUI', 'Bridge Blender'],
-          context: 'Local GPU / Web gratis',
-          releaseDate: '2026',
-          priceText: 'Gratis / Open Source',
-          descTemplate: 'La gran alternativa open-source para crear mallas y texturas 3D directo en tu propia GPU sin pagar créditos, integrable con ComfyUI y Blender.',
-          strengths: ['100% gratis y open-source', 'Corre local en ComfyUI', 'Sin límites de créditos'],
-        },
-      ];
+        <div class="field-group">
+          <label for="aa-key-input" class="field-label">Artificial Analysis x-api-key (opcional)</label>
+          <input id="aa-key-input" type="password" class="field-input" placeholder="Pega tu x-api-key gratuita de artificialanalysis.ai" autocomplete="off" />
+          <span class="field-help">Se guarda únicamente en tu navegador local.</span>
+        </div>
 
-      /* =======================================================================
-         2. SUBSECCIÓN INDEPENDIENTE: HERRAMIENTAS POTENCIADAS POR IA
-         (No compiten con las IAs principales; se vinculan a ellas por chips)
-         ======================================================================= */
-      const AI_TOOLS = [
-        {
-          id: 'tool_blender',
-          name: 'Blender',
-          emoji: '🧊',
-          category: '3D y Arte',
-          typeLabel: 'Suite 3D Open-Source',
-          url: 'https://www.blender.org',
-          desc: 'Modelado, escultura, animación, shaders y render. Con IA se potencia generando mallas base en segundos y automatizando escenas/scripts Python por lenguaje natural.',
-          connection: 'Addons oficiales (Meshy/Tripo) + Blender MCP + Import GLB/FBX',
-          aiLinks: ['meshy', 'tripo', 'hyper3d', 'hunyuan3d', 'claude', 'gemini'],
-        },
-        {
-          id: 'tool_vscode',
-          name: 'VS Code',
-          emoji: '💻',
-          category: 'Desarrollo',
-          typeLabel: 'IDE Universal',
-          url: 'https://code.visualstudio.com',
-          desc: 'Editor principal de programación que se transforma en un centro agéntico multi-modelo mediante GitHub Copilot, extensiones de agentes y servidores MCP.',
-          connection: 'GitHub Copilot + Extensiones de agentes + Servidores MCP',
-          aiLinks: ['ghcopilot', 'claude', 'gemini', 'chatgpt', 'deepseek', 'lmstudio'],
-        },
-        {
-          id: 'tool_antigravity',
-          name: 'Google Antigravity',
-          emoji: '🚀',
-          category: 'Desarrollo',
-          typeLabel: 'Entorno Agéntico',
-          url: 'https://antigravity.google',
-          desc: 'Espacio de desarrollo guiado por agentes que edita múltiples archivos, ejecuta terminal, verifica en navegador y comparte conectores MCP (GitHub, Firebase, Cloud).',
-          connection: 'Orquestación nativa + mcp_config.json + Terminal/Browser',
-          aiLinks: ['gemini', 'claude', 'chatgpt'],
-        },
-        {
-          id: 'tool_cursor',
-          name: 'Cursor',
-          emoji: '⚡',
-          category: 'Desarrollo',
-          typeLabel: 'Editor AI-First',
-          url: 'https://www.cursor.com',
-          desc: 'IDE construido alrededor de la edición multi-archivo con Composer, autocompletado predictivo Tab y libertad para elegir el mejor LLM en cada tarea.',
-          connection: 'Composer multi-modelo + Tab + MCP + API OpenRouter',
-          aiLinks: ['claude', 'chatgpt', 'gemini', 'deepseek', 'kimi', 'openrouter'],
-        },
-        {
-          id: 'tool_comfyui',
-          name: 'ComfyUI',
-          emoji: '🕸️',
-          category: '3D y Arte',
-          typeLabel: 'Motor Nodal Local',
-          url: 'https://www.comfy.org',
-          desc: 'Interfaz de nodos para encadenar modelos locales de imagen, video, upscaling y 3D en tu propia tarjeta gráfica con control total sobre cada paso.',
-          connection: 'Nodos locales (CUDA) + Checkpoints Open Weights + Hunyuan3D',
-          aiLinks: ['hunyuan3d', 'muse', 'lmstudio'],
-        },
-        {
-          id: 'tool_krita',
-          name: 'Krita + AI Diffusion',
-          emoji: '🎨',
-          category: '3D y Arte',
-          typeLabel: 'Ilustración Digital',
-          url: 'https://krita.org',
-          desc: 'Pintura digital gratuita que con el plugin AI Diffusion genera, rellena y refina trazos en vivo sobre tus capas usando un backend local o en la nube.',
-          connection: 'Plugin Krita AI Diffusion conectado a ComfyUI local',
-          aiLinks: ['midjourney', 'nanobanana', 'hunyuan3d'],
-        },
-        {
-          id: 'tool_engines',
-          name: 'Unreal Engine / Unity',
-          emoji: '🎮',
-          category: '3D y Arte',
-          typeLabel: 'Motores de Juegos 3D',
-          url: 'https://www.unrealengine.com',
-          desc: 'Creación de videojuegos y entornos interactivos en tiempo real acelerados con importación directa de assets 3D IA, shaders y asistentes C++/C#.',
-          connection: 'Plugins Meshy/Tripo + Asistentes de código + MCP',
-          aiLinks: ['meshy', 'tripo', 'hyper3d', 'claude', 'chatgpt', 'gemini'],
-        },
-        {
-          id: 'tool_davinci',
-          name: 'DaVinci Resolve',
-          emoji: '🎬',
-          category: 'Video y Diseño',
-          typeLabel: 'Edición, Color y Audio',
-          url: 'https://www.blackmagicdesign.com/products/davinciresolve',
-          desc: 'Montaje profesional con DaVinci Neural Engine (máscaras mágicas, transcripción, aislamiento de voz) potenciado con clips B-roll, voces y música generada por IA.',
-          connection: 'Neural Engine nativo + Clips de Veo/Runway/Sora + Audio IA',
-          aiLinks: ['veo', 'runway', 'sora', 'elevenlabs', 'suno'],
-        },
-        {
-          id: 'tool_figma',
-          name: 'Figma',
-          emoji: '📐',
-          category: 'Video y Diseño',
-          typeLabel: 'Diseño UI / UX',
-          url: 'https://www.figma.com',
-          desc: 'Diseño de interfaces y prototipos interactivos con Figma AI y puente directo vía servidor MCP para convertir diseños en código limpio al instante.',
-          connection: 'Figma AI nativo + Figma MCP hacia Claude / VS Code',
-          aiLinks: ['claude', 'gemini', 'chatgpt', 'ghcopilot'],
-        },
-        {
-          id: 'tool_knowledge',
-          name: 'Obsidian / Notion',
-          emoji: '📚',
-          category: 'Conocimiento',
-          typeLabel: 'Segundo Cerebro y Notas',
-          url: 'https://obsidian.md',
-          desc: 'Bases de conocimiento personales, apuntes de ingeniería y documentación conectadas a LLMs para consultar tus notas, resumir PDFs y generar mapas mentales.',
-          connection: 'Plugins Copilot / Local Ollama / MCP / Notion AI',
-          aiLinks: ['claude', 'chatgpt', 'gemini', 'perplexity', 'lmstudio'],
-        },
-      ];
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button type="button" id="save-sources-btn" class="btn-primary">💾 Guardar y sincronizar</button>
+          <button type="button" id="clear-sources-btn" class="btn-secondary">🧹 Limpiar claves / Feed</button>
+        </div>
 
-      /* =======================================================================
-         3. RECOMENDADOR Y WORKFLOWS (CON PLANTILLAS DINÁMICAS)
-         ======================================================================= */
-      const RECOMMENDATIONS = [
-        { id: 'code', label: '💻 Programar / Depurar', text: 'Para arquitectura compleja y terminal lidera {{claude}} + {{chatgpt}}, ejecutados dentro de VS Code, Antigravity o Cursor.', picks: ['claude', 'chatgpt', 'ghcopilot'], toolPick: 'tool_vscode' },
-        { id: '3d', label: '🧊 Crear 3D para Blender', text: 'Genera la referencia visual con {{nanobanana}} o Midjourney, crea la malla PBR con {{meshy}} / {{tripo}} y remata en Blender (con Claude/Gemini vía MCP).', picks: ['meshy', 'tripo', 'hunyuan3d'], toolPick: 'tool_blender' },
-        { id: 'study', label: '📚 Estudiar / Investigar', text: 'Combina el contexto gigante de {{gemini}} para PDFs y clases, {{perplexity}} para fuentes verificadas y {{kimi}} para documentos larguísimos.', picks: ['gemini', 'perplexity', 'kimi'], toolPick: 'tool_knowledge' },
-        { id: 'video', label: '🎬 Video, Voz y Música', text: 'Genera tomas en {{veo}} o {{runway}}, narración en {{elevenlabs}}, soundtrack en {{suno}} y edita todo en DaVinci Resolve.', picks: ['veo', 'runway', 'elevenlabs', 'suno'], toolPick: 'tool_davinci' },
-        { id: 'free', label: '🆓 Gratis / Local en GPU', text: 'En la nube gratuita destacan {{deepseek}}, {{muse}} y {{mistral}}; y si quieres 100% offline en tu GPU usa {{lmstudio}} + ComfyUI.', picks: ['deepseek', 'muse', 'mistral', 'lmstudio'], toolPick: 'tool_comfyui' },
-      ];
-
-      const WORKFLOWS = [
-        {
-          title: '🧊 Asset 3D listo para escena',
-          desc: 'Del concepto a una malla texturizada y optimizada dentro de tu proyecto.',
-          steps: [
-            { label: 'Concepto', refType: 'ai', refId: 'nanobanana' },
-            { label: 'Malla PBR', refType: 'ai', refId: 'meshy' },
-            { label: 'Retopo y Render', refType: 'tool', refId: 'tool_blender' },
-          ],
-        },
-        {
-          title: '💻 Web App moderna en GitHub Pages',
-          desc: 'Diseña, programa con agentes multi-archivo y publica sin fricción.',
-          steps: [
-            { label: 'Arquitectura', refType: 'ai', refId: 'claude' },
-            { label: 'UI / Wireframe', refType: 'tool', refId: 'tool_figma' },
-            { label: 'Desarrollo Agéntico', refType: 'tool', refId: 'tool_antigravity' },
-          ],
-        },
-        {
-          title: '🎬 Video corto con voz y soundtrack',
-          desc: 'Guion, escenas generativas y postproducción profesional.',
-          steps: [
-            { label: 'Guion', refType: 'ai', refId: 'chatgpt' },
-            { label: 'Tomas Video', refType: 'ai', refId: 'veo' },
-            { label: 'Voz + Música', refType: 'ai', refId: 'elevenlabs' },
-            { label: 'Montaje', refType: 'tool', refId: 'tool_davinci' },
-          ],
-        },
-        {
-          title: '🔒 Laboratorio 100% Local en tu GPU',
-          desc: 'Cero suscripciones y privacidad total combinando texto, imagen y 3D offline.',
-          steps: [
-            { label: 'LLM Local', refType: 'ai', refId: 'lmstudio' },
-            { label: 'Nodos / 3D', refType: 'tool', refId: 'tool_comfyui' },
-            { label: 'Edición Final', refType: 'tool', refId: 'tool_blender' },
-          ],
-        },
-      ];
-
-      /* =======================================================================
-         4. ESTADO GLOBAL
-         ======================================================================= */
-      const state = {
-        liveStatus: 'syncing', // 'syncing' | 'live' | 'fallback'
-        syncedProvidersCount: 0,
-        lastSyncDateLabel: BASE_SNAPSHOT_LABEL,
-        radarModels: [],
-        podiumTab: 'llm',
-        recId: 'code',
-        aiSearch: '',
-        aiCategory: 'Todas',
-        onlyDesktop: false,
-        onlyFree: false,
-        onlyOwned: false,
-        toolCategory: 'all',
-        owned: new Set(),
-        compareIds: [],
-        mapMode: '3d', // '3d' | '2d'
-        mapShowTools: false,
-        mapAutoRotate: true,
-      };
-
-      const el = {
-        btnSyncNow: document.getElementById('btn-sync-now'),
-        syncDot: document.getElementById('sync-dot'),
-        syncLabel: document.getElementById('sync-label'),
-        heroLiveDot: document.getElementById('hero-live-dot'),
-        heroLiveText: document.getElementById('hero-live-text'),
-        heroTitle: document.getElementById('hero-title'),
-        statAiTotal: document.getElementById('stat-ai-total'),
-        statSyncedProviders: document.getElementById('stat-synced-providers'),
-        statToolTotal: document.getElementById('stat-tool-total'),
-        statOwnedTotal: document.getElementById('stat-owned-total'),
-        statLatestModel: document.getElementById('stat-latest-model'),
-        statLatestDate: document.getElementById('stat-latest-date'),
-        navAiCount: document.getElementById('nav-ai-count'),
-        navToolCount: document.getElementById('nav-tool-count'),
-        radarStrip: document.getElementById('radar-strip'),
-        podiumGrid: document.getElementById('podium-grid'),
-        recPills: document.getElementById('rec-pills'),
-        recResult: document.getElementById('rec-result'),
-        aiSearch: document.getElementById('ai-search'),
-        toggleDesktop: document.getElementById('toggle-desktop'),
-        toggleFree: document.getElementById('toggle-free'),
-        toggleOwned: document.getElementById('toggle-owned'),
-        catChips: document.getElementById('cat-chips'),
-        catalogGrid: document.getElementById('catalog-grid'),
-        toolsGrid: document.getElementById('tools-grid'),
-        workflowsGrid: document.getElementById('workflows-grid'),
-        compareDock: document.getElementById('compare-dock'),
-        compareCount: document.getElementById('compare-count'),
-        btnOpenCompare: document.getElementById('btn-open-compare'),
-        btnClearCompare: document.getElementById('btn-clear-compare'),
-        detailModal: document.getElementById('detail-modal'),
-        detailBody: document.getElementById('detail-body'),
-        detailClose: document.getElementById('detail-close'),
-        compareModal: document.getElementById('compare-modal'),
-        compareBody: document.getElementById('compare-body'),
-        compareClose: document.getElementById('compare-close'),
-        footerBranding: document.getElementById('footer-branding'),
-        canvas: document.getElementById('constellation-canvas'),
-        mapTooltip: document.getElementById('map-tooltip'),
-        btnMap3d: document.getElementById('btn-map-3d'),
-        btnMap2d: document.getElementById('btn-map-2d'),
-        btnMapTools: document.getElementById('btn-map-tools'),
-        btnMapRotate: document.getElementById('btn-map-rotate'),
-        legendTools: document.getElementById('legend-tools'),
-      };
-
-      /* =======================================================================
-         5. UTILIDADES Y PLANTILLAS AUTO-ACTUALIZABLES
-         ======================================================================= */
-      function escapeHtml(s) {
-        return String(s == null ? '' : s)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#039;');
-      }
-
-      function formatShortDate(unixSeconds) {
-        if (!unixSeconds) return '';
-        const d = new Date(unixSeconds * 1000);
-        if (Number.isNaN(d.getTime())) return '';
-        const months = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
-        return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
-      }
-
-      function formatMonthYear(dateObj) {
-        const months = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
-        return `${months[dateObj.getMonth()]} ${dateObj.getFullYear()}`;
-      }
-
-      function formatContext(len) {
-        const n = Number(len);
-        if (!Number.isFinite(n) || n <= 0) return '';
-        if (n >= 1000000) return `${(n / 1000000).toFixed(n % 1000000 === 0 ? 0 : 1)}M tokens`;
-        return `${Math.round(n / 1000)}K tokens`;
-      }
-
-      function formatPricePerM(pricing) {
-        if (!pricing || pricing.prompt == null || pricing.completion == null) return '';
-        const pin = Number(pricing.prompt) * 1e6;
-        const pout = Number(pricing.completion) * 1e6;
-        if (!Number.isFinite(pin) || !Number.isFinite(pout)) return '';
-        if (pin === 0 && pout === 0) return 'Gratis (API)';
-        const fmt = (v) => (v < 1 ? v.toFixed(2) : v < 10 ? v.toFixed(1) : Math.round(v));
-        return `$${fmt(pin)} / $${fmt(pout)} por 1M`;
-      }
-
-      function cleanModelName(rawName, id) {
-        let name = String(rawName || id || '').trim();
-        // Quita prefijos tipo "Anthropic: " o "OpenAI: "
-        name = name.replace(/^[^:]{2,26}:\s*/i, '');
-        name = name.replace(/\s*\(free\)\s*$/i, '').trim();
-        return name;
-      }
-
-      function getAIById(id) {
-        return AI_CATALOG.find((a) => a.id === id);
-      }
-
-      function getToolById(id) {
-        return AI_TOOLS.find((t) => t.id === id);
-      }
-
-      /**
-       * Resuelve textos dinámicos con los datos vivos de cada IA.
-       * Así ni el título ni las descripciones ni los flujos quedan viejos.
-       */
-      function renderDynamicDesc(ai) {
-        const tpl = ai.descTemplate || '';
-        const lineupStr = (ai.lineup && ai.lineup.length) ? ai.lineup.slice(0, 3).join(', ') : ai.flagship;
-        return tpl
-          .replace(/\{\{flagship\}\}/g, ai.flagship)
-          .replace(/\{\{lineup\}\}/g, lineupStr)
-          .replace(/\{\{context\}\}/g, ai.context)
-          .replace(/\{\{releaseDate\}\}/g, ai.releaseDate);
-      }
-
-      function renderDynamicRecText(tpl) {
-        return tpl.replace(/\{\{([a-z0-9_]+)\}\}/gi, (_, id) => {
-          const ai = getAIById(id);
-          return ai ? `${ai.name} (${ai.flagship})` : id;
-        });
-      }
-
-      function avatarMarkup(ai) {
-        const initials = ai.name.slice(0, 2).toUpperCase();
-        const fav = ai.domain ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(ai.domain)}&sz=64` : '';
-        return `
-          <div class="ai-avatar" style="border-color:${ai.color}55; box-shadow: 0 0 16px ${ai.color}22;">
-            ${fav ? `<img src="${fav}" alt="${escapeHtml(ai.name)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />` : ''}
-            <span style="display:${fav ? 'none' : 'flex'}; color:${ai.color}; width:100%; height:100%; align-items:center; justify-content:center;">${escapeHtml(initials)}</span>
+        <div class="note-box">
+          <h4>📦 Exportar o Importar Catálogo (.json)</h4>
+          <p class="field-help" style="margin-bottom:10px;">Respalda el catálogo completo de 25 plataformas o carga un archivo actualizado desde cualquier equipo.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button type="button" id="export-json-btn" class="btn-secondary">⬇️ Exportar catálogo (.json)</button>
+            <button type="button" id="import-json-btn" class="btn-secondary">⬆️ Importar catálogo (.json)</button>
+            <button type="button" id="restore-snapshot-btn" class="btn-secondary">↺ Restaurar snapshot base</button>
+            <input type="file" id="import-json-file" accept=".json,application/json" class="hidden" />
           </div>
-        `;
-      }
+        </div>
 
-      /* =======================================================================
-         6. MOTOR DE AUTO-ACTUALIZACIÓN EN VIVO (OPENROUTER API)
-         - Hidrata nombres de modelos insignia, alineación reciente, fechas,
-           ventanas de contexto, precios y radar global sin intervención manual.
-         ======================================================================= */
-      function applyLiveModels(models) {
-        if (!Array.isArray(models) || !models.length) return;
-
-        // 1. Filtrar modelos válidos con fecha de creación reciente
-        const valid = models
-          .filter((m) => m && m.id && m.created && !/:free$|:beta$|:extended$|embed|moderation|guard/i.test(m.id))
-          .sort((a, b) => (b.created || 0) - (a.created || 0));
-
-        // 2. Radar global de lanzamientos más recientes (Top 14 sin duplicados de variante)
-        const seenNames = new Set();
-        const radar = [];
-        for (const m of valid) {
-          const clean = cleanModelName(m.name, m.id);
-          const key = clean.toLowerCase();
-          if (seenNames.has(key)) continue;
-          seenNames.add(key);
-          const providerSlug = (m.id.split('/')[0] || 'ai');
-          radar.push({
-            id: m.id,
-            provider: providerSlug,
-            name: clean,
-            created: m.created,
-            dateLabel: formatShortDate(m.created),
-            context: formatContext(m.context_length),
-            price: formatPricePerM(m.pricing),
-          });
-          if (radar.length >= 14) break;
-        }
-        state.radarModels = radar;
-
-        // 3. Auto-hidratar cada plataforma del catálogo principal
-        let syncedCount = 0;
-        AI_CATALOG.forEach((ai) => {
-          if (!ai.sync || !Array.isArray(ai.sync.prefixes)) return;
-
-          const providerModels = valid.filter((m) => {
-            const lowerId = m.id.toLowerCase();
-            const matchPrefix = ai.sync.prefixes.some((p) => lowerId.startsWith(p));
-            if (!matchPrefix) return false;
-            if (ai.sync.excludeRx && ai.sync.excludeRx.test(lowerId)) return false;
-            return true;
-          });
-
-          if (!providerModels.length) return;
-
-          // Priorizar modelos que coincidan con la familia flagship; si no, los más nuevos del proveedor
-          const flagships = ai.sync.flagshipRx
-            ? providerModels.filter((m) => ai.sync.flagshipRx.test(m.id) || ai.sync.flagshipRx.test(m.name || ''))
-            : providerModels;
-
-          const chosenPool = flagships.length ? flagships : providerModels;
-          const newest = chosenPool[0];
-          const uniqueLineup = [];
-          for (const m of chosenPool) {
-            const cname = cleanModelName(m.name, m.id);
-            if (!uniqueLineup.includes(cname)) uniqueLineup.push(cname);
-            if (uniqueLineup.length >= 3) break;
-          }
-
-          ai.flagship = cleanModelName(newest.name, newest.id);
-          ai.lineup = uniqueLineup;
-          const ctxStr = formatContext(newest.context_length);
-          if (ctxStr) ai.context = ctxStr;
-          const relDate = formatShortDate(newest.created);
-          if (relDate) ai.releaseDate = relDate;
-          const priceStr = formatPricePerM(newest.pricing);
-          if (priceStr) ai.priceText = priceStr;
-          ai.liveSynced = true;
-          ai.liveModelId = newest.id;
-          ai.liveApiDesc = newest.description ? String(newest.description).slice(0, 260) : '';
-          syncedCount++;
-        });
-
-        state.syncedProvidersCount = syncedCount;
-        state.liveStatus = 'live';
-        state.lastSyncDateLabel = radar[0] ? radar[0].dateLabel : formatMonthYear(new Date());
-      }
-
-      async function syncOpenRouter(force = false) {
-        el.btnSyncNow.disabled = true;
-        el.syncDot.className = 'dot pulse';
-        el.syncLabel.textContent = 'Sincronizando...';
-
-        // Revisar caché reciente si no es forzado
-        if (!force) {
-          try {
-            const raw = localStorage.getItem(CACHE_KEY);
-            if (raw) {
-              const cached = JSON.parse(raw);
-              if (cached && cached.ts && Date.now() - cached.ts < CACHE_TTL_MS && Array.isArray(cached.data)) {
-                applyLiveModels(cached.data);
-                renderAll();
-                el.btnSyncNow.disabled = false;
-                return;
-              }
-            }
-          } catch (_) {}
-        }
-
-        try {
-          const resp = await fetch(OPENROUTER_API, { cache: 'no-store' });
-          if (!resp.ok) throw new Error('HTTP ' + resp.status);
-          const json = await resp.json();
-          const data = Array.isArray(json.data) ? json.data : [];
-          if (!data.length) throw new Error('Sin modelos');
-
-          try {
-            localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data }));
-          } catch (_) {}
-
-          applyLiveModels(data);
-        } catch (err) {
-          console.warn('Auto-Sync fallback activado:', err);
-          state.liveStatus = 'fallback';
-          state.lastSyncDateLabel = BASE_SNAPSHOT_LABEL;
-          if (!state.radarModels.length) {
-            state.radarModels = AI_CATALOG
-              .filter((a) => a.category === 'LLM')
-              .slice(0, 8)
-              .map((a) => ({
-                id: a.id,
-                provider: a.maker,
-                name: a.flagship,
-                dateLabel: a.releaseDate,
-                context: a.context,
-                price: a.priceText,
-              }));
-          }
-        } finally {
-          el.btnSyncNow.disabled = false;
-          renderAll();
-        }
-      }
-
-      /* =======================================================================
-         7. PERSISTENCIA DE CHECKLIST ("MIS IAS")
-         ======================================================================= */
-      function loadOwned() {
-        try {
-          let raw = localStorage.getItem(OWNED_KEY);
-          if (!raw) {
-            for (const k of LEGACY_OWNED_KEYS) {
-              raw = localStorage.getItem(k);
-              if (raw) break;
-            }
-          }
-          if (raw) {
-            const arr = JSON.parse(raw);
-            if (Array.isArray(arr)) {
-              state.owned = new Set(arr);
-              return;
-            }
-          }
-        } catch (_) {}
-        state.owned = new Set(['claude', 'chatgpt', 'gemini', 'muse']);
-      }
-
-      function saveOwned() {
-        try {
-          localStorage.setItem(OWNED_KEY, JSON.stringify(Array.from(state.owned)));
-        } catch (_) {}
-      }
-
-      function toggleOwned(aiId) {
-        if (state.owned.has(aiId)) state.owned.delete(aiId);
-        else state.owned.add(aiId);
-        saveOwned();
-        renderHeaderStats();
-        renderCatalog();
-        renderPodium();
-      }
-
-      function toggleCompare(aiId) {
-        const idx = state.compareIds.indexOf(aiId);
-        if (idx >= 0) {
-          state.compareIds.splice(idx, 1);
-        } else {
-          if (state.compareIds.length >= 3) state.compareIds.shift();
-          state.compareIds.push(aiId);
-        }
-        renderCompareDock();
-        renderCatalog();
-      }
-
-      /* =======================================================================
-         8. RENDERIZADO DE CADA SECCIÓN
-         ======================================================================= */
-      function renderHeaderStats() {
-        const nowYear = new Date().getFullYear();
-        const isLive = state.liveStatus === 'live';
-
-        el.navAiCount.textContent = AI_CATALOG.length;
-        el.navToolCount.textContent = AI_TOOLS.length;
-        el.statAiTotal.textContent = AI_CATALOG.length;
-        el.statToolTotal.textContent = AI_TOOLS.length;
-        el.statOwnedTotal.textContent = state.owned.size;
-
-        el.heroTitle.textContent = `IAtlas · Atlas Vivo de IAs y Herramientas (${nowYear})`;
-
-        if (isLive) {
-          el.syncDot.className = 'dot';
-          el.syncLabel.textContent = `En vivo · ${state.syncedProvidersCount} APIs`;
-          el.heroLiveDot.className = 'dot';
-          el.heroLiveText.textContent = `Auto-Actualizado en vivo desde OpenRouter · Último modelo: ${state.lastSyncDateLabel}`;
-          el.statSyncedProviders.textContent = `${state.syncedProvidersCount} proveedores hidratados en vivo`;
-        } else {
-          el.syncDot.className = 'dot warn';
-          el.syncLabel.textContent = 'Resincronizar';
-          el.heroLiveDot.className = 'dot warn';
-          el.heroLiveText.textContent = `Modo respaldo local · Base verificada: ${BASE_SNAPSHOT_LABEL}`;
-          el.statSyncedProviders.textContent = `Base local (${BASE_SNAPSHOT_LABEL})`;
-        }
-
-        const latest = state.radarModels[0];
-        if (latest) {
-          el.statLatestModel.textContent = latest.name;
-          el.statLatestDate.textContent = `${latest.provider} · ${latest.dateLabel}`;
-        }
-
-        el.footerBranding.textContent = `IAtlas v1.2 · Ecosistema RDev × Gemini · ${isLive ? 'Auto-Sync Activo (' + state.lastSyncDateLabel + ')' : 'Base: ' + BASE_SNAPSHOT_LABEL} · ${AI_CATALOG.length} IAs + ${AI_TOOLS.length} Herramientas`;
-      }
-
-      function renderRadar() {
-        if (!state.radarModels.length) {
-          el.radarStrip.innerHTML = '<div style="font-size:0.82rem; color:var(--text-muted); padding:8px;">Consultando últimos lanzamientos...</div>';
-          return;
-        }
-        el.radarStrip.innerHTML = state.radarModels
-          .map((m) => {
-            // Intentar vincular con una IA de nuestro catálogo
-            const matchedAI = AI_CATALOG.find(
-              (a) => a.sync && a.sync.prefixes.some((p) => String(m.id).toLowerCase().startsWith(p))
-            );
-            const dataAttr = matchedAI ? `data-open-ai="${escapeHtml(matchedAI.id)}"` : '';
-            return `
-              <div class="radar-item" ${dataAttr} title="${matchedAI ? 'Ver ficha de ' + escapeHtml(matchedAI.name) : escapeHtml(m.id)}">
-                <div class="radar-top">
-                  <span class="radar-prov">${escapeHtml(m.provider)}</span>
-                  <span class="radar-date">${escapeHtml(m.dateLabel || 'Reciente')}</span>
-                </div>
-                <div class="radar-name">${escapeHtml(m.name)}</div>
-                <div class="radar-meta">
-                  <span>${escapeHtml(m.context || 'Multimodal')}</span>
-                  <span>${escapeHtml(m.price || '')}</span>
-                </div>
-              </div>
-            `;
-          })
-          .join('');
-      }
-
-      function renderPodium() {
-        let list = [];
-        if (state.podiumTab === 'llm') {
-          list = AI_CATALOG.filter((a) => a.rankLLM).sort((a, b) => a.rankLLM - b.rankLLM).slice(0, 6);
-        } else if (state.podiumTab === '3d') {
-          list = AI_CATALOG.filter((a) => a.rank3D).sort((a, b) => a.rank3D - b.rank3D);
-        } else {
-          list = AI_CATALOG.filter((a) => a.rankMedia).sort((a, b) => a.rankMedia - b.rankMedia);
-        }
-
-        el.podiumGrid.innerHTML = list
-          .map((ai, idx) => {
-            const rankNum = idx + 1;
-            const rankCls = rankNum === 1 ? 'r1' : rankNum === 2 ? 'r2' : rankNum === 3 ? 'r3' : '';
-            const liveBadge = ai.liveSynced ? '🟢 ' : '✦ ';
-            return `
-              <article class="podium-card" data-open-ai="${escapeHtml(ai.id)}">
-                <span class="podium-rank ${rankCls}">#${rankNum}</span>
-                <div class="ai-identity">
-                  ${avatarMarkup(ai)}
-                  <div>
-                    <div class="ai-name">${escapeHtml(ai.name)} ${state.owned.has(ai.id) ? '<span title="En Mis IAs">⭐</span>' : ''}</div>
-                    <div class="ai-maker">${escapeHtml(ai.maker)} · ${escapeHtml(ai.releaseDate)}</div>
-                  </div>
-                </div>
-                <div class="model-pill ${ai.liveSynced ? 'live-updated' : ''}">
-                  <span>${liveBadge}${escapeHtml(ai.flagship)}</span>
-                </div>
-                <p class="ai-desc" style="display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">
-                  ${escapeHtml(renderDynamicDesc(ai))}
-                </p>
-                <div class="score-bar-wrap">
-                  <div class="score-track"><div class="score-fill" style="width:${ai.score}%;"></div></div>
-                  <span class="score-num">${ai.score}/100</span>
-                </div>
-              </article>
-            `;
-          })
-          .join('');
-      }
-
-      function renderRecommender() {
-        el.recPills.innerHTML = RECOMMENDATIONS.map(
-          (r) => `<button type="button" class="rec-chip ${r.id === state.recId ? 'active' : ''}" data-rec="${r.id}">${escapeHtml(r.label)}</button>`
-        ).join('');
-
-        const active = RECOMMENDATIONS.find((r) => r.id === state.recId) || RECOMMENDATIONS[0];
-        const aiButtons = active.picks
-          .map((id) => {
-            const ai = getAIById(id);
-            return ai ? `<button type="button" class="rec-pick" data-open-ai="${ai.id}">${escapeHtml(ai.name)} →</button>` : '';
-          })
-          .join('');
-        const toolObj = active.toolPick ? getToolById(active.toolPick) : null;
-        const toolBtn = toolObj
-          ? `<a href="#tools-section" class="rec-pick" style="background:rgba(245,158,11,0.16); border-color:rgba(251,191,36,0.45); color:#fde68a;">🧰 ${escapeHtml(toolObj.name)}</a>`
-          : '';
-
-        el.recResult.innerHTML = `
-          <div style="flex:1 1 320px;">${escapeHtml(renderDynamicRecText(active.text))}</div>
-          <div style="display:flex; flex-wrap:wrap; gap:6px;">${aiButtons}${toolBtn}</div>
-        `;
-      }
-
-      function renderCategoryChips() {
-        const cats = ['Todas', ...new Set(AI_CATALOG.map((a) => a.category))];
-        el.catChips.innerHTML = cats
-          .map((c) => `<button type="button" class="cat-chip ${c === state.aiCategory ? 'active' : ''}" data-cat="${escapeHtml(c)}">${escapeHtml(c)}</button>`)
-          .join('');
-      }
-
-      function renderCatalog() {
-        const q = state.aiSearch.trim().toLowerCase();
-        const filtered = AI_CATALOG.filter((ai) => {
-          if (state.aiCategory !== 'Todas' && ai.category !== state.aiCategory) return false;
-          if (state.onlyDesktop && !ai.desktopApp) return false;
-          if (state.onlyFree && !ai.freeTier) return false;
-          if (state.onlyOwned && !state.owned.has(ai.id)) return false;
-          if (q) {
-            const hay = [
-              ai.name,
-              ai.maker,
-              ai.category,
-              ai.flagship,
-              ...(ai.lineup || []),
-              renderDynamicDesc(ai),
-              ...(ai.strengths || []),
-            ]
-              .join(' ')
-              .toLowerCase();
-            if (!hay.includes(q)) return false;
-          }
-          return true;
-        });
-
-        if (!filtered.length) {
-          el.catalogGrid.innerHTML = `
-            <div class="glass" style="grid-column:1/-1; padding:34px; text-align:center; color:var(--text-muted);">
-              No hay plataformas IA que coincidan con los filtros actuales.
-            </div>
-          `;
-          return;
-        }
-
-        el.catalogGrid.innerHTML = filtered
-          .map((ai) => {
-            const isOwned = state.owned.has(ai.id);
-            const isComp = state.compareIds.includes(ai.id);
-            const relatedTools = AI_TOOLS.filter((t) => t.aiLinks.includes(ai.id)).slice(0, 2);
-
-            return `
-              <article class="ai-card">
-                <div class="ai-card-accent" style="background: linear-gradient(90deg, ${ai.color}, transparent);"></div>
-                <div style="display:flex; flex-direction:column; gap:11px;">
-                  <div class="ai-card-top">
-                    <div class="ai-identity" style="padding-right:0;">
-                      ${avatarMarkup(ai)}
-                      <div>
-                        <div class="ai-name">${escapeHtml(ai.name)}</div>
-                        <div class="ai-maker">${escapeHtml(ai.maker)} · ${escapeHtml(ai.category)}</div>
-                      </div>
-                    </div>
-                    <div class="card-actions-mini">
-                      <button type="button" class="icon-btn ${isOwned ? 'owned' : ''}" data-toggle-owned="${ai.id}" title="Marcar en Mis IAs">⭐</button>
-                      <button type="button" class="icon-btn ${isComp ? 'compared' : ''}" data-toggle-compare="${ai.id}" title="Añadir al comparador">⚖️</button>
-                    </div>
-                  </div>
-
-                  <div class="model-pill ${ai.liveSynced ? 'live-updated' : ''}" title="${ai.liveSynced ? 'Actualizado en vivo vía OpenRouter (' + escapeHtml(ai.liveModelId) + ')' : 'Modelo insignia vigente'}">
-                    <span>${ai.liveSynced ? '🟢' : '✦'} ${escapeHtml(ai.flagship)}</span>
-                    <span style="opacity:.7; font-weight:600;">· ${escapeHtml(ai.releaseDate)}</span>
-                  </div>
-
-                  <p class="ai-desc">${escapeHtml(renderDynamicDesc(ai))}</p>
-
-                  <div class="specs-row">
-                    <span class="mini-badge">📐 ${escapeHtml(ai.context)}</span>
-                    ${ai.desktopApp ? '<span class="mini-badge desktop">💻 App Escritorio</span>' : '<span class="mini-badge">🌐 Solo Web</span>'}
-                    ${ai.freeTier ? '<span class="mini-badge free">🆓 Gratis</span>' : ''}
-                    ${relatedTools.map((t) => `<span class="mini-badge" style="color:#fde68a; border-color:rgba(251,191,36,0.28);">${t.emoji} ${escapeHtml(t.name)}</span>`).join('')}
-                  </div>
-                </div>
-
-                <div class="card-footer">
-                  <button type="button" class="btn btn-ghost" data-open-ai="${ai.id}">Ver ficha</button>
-                  <a href="${escapeHtml(ai.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Abrir ↗</a>
-                </div>
-              </article>
-            `;
-          })
-          .join('');
-      }
-
-      function renderTools() {
-        const list = state.toolCategory === 'all'
-          ? AI_TOOLS
-          : AI_TOOLS.filter((t) => t.category === state.toolCategory);
-
-        el.toolsGrid.innerHTML = list
-          .map((tool) => {
-            const chips = tool.aiLinks
-              .map((aiId) => {
-                const ai = getAIById(aiId);
-                if (!ai) return '';
-                return `<button type="button" class="ai-chip-link" data-open-ai="${ai.id}" title="Abrir ficha de ${escapeHtml(ai.name)} (${escapeHtml(ai.flagship)})">${escapeHtml(ai.name)}</button>`;
-              })
-              .join('');
-
-            return `
-              <article class="tool-card" id="${tool.id}">
-                <div style="display:flex; flex-direction:column; gap:11px;">
-                  <div class="tool-head">
-                    <div style="display:flex; align-items:center; gap:11px;">
-                      <div class="tool-icon-box">${tool.emoji}</div>
-                      <div>
-                        <div class="ai-name">${escapeHtml(tool.name)}</div>
-                        <div class="ai-maker">${escapeHtml(tool.category)}</div>
-                      </div>
-                    </div>
-                    <span class="tool-type-tag">${escapeHtml(tool.typeLabel)}</span>
-                  </div>
-
-                  <p class="ai-desc">${escapeHtml(tool.desc)}</p>
-
-                  <div class="tool-conn">
-                    <strong>🔌 Integración:</strong> ${escapeHtml(tool.connection)}
-                  </div>
-
-                  <div>
-                    <div style="font-size:0.69rem; font-weight:800; text-transform:uppercase; color:var(--text-muted); margin-bottom:6px;">
-                      IAs compatibles (clic para ver ficha):
-                    </div>
-                    <div style="display:flex; flex-wrap:wrap; gap:6px;">${chips}</div>
-                  </div>
-                </div>
-
-                <div class="card-footer" style="border-top-color:rgba(251,191,36,0.14);">
-                  <a href="${escapeHtml(tool.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-amber">Sitio oficial ↗</a>
-                </div>
-              </article>
-            `;
-          })
-          .join('');
-      }
-
-      function renderWorkflows() {
-        el.workflowsGrid.innerHTML = WORKFLOWS.map((wf) => {
-          const stepsHtml = wf.steps
-            .map((step, i) => {
-              let display = step.label;
-              let attrs = '';
-              let cls = 'wf-node';
-              if (step.refType === 'ai') {
-                const ai = getAIById(step.refId);
-                if (ai) {
-                  display = `${ai.name} (${ai.flagship})`;
-                  attrs = `data-open-ai="${ai.id}"`;
-                }
-              } else {
-                const tool = getToolById(step.refId);
-                cls += ' is-tool';
-                if (tool) {
-                  display = `${tool.emoji} ${tool.name}`;
-                  attrs = `data-jump-tool="${tool.id}"`;
-                }
-              }
-              return `<button type="button" class="${cls}" ${attrs}>${escapeHtml(display)}</button>${i < wf.steps.length - 1 ? '<span class="wf-arrow">→</span>' : ''}`;
-            })
-            .join('');
-
-          return `
-            <article class="glass workflow-card">
-              <div>
-                <h3 style="margin:0 0 4px; font-size:0.98rem; font-weight:900;">${escapeHtml(wf.title)}</h3>
-                <p style="margin:0; font-size:0.8rem; color:var(--text-muted);">${escapeHtml(wf.desc)}</p>
-              </div>
-              <div class="wf-steps">${stepsHtml}</div>
-            </article>
-          `;
-        }).join('');
-      }
-
-      function renderCompareDock() {
-        el.compareCount.textContent = state.compareIds.length;
-        el.compareDock.classList.toggle('visible', state.compareIds.length > 0);
-      }
-
-      /* =======================================================================
-         9. MODALES (FICHA DETALLADA + COMPARADOR LADO A LADO)
-         ======================================================================= */
-      function openAIDetail(aiId) {
-        const ai = getAIById(aiId);
-        if (!ai) return;
-        const tools = AI_TOOLS.filter((t) => t.aiLinks.includes(ai.id));
-        const isOwned = state.owned.has(ai.id);
-
-        el.detailBody.innerHTML = `
-          <div style="display:flex; align-items:center; gap:14px; padding-right:40px; margin-bottom:14px;">
-            ${avatarMarkup(ai)}
-            <div>
-              <h2 style="margin:0; font-size:1.38rem; font-weight:900;">${escapeHtml(ai.name)}</h2>
-              <div style="font-size:0.82rem; color:var(--text-muted);">${escapeHtml(ai.maker)} · ${escapeHtml(ai.category)}</div>
-            </div>
+        <div class="note-box">
+          <h4>🔗 Leaderboards oficiales</h4>
+          <div class="ext-links-row" style="margin-top:8px;">
+            <a href="https://artificialanalysis.ai/leaderboards/models" target="_blank" rel="noopener noreferrer" class="ext-link-pill">Artificial Analysis ↗</a>
+            <a href="https://lmarena.ai/leaderboard" target="_blank" rel="noopener noreferrer" class="ext-link-pill">LMArena Leaderboard ↗</a>
+            <a href="https://openrouter.ai/models" target="_blank" rel="noopener noreferrer" class="ext-link-pill">OpenRouter Models ↗</a>
           </div>
+        </div>
+      </div>
+    </div>
+  </div>
 
-          <div class="model-pill ${ai.liveSynced ? 'live-updated' : ''}" style="margin-bottom:12px;">
-            <span>${ai.liveSynced ? '🟢 Auto-Sync OpenRouter:' : '✦ Modelo insignia:'} ${escapeHtml(ai.flagship)}</span>
-          </div>
+  <!-- TOAST -->
+  <div id="toast" class="toast hidden"></div>
 
-          <p style="font-size:0.9rem; color:#e2e8f0; margin:0 0 12px;">${escapeHtml(renderDynamicDesc(ai))}</p>
+  <!-- BOTÓN FLOTANTE DE REGRESO AL PORTAL RDEV HUB -->
+  <a href="../" id="rdev-hub-back" class="rdev-hub-back" title="Volver a RDev × Gemini • Hub"><span>←</span><span>RDev Hub</span></a>
 
-          ${ai.note ? `<div class="tool-conn" style="margin-bottom:12px;">ℹ️ ${escapeHtml(ai.note)}</div>` : ''}
-
-          <div class="detail-meta-grid">
-            <div class="meta-tile"><small>Últimos modelos</small><strong>${escapeHtml((ai.lineup || [ai.flagship]).join(' · '))}</strong></div>
-            <div class="meta-tile"><small>Actualización</small><strong>${escapeHtml(ai.releaseDate)}</strong></div>
-            <div class="meta-tile"><small>Contexto / Salida</small><strong>${escapeHtml(ai.context)}</strong></div>
-            <div class="meta-tile"><small>Precio / Acceso</small><strong>${escapeHtml(ai.priceText)}</strong></div>
-            <div class="meta-tile"><small>App de Escritorio</small><strong>${ai.desktopApp ? '💻 Sí — ' + escapeHtml(ai.desktopNote) : '🌐 ' + escapeHtml(ai.desktopNote)}</strong></div>
-            <div class="meta-tile"><small>Plan Gratuito</small><strong>${ai.freeTier ? '🆓 Disponible' : '💳 Solo de pago'}</strong></div>
-          </div>
-
-          <div style="margin-bottom:14px;">
-            <strong style="font-size:0.76rem; text-transform:uppercase; color:var(--cyan);">Puntos fuertes</strong>
-            <div class="specs-row" style="margin-top:6px;">
-              ${(ai.strengths || []).map((s) => `<span class="mini-badge">✓ ${escapeHtml(s)}</span>`).join('')}
-            </div>
-          </div>
-
-          ${tools.length ? `
-            <div style="margin-bottom:16px;">
-              <strong style="font-size:0.76rem; text-transform:uppercase; color:var(--amber);">🧰 Herramientas compatibles con ${escapeHtml(ai.name)}</strong>
-              <div class="specs-row" style="margin-top:6px;">
-                ${tools.map((t) => `<button type="button" class="ai-chip-link" style="background:rgba(245,158,11,0.13); border-color:rgba(251,191,36,0.4); color:#fde68a;" data-jump-tool="${t.id}">${t.emoji} ${escapeHtml(t.name)}</button>`).join('')}
-              </div>
-            </div>
-          ` : ''}
-
-          <div style="display:flex; flex-wrap:wrap; gap:10px; padding-top:12px; border-top:1px solid var(--border);">
-            <a href="${escapeHtml(ai.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="flex:1;">Abrir ${escapeHtml(ai.name)} ↗</a>
-            <button type="button" class="btn btn-ghost" data-modal-owned="${ai.id}">${isOwned ? '⭐ Quitar de Mis IAs' : '☆ Añadir a Mis IAs'}</button>
-          </div>
-        `;
-        el.detailModal.classList.add('open');
-      }
-
-      function openCompareModal() {
-        const items = state.compareIds.map(getAIById).filter(Boolean);
-        if (!items.length) return;
-        const rows = [
-          ['Fabricante', (a) => a.maker],
-          ['Modelo Insignia (Vivo)', (a) => `${a.liveSynced ? '🟢 ' : ''}${a.flagship}`],
-          ['Familia reciente', (a) => (a.lineup || []).join(', ')],
-          ['Última actualización', (a) => a.releaseDate],
-          ['Contexto / Formato', (a) => a.context],
-          ['Precio / Nivel', (a) => a.priceText],
-          ['App de Escritorio', (a) => (a.desktopApp ? '💻 Sí (' + a.desktopNote + ')' : '🌐 Solo Web')],
-          ['Plan Gratis', (a) => (a.freeTier ? '🆓 Sí' : '💳 No')],
-          ['Herramientas compatibles', (a) => AI_TOOLS.filter((t) => t.aiLinks.includes(a.id)).map((t) => t.emoji + ' ' + t.name).join(', ') || '—'],
-        ];
-
-        el.compareBody.innerHTML = `
-          <table class="compare-table">
-            <thead>
-              <tr>
-                <th>Criterio</th>
-                ${items.map((a) => `<th style="color:${a.color}; font-size:0.9rem;">${escapeHtml(a.name)}</th>`).join('')}
-              </tr>
-            </thead>
-            <tbody>
-              ${rows.map(([label, fn]) => `
-                <tr>
-                  <td style="font-weight:800; color:var(--text-muted); white-space:nowrap;">${escapeHtml(label)}</td>
-                  ${items.map((a) => `<td>${escapeHtml(fn(a))}</td>`).join('')}
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        `;
-        el.compareModal.classList.add('open');
-      }
-
-      /* =======================================================================
-         10. MAPA CONSTELACIÓN 2D / 3D (CON CAPA OPCIONAL DE HERRAMIENTAS)
-         ======================================================================= */
-      const mapState = {
-        nodes: [],
-        edges: [],
-        rotX: 0.32,
-        rotY: 0.45,
-        zoom: 1,
-        dragging: false,
-        lastX: 0,
-        lastY: 0,
-        hovered: null,
-        projected: [],
-      };
-
-      function buildConstellationGraph() {
-        const nodes = [];
-        const edges = [];
-
-        // Nodos de IAs principales distribuidos en esfera 3D (Fibonacci sphere)
-        const N = AI_CATALOG.length;
-        const golden = Math.PI * (3 - Math.sqrt(5));
-
-        AI_CATALOG.forEach((ai, i) => {
-          const y = 1 - (i / Math.max(1, N - 1)) * 2;
-          const r = Math.sqrt(Math.max(0, 1 - y * y));
-          const theta = golden * i;
-          const radius3D = ai.category === 'LLM' ? 115 : 155;
-
-          const angle2D = (i / N) * Math.PI * 2;
-          const rad2D = ai.category === 'LLM' ? 110 : 168;
-
-          nodes.push({
-            id: ai.id,
-            kind: 'ai',
-            label: ai.name,
-            sub: ai.flagship,
-            color: ai.category === '3D y Blender' ? '#34d399' : ai.category === 'LLM' || ai.category === 'Código y Agentes' ? '#38bdf8' : '#e879f9',
-            customColor: ai.color,
-            size: ai.category === 'LLM' ? 13 : 10,
-            x3: Math.cos(theta) * r * radius3D,
-            y3: y * radius3D,
-            z3: Math.sin(theta) * r * radius3D,
-            x2: Math.cos(angle2D) * rad2D,
-            y2: Math.sin(angle2D) * rad2D,
-          });
-        });
-
-        // Conexiones entre IAs (ej. OpenRouter conecta LLMs; 3D conecta entre sí)
-        AI_CATALOG.forEach((ai) => {
-          if (ai.category === 'LLM' && ai.id !== 'openrouter') {
-            edges.push({ a: 'openrouter', b: ai.id, color: 'rgba(56,189,248,0.16)' });
-          }
-          if (ai.id === 'deepseek' || ai.id === 'muse' || ai.id === 'qwen' || ai.id === 'mistral' || ai.id === 'hunyuan3d') {
-            edges.push({ a: 'lmstudio', b: ai.id, color: 'rgba(129,140,248,0.22)' });
-          }
-        });
-        edges.push({ a: 'claude', b: 'ghcopilot', color: 'rgba(56,189,248,0.28)' });
-        edges.push({ a: 'chatgpt', b: 'ghcopilot', color: 'rgba(56,189,248,0.28)' });
-        edges.push({ a: 'gemini', b: 'ghcopilot', color: 'rgba(56,189,248,0.28)' });
-
-        // Capa opcional de Herramientas (órbita exterior)
-        if (state.mapShowTools) {
-          const T = AI_TOOLS.length;
-          AI_TOOLS.forEach((tool, idx) => {
-            const ang = (idx / T) * Math.PI * 2;
-            const elev = ((idx % 3) - 1) * 65;
-            const r3 = 220;
-            const r2 = 225;
-
-            nodes.push({
-              id: tool.id,
-              kind: 'tool',
-              label: tool.name,
-              sub: tool.typeLabel,
-              color: '#fbbf24',
-              customColor: '#fbbf24',
-              size: 11,
-              x3: Math.cos(ang) * r3,
-              y3: elev,
-              z3: Math.sin(ang) * r3,
-              x2: Math.cos(ang) * r2,
-              y2: Math.sin(ang) * r2,
-            });
-
-            tool.aiLinks.forEach((aiId) => {
-              edges.push({ a: tool.id, b: aiId, color: 'rgba(251,191,36,0.24)' });
-            });
-          });
-        }
-
-        mapState.nodes = nodes;
-        mapState.edges = edges;
-      }
-
-      function drawConstellation() {
-        const canvas = el.canvas;
-        const rect = canvas.getBoundingClientRect();
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const w = Math.max(280, Math.floor(rect.width));
-        const h = Math.max(280, Math.floor(rect.height));
-
-        if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
-          canvas.width = Math.floor(w * dpr);
-          canvas.height = Math.floor(h * dpr);
-        }
-
-        const ctx = canvas.getContext('2d');
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, w, h);
-
-        if (state.mapMode === '3d' && state.mapAutoRotate && !mapState.dragging) {
-          mapState.rotY += 0.0035;
-        }
-
-        const cx = w / 2;
-        const cy = h / 2;
-        const baseScale = Math.min(w, h) / 480 * mapState.zoom;
-
-        const cosX = Math.cos(mapState.rotX);
-        const sinX = Math.sin(mapState.rotX);
-        const cosY = Math.cos(mapState.rotY);
-        const sinY = Math.sin(mapState.rotY);
-
-        const posMap = new Map();
-        const projected = [];
-
-        // Anillo guía en 2D si hay herramientas
-        if (state.mapMode === '2d' && state.mapShowTools) {
-          ctx.save();
-          ctx.beginPath();
-          ctx.arc(cx, cy, 225 * baseScale, 0, Math.PI * 2);
-          ctx.setLineDash([5, 6]);
-          ctx.strokeStyle = 'rgba(251, 191, 36, 0.22)';
-          ctx.lineWidth = 1.4;
-          ctx.stroke();
-          ctx.restore();
-        }
-
-        mapState.nodes.forEach((n) => {
-          let sx, sy, depth, scale;
-          if (state.mapMode === '3d') {
-            // Rotación Y luego X
-            const x1 = n.x3 * cosY - n.z3 * sinY;
-            const z1 = n.x3 * sinY + n.z3 * cosY;
-            const y2 = n.y3 * cosX - z1 * sinX;
-            const z2 = n.y3 * sinX + z1 * cosX;
-
-            const fov = 540;
-            const persp = fov / (fov + z2 + 240);
-            sx = cx + x1 * persp * baseScale * 1.45;
-            sy = cy + y2 * persp * baseScale * 1.45;
-            depth = z2;
-            scale = persp;
-          } else {
-            sx = cx + n.x2 * baseScale;
-            sy = cy + n.y2 * baseScale;
-            depth = 0;
-            scale = 1;
-          }
-
-          const item = { node: n, sx, sy, depth, rad: Math.max(5.5, n.size * scale * Math.min(1.25, baseScale + 0.25)) };
-          posMap.set(n.id, item);
-          projected.push(item);
-        });
-
-        // Dibujar enlaces
-        mapState.edges.forEach((e) => {
-          const pA = posMap.get(e.a);
-          const pB = posMap.get(e.b);
-          if (!pA || !pB) return;
-          const isFocus = mapState.hovered && (mapState.hovered.node.id === e.a || mapState.hovered.node.id === e.b);
-          ctx.beginPath();
-          ctx.moveTo(pA.sx, pA.sy);
-          ctx.lineTo(pB.sx, pB.sy);
-          ctx.strokeStyle = isFocus ? 'rgba(56, 189, 248, 0.78)' : e.color;
-          ctx.lineWidth = isFocus ? 1.8 : 1;
-          ctx.stroke();
-        });
-
-        // Ordenar por profundidad (más lejanos primero)
-        projected.sort((a, b) => b.depth - a.depth);
-        mapState.projected = projected;
-
-        projected.forEach((p) => {
-          const isHov = mapState.hovered && mapState.hovered.node.id === p.node.id;
-          ctx.save();
-          ctx.beginPath();
-          ctx.arc(p.sx, p.sy, p.rad + (isHov ? 3 : 0), 0, Math.PI * 2);
-          ctx.fillStyle = p.node.kind === 'tool' ? '#1c1917' : '#090f20';
-          ctx.shadowColor = p.node.customColor;
-          ctx.shadowBlur = isHov ? 18 : 8;
-          ctx.fill();
-          ctx.lineWidth = isHov ? 2.6 : 1.8;
-          ctx.strokeStyle = p.node.customColor;
-          ctx.stroke();
-          ctx.restore();
-
-          // Punto interior
-          ctx.beginPath();
-          ctx.arc(p.sx, p.sy, Math.max(2.6, p.rad * 0.42), 0, Math.PI * 2);
-          ctx.fillStyle = p.node.customColor;
-          ctx.fill();
-
-          // Etiqueta limpia
-          ctx.font = `${isHov ? '800' : '700'} ${Math.max(10, Math.round(11 * (state.mapMode === '3d' ? Math.max(0.78, p.rad / 12) : 1)))}px Inter, system-ui, sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'top';
-          ctx.fillStyle = isHov ? '#ffffff' : 'rgba(226, 232, 240, 0.88)';
-          ctx.fillText(p.node.label, p.sx, p.sy + p.rad + 5);
-        });
-
-        requestAnimationFrame(drawConstellation);
-      }
-
-      function initConstellationEvents() {
-        const c = el.canvas;
-        const getCoords = (ev) => {
-          const r = c.getBoundingClientRect();
-          const pt = ev.touches ? ev.touches[0] : ev;
-          return { x: pt.clientX - r.left, y: pt.clientY - r.top };
-        };
-
-        const findHit = (x, y) => {
-          for (let i = mapState.projected.length - 1; i >= 0; i--) {
-            const p = mapState.projected[i];
-            const dx = x - p.sx;
-            const dy = y - p.sy;
-            if (dx * dx + dy * dy <= (p.rad + 8) * (p.rad + 8)) return p;
-          }
-          return null;
-        };
-
-        c.addEventListener('pointerdown', (e) => {
-          mapState.dragging = true;
-          mapState.lastX = e.clientX;
-          mapState.lastY = e.clientY;
-          mapState.downX = e.clientX;
-          mapState.downY = e.clientY;
-        });
-
-        window.addEventListener('pointermove', (e) => {
-          if (mapState.dragging && state.mapMode === '3d') {
-            const dx = e.clientX - mapState.lastX;
-            const dy = e.clientY - mapState.lastY;
-            mapState.rotY += dx * 0.007;
-            mapState.rotX = Math.max(-1.35, Math.min(1.35, mapState.rotX + dy * 0.007));
-            mapState.lastX = e.clientX;
-            mapState.lastY = e.clientY;
-          }
-        });
-
-        window.addEventListener('pointerup', () => {
-          mapState.dragging = false;
-        });
-
-        c.addEventListener('mousemove', (e) => {
-          const { x, y } = getCoords(e);
-          const hit = findHit(x, y);
-          mapState.hovered = hit;
-          if (hit) {
-            el.mapTooltip.style.display = 'block';
-            el.mapTooltip.style.left = Math.min(c.clientWidth - 220, Math.max(12, hit.sx + 14)) + 'px';
-            el.mapTooltip.style.top = Math.max(12, hit.sy - 14) + 'px';
-            el.mapTooltip.innerHTML = `<strong>${escapeHtml(hit.node.label)}</strong><br><span style="color:#94a3b8;">${escapeHtml(hit.node.sub)}</span>`;
-            c.style.cursor = 'pointer';
-          } else {
-            el.mapTooltip.style.display = 'none';
-            c.style.cursor = mapState.dragging ? 'grabbing' : 'grab';
-          }
-        });
-
-        c.addEventListener('mouseleave', () => {
-          mapState.hovered = null;
-          el.mapTooltip.style.display = 'none';
-        });
-
-        c.addEventListener('click', (e) => {
-          if (Math.hypot(e.clientX - (mapState.downX || 0), e.clientY - (mapState.downY || 0)) > 6) return;
-          const { x, y } = getCoords(e);
-          const hit = findHit(x, y);
-          if (!hit) return;
-          if (hit.node.kind === 'ai') {
-            openAIDetail(hit.node.id);
-          } else {
-            const target = document.getElementById(hit.node.id);
-            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }
-        });
-
-        c.addEventListener('wheel', (e) => {
-          e.preventDefault();
-          const delta = e.deltaY > 0 ? -0.08 : 0.08;
-          mapState.zoom = Math.max(0.65, Math.min(1.65, mapState.zoom + delta));
-        }, { passive: false });
-      }
-
-      /* =======================================================================
-         11. RENDER GLOBAL Y EVENTOS
-         ======================================================================= */
-      function renderAll() {
-        renderHeaderStats();
-        renderRadar();
-        renderPodium();
-        renderRecommender();
-        renderCategoryChips();
-        renderCatalog();
-        renderTools();
-        renderWorkflows();
-        renderCompareDock();
-        buildConstellationGraph();
-      }
-
-      function bindEvents() {
-        el.btnSyncNow.addEventListener('click', () => syncOpenRouter(true));
-
-        // Podio tabs
-        document.querySelectorAll('[data-podium-tab]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            state.podiumTab = btn.dataset.podiumTab;
-            document.querySelectorAll('[data-podium-tab]').forEach((b) => b.classList.toggle('active', b === btn));
-            renderPodium();
-          });
-        });
-
-        // Tool tabs
-        document.querySelectorAll('[data-tool-cat]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            state.toolCategory = btn.dataset.toolCat;
-            document.querySelectorAll('[data-tool-cat]').forEach((b) => b.classList.toggle('active-amber', b === btn));
-            renderTools();
-          });
-        });
-
-        // Filtros catálogo IA
-        el.aiSearch.addEventListener('input', (e) => {
-          state.aiSearch = e.target.value;
-          renderCatalog();
-        });
-        el.toggleDesktop.addEventListener('click', () => {
-          state.onlyDesktop = !state.onlyDesktop;
-          el.toggleDesktop.classList.toggle('active', state.onlyDesktop);
-          renderCatalog();
-        });
-        el.toggleFree.addEventListener('click', () => {
-          state.onlyFree = !state.onlyFree;
-          el.toggleFree.classList.toggle('active', state.onlyFree);
-          renderCatalog();
-        });
-        el.toggleOwned.addEventListener('click', () => {
-          state.onlyOwned = !state.onlyOwned;
-          el.toggleOwned.classList.toggle('active-star', state.onlyOwned);
-          renderCatalog();
-        });
-
-        // Delegación global de clics interactivos
-        document.body.addEventListener('click', (e) => {
-          const catBtn = e.target.closest('[data-cat]');
-          if (catBtn) {
-            state.aiCategory = catBtn.dataset.cat;
-            renderCategoryChips();
-            renderCatalog();
-            return;
-          }
-
-          const recBtn = e.target.closest('[data-rec]');
-          if (recBtn) {
-            state.recId = recBtn.dataset.rec;
-            renderRecommender();
-            return;
-          }
-
-          const ownBtn = e.target.closest('[data-toggle-owned]');
-          if (ownBtn) {
-            e.stopPropagation();
-            toggleOwned(ownBtn.dataset.toggleOwned);
-            return;
-          }
-
-          const modalOwn = e.target.closest('[data-modal-owned]');
-          if (modalOwn) {
-            const id = modalOwn.dataset.modalOwned;
-            toggleOwned(id);
-            openAIDetail(id);
-            return;
-          }
-
-          const compBtn = e.target.closest('[data-toggle-compare]');
-          if (compBtn) {
-            e.stopPropagation();
-            toggleCompare(compBtn.dataset.toggleCompare);
-            return;
-          }
-
-          const jumpTool = e.target.closest('[data-jump-tool]');
-          if (jumpTool) {
-            el.detailModal.classList.remove('open');
-            state.toolCategory = 'all';
-            document.querySelectorAll('[data-tool-cat]').forEach((b) => b.classList.toggle('active-amber', b.dataset.toolCat === 'all'));
-            renderTools();
-            const target = document.getElementById(jumpTool.dataset.jumpTool);
-            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            return;
-          }
-
-          const openAI = e.target.closest('[data-open-ai]');
-          if (openAI) {
-            openAIDetail(openAI.dataset.openAi);
-          }
-        });
-
-        // Comparador y modales
-        el.btnOpenCompare.addEventListener('click', openCompareModal);
-        el.btnClearCompare.addEventListener('click', () => {
-          state.compareIds = [];
-          renderCompareDock();
-          renderCatalog();
-        });
-        el.detailClose.addEventListener('click', () => el.detailModal.classList.remove('open'));
-        el.compareClose.addEventListener('click', () => el.compareModal.classList.remove('open'));
-        el.detailModal.addEventListener('click', (e) => { if (e.target === el.detailModal) el.detailModal.classList.remove('open'); });
-        el.compareModal.addEventListener('click', (e) => { if (e.target === el.compareModal) el.compareModal.classList.remove('open'); });
-        document.addEventListener('keydown', (e) => {
-          if (e.key === 'Escape') {
-            el.detailModal.classList.remove('open');
-            el.compareModal.classList.remove('open');
-          }
-        });
-
-        // Controles del Mapa 2D/3D
-        el.btnMap3d.addEventListener('click', () => {
-          state.mapMode = '3d';
-          el.btnMap3d.classList.add('active');
-          el.btnMap2d.classList.remove('active');
-        });
-        el.btnMap2d.addEventListener('click', () => {
-          state.mapMode = '2d';
-          el.btnMap2d.classList.add('active');
-          el.btnMap3d.classList.remove('active');
-        });
-        el.btnMapTools.addEventListener('click', () => {
-          state.mapShowTools = !state.mapShowTools;
-          el.btnMapTools.classList.toggle('active', state.mapShowTools);
-          el.legendTools.classList.toggle('hidden', !state.mapShowTools);
-          buildConstellationGraph();
-        });
-        el.btnMapRotate.addEventListener('click', () => {
-          state.mapAutoRotate = !state.mapAutoRotate;
-          el.btnMapRotate.classList.toggle('active', state.mapAutoRotate);
-        });
-      }
-
-      function init() {
-        loadOwned();
-        bindEvents();
-        initConstellationEvents();
-        renderAll();
-        requestAnimationFrame(drawConstellation);
-        syncOpenRouter(false);
-      }
-
-      window.addEventListener('DOMContentLoaded', init);
-    })();
-  </script>
+  <script src="./js/data.js"></script>
+  <script src="./js/tools.js"></script>
+  <script src="./js/app.js"></script>
+  <script src="./js/map.js"></script>
 </body>
 </html>
