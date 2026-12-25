@@ -1,5 +1,5 @@
 /* =========================================================================
-   RULETA UNIVERSAL v3.1 · EDICIÓN ESTUDIO — ESTILOS PERSONALIZADOS
+   RULETA UNIVERSAL v3.2 · EDICIÓN ESTUDIO — ESTILOS PERSONALIZADOS
    ========================================================================= */
 
 /* Tema oscuro moderno */
@@ -51,15 +51,17 @@ button, canvas, input, select {
   background: rgba(148, 163, 184, 0.5);
 }
 
-/* Rebote físico del puntero superior (controlado por física en tiempo real sin transición CSS) */
-#wheel-pointer {
+/* Rebote físico de los punteros superiores (controlado por física en tiempo real sin transición CSS) */
+#wheel-pointer,
+.multi-wheel-pointer {
   transform-origin: 50% 18%;
   will-change: transform;
   filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.65));
 }
 
-/* Botón central GIRAR */
-#center-spin-btn {
+/* Botón central GIRAR (modo 1-2 y mini-ruletas 3-6) */
+#center-spin-btn,
+.mini-center-spin-btn {
   box-shadow:
     0 0 0 4px rgba(8, 13, 26, 0.96),
     0 0 0 6px rgba(34, 211, 238, 0.35),
@@ -67,7 +69,8 @@ button, canvas, input, select {
     inset 0 2px 6px rgba(255, 255, 255, 0.32);
   transition: transform 0.18s ease, box-shadow 0.2s ease, opacity 0.2s ease;
 }
-#center-spin-btn:hover:not(:disabled) {
+#center-spin-btn:hover:not(:disabled),
+.mini-center-spin-btn:hover:not(:disabled) {
   transform: translate(-50%, -50%) scale(1.07);
   box-shadow:
     0 0 0 4px rgba(8, 13, 26, 0.98),
@@ -75,7 +78,8 @@ button, canvas, input, select {
     0 0 36px rgba(6, 182, 212, 0.65),
     inset 0 2px 8px rgba(255, 255, 255, 0.45);
 }
-#center-spin-btn:active:not(:disabled) {
+#center-spin-btn:active:not(:disabled),
+.mini-center-spin-btn:active:not(:disabled) {
   transform: translate(-50%, -50%) scale(0.95);
 }
 
@@ -131,6 +135,28 @@ input[type='range'].volume-slider::-moz-range-thumb {
 }
 
 /* =========================================================================
+   MODO PRESENTACIÓN / PROYECTOR (PANTALLA AMPLIA SIN PANEL LATERAL)
+   ========================================================================= */
+body.presentation-mode #config-column {
+  display: none !important;
+}
+body.presentation-mode #wheel-column {
+  grid-column: 1 / -1 !important;
+}
+body.presentation-mode .wheel-stage {
+  max-width: min(88vw, calc(100dvh - 245px), 680px) !important;
+}
+body.presentation-mode .multi-wheel-stage {
+  max-width: min(82vw, 330px) !important;
+}
+body.presentation-mode .rdev-hub-back {
+  opacity: 0.35;
+}
+body.presentation-mode .rdev-hub-back:hover {
+  opacity: 1;
+}
+
+/* =========================================================================
    ADAPTACIÓN ESPECIAL PARA TELÉFONO EN HORIZONTAL (LANDSCAPE) Y PANTALLAS BAJAS
    ========================================================================= */
 @media (orientation: landscape) and (max-height: 560px) {
@@ -145,8 +171,8 @@ input[type='range'].volume-slider::-moz-range-thumb {
     padding-top: 0.6rem !important;
     padding-bottom: 0.75rem !important;
   }
-  .main-layout-grid {
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr) !important;
+  body:not(.presentation-mode) .main-layout-grid {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr) !important;
     gap: 0.75rem !important;
     align-items: start !important;
   }
@@ -198,7 +224,7 @@ input[type='range'].volume-slider::-moz-range-thumb {
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-  transition: transform 0.15s ease, border-color 0.15s ease;
+  transition: transform 0.15s ease, border-color 0.15s ease, opacity 0.2s ease;
 }
 .rdev-hub-back:hover {
   transform: translateY(-2px);

@@ -1,7 +1,8 @@
 /**
  * =========================================================================
- * RULETA UNIVERSAL v3.1 · MOTOR DE AUDIO WEB AUDIO API (window.RULETA_AUDIO)
+ * RULETA UNIVERSAL v3.2 · MOTOR DE AUDIO WEB AUDIO API (window.RULETA_AUDIO)
  * - 7 estilos sintetizados en tiempo real (Feria, Arcade, Elegante, Casino, Madera, Sci-Fi, Pop)
+ * - Progresión tonal para 1 a 6 ruletas simultáneas
  * - Desbloqueo automático para iOS, Android y navegadores de escritorio
  * =========================================================================
  */
@@ -25,8 +26,10 @@
   function configure(next) {
     if (!next || typeof next !== 'object') return;
     if (typeof next.enabled === 'boolean') cfg.enabled = next.enabled;
+    if (typeof next.soundEnabled === 'boolean') cfg.enabled = next.soundEnabled;
     if (typeof next.volume === 'number' && next.volume >= 0 && next.volume <= 1) cfg.volume = next.volume;
     if (VALID_SOUND_THEMES.includes(next.theme)) cfg.theme = next.theme;
+    if (VALID_SOUND_THEMES.includes(next.soundTheme)) cfg.theme = next.soundTheme;
     syncVolume();
   }
 
@@ -174,56 +177,62 @@
     }
   }
 
-  function playTick(ringType = 'outer', speedFactor = 0.5) {
+  /**
+   * Reproduce un clic físico de pivote.
+   * ringOrIndex acepta 'outer' | 'inner' o un índice numérico 0..5 para escalar sutilmente el tono entre N ruletas.
+   */
+  function playTick(ringOrIndex = 0, speedFactor = 0.5) {
     if (!ready()) return;
     const theme = cfg.theme;
     const sf = Math.max(0, Math.min(1, speedFactor));
-    const isInner = ringType === 'inner';
+    const idx = ringOrIndex === 'inner' ? 1 : ringOrIndex === 'outer' ? 0 : Math.max(0, Math.min(5, Number(ringOrIndex) || 0));
+    const isSecondary = idx > 0;
+    const pitchMul = 1 + idx * 0.14;
 
     if (theme === 'feria') {
-      const baseBody = isInner ? 980 : 560;
-      const baseClick = isInner ? 2800 : 1850;
+      const baseBody = (idx === 1 ? 980 : 560) * (idx > 1 ? 1 + (idx - 1) * 0.11 : 1);
+      const baseClick = (idx === 1 ? 2800 : 1850) * (idx > 1 ? 1 + (idx - 1) * 0.09 : 1);
       noiseBurst({
         filterType: 'bandpass',
         freqStart: baseClick + sf * 750,
         freqEnd: (baseClick + sf * 750) * 0.55,
         q: 2.5,
-        duration: isInner ? 0.026 : 0.034,
-        gain: isInner ? 0.52 : 0.62,
+        duration: isSecondary ? 0.026 : 0.034,
+        gain: isSecondary ? 0.48 : 0.60,
         attack: 0.001,
       });
       tone({
         type: 'triangle',
         freqStart: baseBody + sf * 280,
-        freqEnd: isInner ? 280 : 150,
-        duration: isInner ? 0.04 : 0.05,
-        gain: isInner ? 0.4 : 0.5,
+        freqEnd: isSecondary ? 260 : 150,
+        duration: isSecondary ? 0.038 : 0.05,
+        gain: isSecondary ? 0.38 : 0.48,
         attack: 0.001,
       });
     } else if (theme === 'arcade') {
-      const basePitch = isInner ? 780 : 440;
+      const basePitch = 440 * pitchMul;
       const pitch = basePitch + sf * 320;
-      tone({ type: 'square', freqStart: pitch, freqEnd: pitch * 0.65, duration: 0.036, gain: isInner ? 0.2 : 0.24, attack: 0.001 });
+      tone({ type: 'square', freqStart: pitch, freqEnd: pitch * 0.65, duration: 0.036, gain: isSecondary ? 0.19 : 0.23, attack: 0.001 });
     } else if (theme === 'casino') {
-      const pitch = (isInner ? 2450 : 1750) + sf * 620;
-      noiseBurst({ filterType: 'bandpass', freqStart: pitch * 1.4, freqEnd: pitch * 0.8, q: 4.0, duration: 0.018, gain: 0.52, attack: 0.001 });
-      tone({ type: 'sine', freqStart: pitch, freqEnd: pitch * 0.52, duration: 0.026, gain: isInner ? 0.34 : 0.42, attack: 0.001 });
+      const pitch = 1750 * pitchMul + sf * 620;
+      noiseBurst({ filterType: 'bandpass', freqStart: pitch * 1.35, freqEnd: pitch * 0.8, q: 4.0, duration: 0.018, gain: 0.48, attack: 0.001 });
+      tone({ type: 'sine', freqStart: pitch, freqEnd: pitch * 0.52, duration: 0.026, gain: isSecondary ? 0.32 : 0.40, attack: 0.001 });
     } else if (theme === 'madera') {
-      const pitch = (isInner ? 740 : 480) + sf * 210;
-      tone({ type: 'sine', freqStart: pitch, freqEnd: pitch * 0.88, duration: 0.062, gain: isInner ? 0.42 : 0.5, attack: 0.001 });
-      tone({ type: 'triangle', freqStart: pitch * 2.75, freqEnd: pitch * 2.1, duration: 0.018, gain: 0.14, attack: 0.001 });
+      const pitch = 480 * pitchMul + sf * 210;
+      tone({ type: 'sine', freqStart: pitch, freqEnd: pitch * 0.88, duration: 0.06, gain: isSecondary ? 0.40 : 0.48, attack: 0.001 });
+      tone({ type: 'triangle', freqStart: pitch * 2.7, freqEnd: pitch * 2.1, duration: 0.018, gain: 0.13, attack: 0.001 });
     } else if (theme === 'scifi') {
-      const pitch = (isInner ? 1280 : 820) + sf * 520;
-      tone({ type: 'sawtooth', freqStart: pitch, freqEnd: pitch * 0.42, duration: 0.042, gain: isInner ? 0.16 : 0.2, attack: 0.001 });
-      tone({ type: 'sine', freqStart: pitch * 1.5, freqEnd: pitch * 0.9, duration: 0.03, gain: 0.16, attack: 0.001 });
+      const pitch = 820 * pitchMul + sf * 520;
+      tone({ type: 'sawtooth', freqStart: pitch, freqEnd: pitch * 0.42, duration: 0.04, gain: isSecondary ? 0.15 : 0.19, attack: 0.001 });
+      tone({ type: 'sine', freqStart: pitch * 1.5, freqEnd: pitch * 0.9, duration: 0.03, gain: 0.15, attack: 0.001 });
     } else if (theme === 'pop') {
-      const base = (isInner ? 620 : 390) + sf * 260;
-      tone({ type: 'sine', freqStart: base, freqEnd: base * 1.65, duration: 0.048, gain: isInner ? 0.36 : 0.44, attack: 0.002 });
+      const base = 390 * pitchMul + sf * 260;
+      tone({ type: 'sine', freqStart: base, freqEnd: base * 1.65, duration: 0.046, gain: isSecondary ? 0.34 : 0.42, attack: 0.002 });
     } else {
-      const basePitch = isInner ? 1480 : 960;
+      const basePitch = 960 * pitchMul;
       const pitch = basePitch + sf * 360;
-      tone({ type: 'sine', freqStart: pitch, freqEnd: pitch * 0.94, duration: 0.052, gain: isInner ? 0.34 : 0.4, attack: 0.001 });
-      tone({ type: 'triangle', freqStart: pitch * 2, freqEnd: pitch * 1.85, duration: 0.025, gain: 0.12, attack: 0.001 });
+      tone({ type: 'sine', freqStart: pitch, freqEnd: pitch * 0.94, duration: 0.05, gain: isSecondary ? 0.32 : 0.38, attack: 0.001 });
+      tone({ type: 'triangle', freqStart: pitch * 2, freqEnd: pitch * 1.85, duration: 0.024, gain: 0.11, attack: 0.001 });
     }
   }
 
@@ -389,9 +398,9 @@
     }
     if (!ready()) return;
 
-    playTick('outer', 0.8);
-    setTimeout(() => playTick('inner', 0.65), 110);
-    setTimeout(() => playTick('outer', 0.35), 220);
+    playTick(0, 0.8);
+    setTimeout(() => playTick(1, 0.65), 110);
+    setTimeout(() => playTick(2, 0.45), 220);
     setTimeout(() => {
       if (!ready()) return;
       const theme = cfg.theme;

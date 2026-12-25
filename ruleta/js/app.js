@@ -1,10 +1,12 @@
 /**
  * =========================================================================
- * RULETA UNIVERSAL v3.1 · CONTROLADOR PRINCIPAL DE APLICACIÓN
- * - Orquesta estado global, modos de 1 y 2 ruletas, edición de listas y pestañas
- * - Modal previo de verificación de "Auto-eliminar al salir" antes del primer giro
- * - Animación de giro, parpadeo ganador (1.7s), auto-asignación final por descarte
- * - Modales (Resultado, Sorteo Completo, Ruletas Guardadas / JSON) y atajos Espacio / Escape
+ * RULETA UNIVERSAL v3.2 · CONTROLADOR PRINCIPAL DE APLICACIÓN
+ * - De 1 a 6 ruletas simultáneas:
+ *   • 1 Ruleta: Escenario individual grande
+ *   • 2 Ruletas: Escenario concéntrico clásico (Exterior ↻ + Interior ↺)
+ *   • 3 a 6 Ruletas: Cuadrícula de ruletas separadas lado a lado con parada en cascada
+ * - Pesos por opción (×1..×20), 3 velocidades (Rápido / Normal / Suspenso),
+ *   Modo Presentación / Proyector (P) y Enlace Directo Compartible (#rdev=...)
  * =========================================================================
  */
 (function () {
@@ -19,34 +21,33 @@
     return;
   }
 
+  const MAX_WHEELS = STORAGE.MAX_WHEELS || 6;
   const MAX_ITEMS = 120;
 
-  // Estado global
+  const SPEED_PRESETS = {
+    fast: { baseMin: 1750, baseJitter: 280, stagger: 210, minSpins: 3, maxSpins: 5 },
+    normal: { baseMin: 4400, baseJitter: 650, stagger: 480, minSpins: 6, maxSpins: 8 },
+    suspense: { baseMin: 7400, baseJitter: 900, stagger: 680, minSpins: 10, maxSpins: 14 },
+  };
+
+  // Estado global v3.2
   const state = {
     appTitle: 'Ruleta Universal',
-    mode: 1, // 1 o 2
-    activeTab: 'r1', // 'r1' | 'r2' | 'results'
+    wheelCount: 1, // 1..6
+    spinSpeed: 'normal', // 'fast' | 'normal' | 'suspense'
+    presentationMode: false,
+    activeTab: 'wheels', // 'wheels' | 'results'
+    editingWheelIdx: 0, // 0..5
     gameFinished: false,
 
-    r1: {
-      name: 'Ruleta 1',
-      items: [],
-      removed: [],
-      autoRemove: true,
-    },
-    r2: {
-      name: 'Ruleta 2',
-      items: [],
-      removed: [],
-      autoRemove: true,
-    },
+    wheels: Array.from({ length: MAX_WHEELS }, (_, i) => STORAGE.createDefaultWheel(i)),
 
-    // Resultados exclusivos del sorteo actual
+    // Resultados del sorteo actual: [{ id, picks: [{ wheelIdx, wheelName, val, color }], autoAssigned, time }]
     results: [],
     lastAutoResult: null,
-    groupBy: 'r1', // 'r1' | 'r2'
+    groupByIdx: 0,
 
-    // Biblioteca de ruletas guardadas localmente
+    // Biblioteca local
     presets: [],
 
     // Audio
@@ -54,30 +55,30 @@
     volume: 0.8,
     soundTheme: 'feria',
 
-    // Física de animación
-    angle1: 0,
-    angle2: 0,
+    // Física y animación para hasta 6 ruletas
+    angles: Array.from({ length: MAX_WHEELS }, () => 0),
+    highlights: Array.from({ length: MAX_WHEELS }, () => -1),
+    pointers: Array.from({ length: MAX_WHEELS }, () => ({ angle: 0, vel: 0 })),
+    anims: Array.from({ length: MAX_WHEELS }, () => ({
+      active: false,
+      start: 0,
+      target: 0,
+      duration: 0,
+      done: true,
+      lastIdx: -1,
+    })),
+
     isSpinning: false,
     isCelebrating: false,
     celebrationStart: 0,
-    celebrationDuration: 1700,
-    spinTarget: 'both', // 'both' | 'r1' | 'r2'
+    celebrationDuration: 1650,
+    spinTarget: 'all', // 'all' o índice numérico 0..5
     spinStartTime: 0,
-
-    // Confirmación inicial de "Auto-eliminar al salir"
-    hasConfirmedStart: false,
-    pendingSpinTarget: 'both',
-
-    // Estado angular de ambas flechas
-    pointerOuter: { angle: 0, vel: 0 },
-    pointerInner: { angle: 0, vel: 0 },
     lastFrameTime: 0,
 
-    anim1: { active: false, start: 0, target: 0, duration: 0, done: true, lastIdx: -1 },
-    anim2: { active: false, start: 0, target: 0, duration: 0, done: true, lastIdx: -1 },
-
-    highlight1: -1,
-    highlight2: -1,
+    // Confirmación previa de "Auto-eliminar al salir"
+    hasConfirmedStart: false,
+    pendingSpinTarget: 'all',
 
     pendingResult: null,
   };
@@ -85,8 +86,12 @@
   // Referencias al DOM
   const el = {
     appTitle: document.getElementById('editable-app-title'),
-    mode1Btn: document.getElementById('mode-1-btn'),
-    mode2Btn: document.getElementById('mode-2-btn'),
+    wheelCountSelector: document.getElementById('wheel-count-selector'),
+    speedSelect: document.getElementById('speed-select'),
+    shareLinkBtn: document.getElementById('share-link-btn'),
+    shareLinkLabel: document.getElementById('share-link-label'),
+    presentationBtn: document.getElementById('presentation-btn'),
+    exitPresentationBtn: document.getElementById('exit-presentation-btn'),
     openPresetsBtn: document.getElementById('open-presets-btn'),
     presetsCountBadge: document.getElementById('presets-count-badge'),
     mobileAudioToggleBtn: document.getElementById('mobile-audio-toggle-btn'),
@@ -104,27 +109,26 @@
     soundThemeSelect: document.getElementById('sound-theme-select'),
     testSoundBtn: document.getElementById('test-sound-btn'),
 
-    // Ruleta y Canvas
+    // Escenario izquierdo
+    statusDot: document.getElementById('status-dot'),
+    statusText: document.getElementById('status-text'),
+    wheelsBadgesRow: document.getElementById('wheels-badges-row'),
+    finishedBanner: document.getElementById('finished-banner'),
+    bannerNewGameBtn: document.getElementById('banner-new-game-btn'),
+
+    // Escenario A: Concéntrico (1 o 2)
+    concentricStageWrap: document.getElementById('concentric-stage-wrap'),
+    dualLegend: document.getElementById('dual-legend'),
+    legendR1Name: document.getElementById('legend-r1-name'),
+    legendR2Name: document.getElementById('legend-r2-name'),
     wheelStage: document.getElementById('wheel-stage'),
     pointerWrap: document.getElementById('wheel-pointer-wrap'),
     canvasWrapper: document.getElementById('wheel-canvas-wrapper'),
     canvas: document.getElementById('wheel-canvas'),
     pointer: document.getElementById('wheel-pointer'),
     wheelGlow: document.getElementById('wheel-glow'),
-    statusDot: document.getElementById('status-dot'),
-    statusText: document.getElementById('status-text'),
-    badgeR1Label: document.getElementById('badge-r1-label'),
-    badgeR1Count: document.getElementById('badge-r1-count'),
-    badgeR2Wrap: document.getElementById('badge-r2-wrap'),
-    badgeR2Label: document.getElementById('badge-r2-label'),
-    badgeR2Count: document.getElementById('badge-r2-count'),
-    dualLegend: document.getElementById('dual-legend'),
-    legendR1Name: document.getElementById('legend-r1-name'),
-    legendR2Name: document.getElementById('legend-r2-name'),
-    finishedBanner: document.getElementById('finished-banner'),
-    bannerNewGameBtn: document.getElementById('banner-new-game-btn'),
-
-    // Tickers en vivo
+    centerSpinBtn: document.getElementById('center-spin-btn'),
+    centerSpinLabel: document.getElementById('center-spin-label'),
     liveTickersGrid: document.getElementById('live-tickers-grid'),
     liveR1Dot: document.getElementById('live-r1-dot'),
     liveR1Label: document.getElementById('live-r1-label'),
@@ -134,9 +138,10 @@
     liveR2Label: document.getElementById('live-r2-label'),
     liveR2Value: document.getElementById('live-r2-value'),
 
+    // Escenario B: Cuadrícula 3..6 ruletas separadas
+    multiWheelsGrid: document.getElementById('multi-wheels-grid'),
+
     // Botones de giro
-    centerSpinBtn: document.getElementById('center-spin-btn'),
-    centerSpinLabel: document.getElementById('center-spin-label'),
     mainSpinBtn: document.getElementById('main-spin-btn'),
     mainSpinIcon: document.getElementById('main-spin-icon'),
     mainSpinText: document.getElementById('main-spin-text'),
@@ -146,63 +151,42 @@
     newGameDualBtn: document.getElementById('new-game-dual-btn'),
     newGameSingleBtn: document.getElementById('new-game-single-btn'),
 
-    // Pestañas laterales
-    panelTabsGrid: document.getElementById('panel-tabs-grid'),
-    tabBtnR1: document.getElementById('tab-btn-r1'),
-    tabLabelR1: document.getElementById('tab-label-r1'),
-    tabBadgeR1: document.getElementById('tab-badge-r1'),
-    tabBtnR2: document.getElementById('tab-btn-r2'),
-    tabLabelR2: document.getElementById('tab-label-r2'),
-    tabBadgeR2: document.getElementById('tab-badge-r2'),
+    // Panel derecho
+    tabBtnWheels: document.getElementById('tab-btn-wheels'),
+    tabLabelWheels: document.getElementById('tab-label-wheels'),
+    tabBadgeWheels: document.getElementById('tab-badge-wheels'),
     tabBtnResults: document.getElementById('tab-btn-results'),
     tabBadgeResults: document.getElementById('tab-badge-results'),
-    panelR1: document.getElementById('panel-r1'),
-    panelR2: document.getElementById('panel-r2'),
+    panelWheels: document.getElementById('panel-wheels'),
     panelResults: document.getElementById('panel-results'),
 
-    // Controles R1
-    r1NameInput: document.getElementById('r1-name-input'),
-    r1AddForm: document.getElementById('r1-add-form'),
-    r1ItemInput: document.getElementById('r1-item-input'),
-    r1BulkToggle: document.getElementById('r1-bulk-toggle'),
-    r1BulkBox: document.getElementById('r1-bulk-box'),
-    r1BulkTextarea: document.getElementById('r1-bulk-textarea'),
-    r1BulkAppend: document.getElementById('r1-bulk-append'),
-    r1BulkReplace: document.getElementById('r1-bulk-replace'),
-    r1GenPrefix: document.getElementById('r1-gen-prefix'),
-    r1GenCount: document.getElementById('r1-gen-count'),
-    r1GenReplace: document.getElementById('r1-gen-replace'),
-    r1GenAppend: document.getElementById('r1-gen-append'),
-    r1AutoRemove: document.getElementById('r1-auto-remove'),
-    r1RestoreBtn: document.getElementById('r1-restore-btn'),
-    r1RemovedCount: document.getElementById('r1-removed-count'),
-    r1ShuffleBtn: document.getElementById('r1-shuffle-btn'),
-    r1SortBtn: document.getElementById('r1-sort-btn'),
-    r1ClearBtn: document.getElementById('r1-clear-btn'),
-    r1ItemsList: document.getElementById('r1-items-list'),
-    r1EmptyState: document.getElementById('r1-empty-state'),
-
-    // Controles R2
-    r2NameInput: document.getElementById('r2-name-input'),
-    r2AddForm: document.getElementById('r2-add-form'),
-    r2ItemInput: document.getElementById('r2-item-input'),
-    r2BulkToggle: document.getElementById('r2-bulk-toggle'),
-    r2BulkBox: document.getElementById('r2-bulk-box'),
-    r2BulkTextarea: document.getElementById('r2-bulk-textarea'),
-    r2BulkAppend: document.getElementById('r2-bulk-append'),
-    r2BulkReplace: document.getElementById('r2-bulk-replace'),
-    r2GenPrefix: document.getElementById('r2-gen-prefix'),
-    r2GenCount: document.getElementById('r2-gen-count'),
-    r2GenReplace: document.getElementById('r2-gen-replace'),
-    r2GenAppend: document.getElementById('r2-gen-append'),
-    r2AutoRemove: document.getElementById('r2-auto-remove'),
-    r2RestoreBtn: document.getElementById('r2-restore-btn'),
-    r2RemovedCount: document.getElementById('r2-removed-count'),
-    r2ShuffleBtn: document.getElementById('r2-shuffle-btn'),
-    r2SortBtn: document.getElementById('r2-sort-btn'),
-    r2ClearBtn: document.getElementById('r2-clear-btn'),
-    r2ItemsList: document.getElementById('r2-items-list'),
-    r2EmptyState: document.getElementById('r2-empty-state'),
+    // Editor unificado de ruleta activa
+    wheelSelectorTabs: document.getElementById('wheel-selector-tabs'),
+    wheelNameBox: document.getElementById('wheel-name-box'),
+    wheelNameDot: document.getElementById('wheel-name-dot'),
+    wheelNameInput: document.getElementById('wheel-name-input'),
+    wheelIndexTag: document.getElementById('wheel-index-tag'),
+    wheelAddForm: document.getElementById('wheel-add-form'),
+    wheelItemInput: document.getElementById('wheel-item-input'),
+    wheelAddSubmit: document.getElementById('wheel-add-submit'),
+    wheelBulkToggle: document.getElementById('wheel-bulk-toggle'),
+    wheelBulkBox: document.getElementById('wheel-bulk-box'),
+    wheelBulkTextarea: document.getElementById('wheel-bulk-textarea'),
+    wheelBulkAppend: document.getElementById('wheel-bulk-append'),
+    wheelBulkReplace: document.getElementById('wheel-bulk-replace'),
+    wheelGenPrefix: document.getElementById('wheel-gen-prefix'),
+    wheelGenCount: document.getElementById('wheel-gen-count'),
+    wheelGenReplace: document.getElementById('wheel-gen-replace'),
+    wheelGenAppend: document.getElementById('wheel-gen-append'),
+    wheelAutoRemove: document.getElementById('wheel-auto-remove'),
+    wheelRestoreBtn: document.getElementById('wheel-restore-btn'),
+    wheelRemovedCount: document.getElementById('wheel-removed-count'),
+    wheelShuffleBtn: document.getElementById('wheel-shuffle-btn'),
+    wheelSortBtn: document.getElementById('wheel-sort-btn'),
+    wheelResetWeightsBtn: document.getElementById('wheel-reset-weights-btn'),
+    wheelClearBtn: document.getElementById('wheel-clear-btn'),
+    wheelItemsList: document.getElementById('wheel-items-list'),
+    wheelEmptyState: document.getElementById('wheel-empty-state'),
 
     // Resultados
     resultsStatusPill: document.getElementById('results-status-pill'),
@@ -213,33 +197,23 @@
     clearResultsBtn: document.getElementById('clear-results-btn'),
     groupedResultsSection: document.getElementById('grouped-results-section'),
     groupedResultsHeading: document.getElementById('grouped-results-heading'),
-    groupByR1Btn: document.getElementById('group-by-r1-btn'),
-    groupByR2Btn: document.getElementById('group-by-r2-btn'),
+    groupByTabs: document.getElementById('group-by-tabs'),
     groupedResultsCards: document.getElementById('grouped-results-cards'),
     resultsListHeading: document.getElementById('results-list-heading'),
     resultsList: document.getElementById('results-list'),
     resultsEmpty: document.getElementById('results-empty'),
 
-    // Modal 1: Resultado de giro normal
+    // Modales
     resultModal: document.getElementById('result-modal'),
     modalCloseX: document.getElementById('modal-close-x'),
     modalTitleHeading: document.getElementById('modal-title-heading'),
-    modalR1Card: document.getElementById('modal-r1-card'),
-    modalR1Bar: document.getElementById('modal-r1-bar'),
-    modalR1Title: document.getElementById('modal-r1-title'),
-    modalR1Value: document.getElementById('modal-r1-value'),
-    modalConnector: document.getElementById('modal-connector'),
-    modalR2Card: document.getElementById('modal-r2-card'),
-    modalR2Bar: document.getElementById('modal-r2-bar'),
-    modalR2Title: document.getElementById('modal-r2-title'),
-    modalR2Value: document.getElementById('modal-r2-value'),
+    modalPicksContainer: document.getElementById('modal-picks-container'),
     modalLastPreview: document.getElementById('modal-last-preview'),
     modalLastPreviewTitle: document.getElementById('modal-last-preview-title'),
     modalLastPreviewText: document.getElementById('modal-last-preview-text'),
     modalPrimaryBtn: document.getElementById('modal-primary-btn'),
     modalKeepBtn: document.getElementById('modal-keep-btn'),
 
-    // Modal 2: Sorteo Completo
     completeModal: document.getElementById('complete-modal'),
     completeCloseX: document.getElementById('complete-close-x'),
     completeModalHeading: document.getElementById('complete-modal-heading'),
@@ -251,29 +225,20 @@
     completeExcelBtn: document.getElementById('complete-excel-btn'),
     completeNewGameBtn: document.getElementById('complete-new-game-btn'),
 
-    // Modal 3: Ruletas Guardadas y JSON
     presetsModal: document.getElementById('presets-modal'),
     presetsCloseX: document.getElementById('presets-close-x'),
     savePresetForm: document.getElementById('save-preset-form'),
     presetNameInput: document.getElementById('preset-name-input'),
     presetsList: document.getElementById('presets-list'),
     presetsEmpty: document.getElementById('presets-empty'),
+    presetShareLinkBtn: document.getElementById('preset-share-link-btn'),
     exportJsonBtn: document.getElementById('export-json-btn'),
     importJsonBtn: document.getElementById('import-json-btn'),
     importJsonFile: document.getElementById('import-json-file'),
 
-    // Modal 4: Verificación antes del primer giro
     preSpinModal: document.getElementById('pre-spin-modal'),
     preSpinCloseX: document.getElementById('pre-spin-close-x'),
-    preSpinR1Name: document.getElementById('pre-spin-r1-name'),
-    preSpinR1Pill: document.getElementById('pre-spin-r1-pill'),
-    preSpinR1Desc: document.getElementById('pre-spin-r1-desc'),
-    preSpinR1Toggle: document.getElementById('pre-spin-r1-toggle'),
-    preSpinR2Row: document.getElementById('pre-spin-r2-row'),
-    preSpinR2Name: document.getElementById('pre-spin-r2-name'),
-    preSpinR2Pill: document.getElementById('pre-spin-r2-pill'),
-    preSpinR2Desc: document.getElementById('pre-spin-r2-desc'),
-    preSpinR2Toggle: document.getElementById('pre-spin-r2-toggle'),
+    preSpinList: document.getElementById('pre-spin-list'),
     preSpinConfirmBtn: document.getElementById('pre-spin-confirm-btn'),
     preSpinCancelBtn: document.getElementById('pre-spin-cancel-btn'),
 
@@ -281,20 +246,28 @@
     toastContainer: document.getElementById('toast-container'),
   };
 
+  // Referencias a las 6 tarjetas persistentes del escenario separado (3..6 ruletas)
+  let multiCardDom = [];
+
   // =========================================================================
-  // 1. UTILIDADES GENERALES
+  // 1. UTILIDADES Y CONSULTAS DE ESTADO
   // =========================================================================
 
   function saveState() {
     STORAGE.saveState(state);
   }
 
-  function getR1Name() {
-    return (state.r1.name || '').trim() || 'Ruleta 1';
+  function getWheelName(idx) {
+    const w = state.wheels[idx];
+    return (w && typeof w.name === 'string' && w.name.trim()) ? w.name.trim() : `Ruleta ${idx + 1}`;
   }
 
-  function getR2Name() {
-    return (state.r2.name || '').trim() || 'Ruleta 2';
+  function getActiveWheelNames() {
+    return Array.from({ length: state.wheelCount }, (_, i) => getWheelName(i));
+  }
+
+  function getActiveWheels() {
+    return state.wheels.slice(0, state.wheelCount);
   }
 
   function escapeHtml(str) {
@@ -306,12 +279,11 @@
       .replace(/'/g, '&#039;');
   }
 
-  function parseBulkText(raw) {
+  function parseBulkItems(raw) {
     return String(raw || '')
       .split(/[\n,;]+/)
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0)
-      .map((s) => s.slice(0, 44));
+      .map((s) => STORAGE.normalizeItem(s, true))
+      .filter(Boolean);
   }
 
   function getTimeStr() {
@@ -349,24 +321,31 @@
     }, duration);
   }
 
+  /**
+   * Lista para auto-asignar la última combinación sin girar:
+   * Todas las ruletas activas tienen autoRemove = true y exactamente 1 opción restante.
+   */
   function isAutoAssignReady() {
     if (state.gameFinished || state.results.length === 0) return false;
-    if (state.mode === 1) {
-      return state.r1.autoRemove && state.r1.items.length === 1;
-    }
-    return (
-      state.r1.autoRemove &&
-      state.r2.autoRemove &&
-      state.r1.items.length === 1 &&
-      state.r2.items.length === 1
-    );
+    const active = getActiveWheels();
+    return active.every((w) => w.autoRemove && w.items.length === 1);
   }
 
-  function isFinalSingleSpinDual() {
-    if (state.gameFinished || state.mode !== 2 || state.results.length === 0) return false;
-    const c1 = state.r1.items.length;
-    const c2 = state.r2.items.length;
-    return (c1 === 1 && c2 >= 2) || (c2 === 1 && c1 >= 2);
+  /**
+   * Permite girar cuando ya inició el sorteo y alguna ruleta quedó con 1 opción fija
+   * mientras al menos otra ruleta activa todavía tiene >= 2 opciones.
+   */
+  function canSpinWithRemaining() {
+    if (state.gameFinished || state.results.length === 0) return false;
+    const active = getActiveWheels();
+    return active.every((w) => w.items.length >= 1) && active.some((w) => w.items.length >= 2);
+  }
+
+  function findFirstUnderfilledWheel() {
+    for (let i = 0; i < state.wheelCount; i++) {
+      if (state.wheels[i].items.length < 2) return i;
+    }
+    return -1;
   }
 
   function checkIfGameFinished() {
@@ -374,71 +353,210 @@
       state.gameFinished = false;
       return false;
     }
-    if (state.mode === 1) {
-      state.gameFinished = state.r1.items.length === 0;
-    } else {
-      state.gameFinished = state.r1.items.length === 0 || state.r2.items.length === 0;
-    }
+    state.gameFinished = getActiveWheels().some((w) => w.items.length === 0);
     return state.gameFinished;
   }
 
+  function hasAnyRemoved() {
+    return getActiveWheels().some((w) => w.removed.length > 0);
+  }
+
   // =========================================================================
-  // 2. PRESETS Y RESPALDO JSON
+  // 2. CONSTRUCCIÓN DE LAS 6 TARJETAS DEL ESCENARIO SEPARADO (3..6 RULETAS)
+  // =========================================================================
+
+  function buildMultiWheelCardsDOM() {
+    el.multiWheelsGrid.innerHTML = '';
+    multiCardDom = [];
+    const slotDefs = [];
+
+    for (let i = 0; i < MAX_WHEELS; i++) {
+      const accent = WHEEL.getWheelAccent(i);
+      const dirSymbol = WHEEL.getWheelDirection(i) > 0 ? '↻' : '↺';
+      const gradId = `ptrGradMulti_${i}`;
+
+      const card = document.createElement('div');
+      card.className =
+        'hidden flex-col items-center p-3 sm:p-3.5 rounded-2xl bg-slate-950/65 border border-slate-800/90 relative shadow-lg transition';
+      card.style.borderColor = accent.border;
+
+      card.innerHTML = `
+        <div class="w-full flex items-center justify-between gap-1.5 mb-1.5 z-10">
+          <button
+            type="button"
+            data-focus-wheel="${i}"
+            class="flex items-center gap-1.5 min-w-0 text-left group"
+            title="Seleccionar esta ruleta en el editor"
+          >
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${accent.dot}"></span>
+            <span data-mw-title="${i}" class="text-xs sm:text-sm font-extrabold text-white truncate group-hover:text-cyan-200 transition">Ruleta ${i + 1}</span>
+            <span class="text-[10px] text-slate-400 shrink-0">${dirSymbol}</span>
+            <span data-mw-count="${i}" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-slate-200 shrink-0">0</span>
+          </button>
+          <button
+            type="button"
+            data-spin-wheel="${i}"
+            class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/90 text-[11px] font-bold text-cyan-200 transition active:scale-95 shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+            title="Girar solo esta ruleta"
+          >
+            🎯 Girar
+          </button>
+        </div>
+
+        <div data-mw-stage="${i}" class="multi-wheel-stage relative w-full max-w-[240px] sm:max-w-[255px] aspect-square flex items-center justify-center my-0.5">
+          <div
+            data-mw-glow="${i}"
+            class="absolute inset-3 rounded-full blur-xl pointer-events-none transition-opacity duration-500 opacity-35"
+            style="background: radial-gradient(circle, ${accent.hex}55 0%, transparent 70%);"
+          ></div>
+
+          <div data-mw-ptr-wrap="${i}" class="absolute -top-2 left-1/2 -translate-x-1/2 z-20 pointer-events-none flex flex-col items-center">
+            <svg data-mw-ptr="${i}" class="multi-wheel-pointer w-7 h-8 sm:w-8 sm:h-9" viewBox="0 0 48 56" fill="none">
+              <defs>
+                <linearGradient id="${gradId}" x1="24" y1="2" x2="24" y2="54" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#f8fafc" />
+                  <stop offset="45%" stop-color="${accent.dot}" />
+                  <stop offset="100%" stop-color="${accent.hex}" />
+                </linearGradient>
+              </defs>
+              <path d="M24 53L6 16C4 11.5 7 6 12 6H36C41 6 44 11.5 42 16L24 53Z" fill="url(#${gradId})" stroke="#080d1a" stroke-width="3" stroke-linejoin="round"/>
+              <circle cx="24" cy="17" r="4.8" fill="#080d1a" stroke="#f8fafc" stroke-width="2.2"/>
+            </svg>
+          </div>
+
+          <div data-mw-canvas-wrap="${i}" class="relative w-full h-full">
+            <canvas data-mw-canvas="${i}" class="w-full h-full block cursor-pointer select-none"></canvas>
+          </div>
+
+          <button
+            type="button"
+            data-mw-center-btn="${i}"
+            class="mini-center-spin-btn absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-[23%] h-[23%] min-w-[40px] min-h-[40px] max-w-[68px] max-h-[68px] rounded-full bg-gradient-to-br from-indigo-500 via-cyan-500 to-emerald-500 text-white font-black text-[8px] sm:text-[9px] tracking-wider uppercase flex items-center justify-center cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed text-center leading-tight px-0.5"
+            title="Girar esta ruleta"
+          >
+            <span data-mw-center-lbl="${i}">VACÍA</span>
+          </button>
+        </div>
+
+        <div class="mt-2 w-full px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800/90 flex items-center gap-2 min-w-0">
+          <span data-mw-live-dot="${i}" class="w-2 h-2 rounded-full bg-slate-600 shrink-0"></span>
+          <p data-mw-live-val="${i}" class="text-xs font-bold text-slate-300 truncate flex-1">—</p>
+        </div>
+      `;
+
+      el.multiWheelsGrid.appendChild(card);
+
+      const refs = {
+        card,
+        title: card.querySelector(`[data-mw-title="${i}"]`),
+        count: card.querySelector(`[data-mw-count="${i}"]`),
+        spinBtn: card.querySelector(`[data-spin-wheel="${i}"]`),
+        stage: card.querySelector(`[data-mw-stage="${i}"]`),
+        glow: card.querySelector(`[data-mw-glow="${i}"]`),
+        pointerWrap: card.querySelector(`[data-mw-ptr-wrap="${i}"]`),
+        pointer: card.querySelector(`[data-mw-ptr="${i}"]`),
+        wrapper: card.querySelector(`[data-mw-canvas-wrap="${i}"]`),
+        canvas: card.querySelector(`[data-mw-canvas="${i}"]`),
+        centerBtn: card.querySelector(`[data-mw-center-btn="${i}"]`),
+        centerLbl: card.querySelector(`[data-mw-center-lbl="${i}"]`),
+        liveDot: card.querySelector(`[data-mw-live-dot="${i}"]`),
+        liveVal: card.querySelector(`[data-mw-live-val="${i}"]`),
+      };
+
+      refs.canvas.addEventListener('click', () => startSpin('all'));
+      refs.centerBtn.addEventListener('click', () => startSpin(i));
+      refs.spinBtn.addEventListener('click', () => startSpin(i));
+      card.querySelector(`[data-focus-wheel="${i}"]`).addEventListener('click', () => {
+        selectEditingWheel(i, true);
+      });
+
+      multiCardDom.push(refs);
+      slotDefs.push({
+        wrapper: refs.wrapper,
+        stage: refs.stage,
+        canvas: refs.canvas,
+        pointerWrap: refs.pointerWrap,
+        pointer: refs.pointer,
+      });
+    }
+
+    return slotDefs;
+  }
+
+  // =========================================================================
+  // 3. PRESETS, ENLACE COMPARTIBLE (#RDEV=...) Y RESPALDO JSON
   // =========================================================================
 
   function applyConfigSnapshot(cfg, sourceLabel = 'Ruleta cargada') {
-    if (!cfg || typeof cfg !== 'object') return false;
+    const norm = STORAGE.normalizeConfigSnapshot(cfg);
+    if (!norm) return false;
 
-    if (typeof cfg.appTitle === 'string' && cfg.appTitle.trim()) {
-      state.appTitle = cfg.appTitle.trim().slice(0, 48);
+    state.appTitle = norm.appTitle;
+    state.wheelCount = norm.wheelCount;
+    if (norm.spinSpeed) state.spinSpeed = norm.spinSpeed;
+    if (norm.soundTheme && AUDIO.VALID_SOUND_THEMES.includes(norm.soundTheme)) {
+      state.soundTheme = norm.soundTheme;
     }
-    state.mode = cfg.mode === 2 ? 2 : 1;
+    state.wheels = norm.wheels;
 
-    if (cfg.r1 && typeof cfg.r1 === 'object') {
-      state.r1.name = (typeof cfg.r1.name === 'string' && cfg.r1.name.trim()) ? cfg.r1.name.trim().slice(0, 24) : 'Ruleta 1';
-      state.r1.items = Array.isArray(cfg.r1.items)
-        ? cfg.r1.items.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim().slice(0, 44))
-        : [];
-      state.r1.removed = [];
-      state.r1.autoRemove = typeof cfg.r1.autoRemove === 'boolean' ? cfg.r1.autoRemove : true;
-    }
-
-    if (cfg.r2 && typeof cfg.r2 === 'object') {
-      state.r2.name = (typeof cfg.r2.name === 'string' && cfg.r2.name.trim()) ? cfg.r2.name.trim().slice(0, 24) : 'Ruleta 2';
-      state.r2.items = Array.isArray(cfg.r2.items)
-        ? cfg.r2.items.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim().slice(0, 44))
-        : [];
-      state.r2.removed = [];
-      state.r2.autoRemove = typeof cfg.r2.autoRemove === 'boolean' ? cfg.r2.autoRemove : true;
-    }
-
-    if (AUDIO.VALID_SOUND_THEMES.includes(cfg.soundTheme)) {
-      state.soundTheme = cfg.soundTheme;
-    }
-
+    state.editingWheelIdx = Math.min(state.editingWheelIdx, state.wheelCount - 1);
+    state.groupByIdx = 0;
     state.results = [];
     state.lastAutoResult = null;
     state.gameFinished = false;
     state.hasConfirmedStart = false;
-    state.highlight1 = -1;
-    state.highlight2 = -1;
+    state.highlights.fill(-1);
 
     el.appTitle.textContent = state.appTitle;
-    el.r1NameInput.value = getR1Name();
-    el.r2NameInput.value = getR2Name();
-    el.r1AutoRemove.checked = state.r1.autoRemove;
-    el.r2AutoRemove.checked = state.r2.autoRemove;
+    el.speedSelect.value = state.spinSpeed;
 
     saveState();
     updateSoundUI();
-    renderAllLists();
+    renderEditor();
     renderResults();
-    switchTab('r1');
+    switchTab('wheels');
     updateUI();
-    WHEEL.drawWheel();
+    WHEEL.scheduleResize();
     AUDIO.playShuffle();
     showToast(sourceLabel);
     return true;
+  }
+
+  async function copyDirectShareLink() {
+    AUDIO.unlock();
+    const totalItems = getActiveWheels().reduce((acc, w) => acc + w.items.length + w.removed.length, 0);
+    if (totalItems === 0) {
+      showToast('Agrega opciones primero para compartir el enlace.');
+      return;
+    }
+    const url = STORAGE.buildShareUrl(state);
+    const ok = await STORAGE.copyTextReliable(url);
+    if (ok) {
+      AUDIO.playAdd();
+      if (el.shareLinkLabel) {
+        const prev = el.shareLinkLabel.textContent;
+        el.shareLinkLabel.textContent = '¡Copiado!';
+        setTimeout(() => {
+          el.shareLinkLabel.textContent = prev;
+        }, 2000);
+      }
+      showToast('🔗 Enlace directo copiado al portapapeles.');
+    } else {
+      showToast('No se pudo copiar el enlace automáticamente.');
+    }
+  }
+
+  function togglePresentationMode(forceValue) {
+    state.presentationMode = typeof forceValue === 'boolean' ? forceValue : !state.presentationMode;
+    document.body.classList.toggle('presentation-mode', state.presentationMode);
+    el.presentationBtn.setAttribute('aria-pressed', String(state.presentationMode));
+    el.presentationBtn.className = state.presentationMode
+      ? 'flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-cyan-500 text-slate-950 border border-cyan-300 text-xs font-extrabold transition active:scale-95 shrink-0 shadow-md'
+      : 'flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900/95 hover:bg-slate-800 border border-slate-700/80 text-sky-200 text-xs font-bold transition active:scale-95 shrink-0';
+
+    el.exitPresentationBtn.classList.toggle('hidden', !state.presentationMode);
+    el.exitPresentationBtn.classList.toggle('flex', state.presentationMode);
+    WHEEL.scheduleResize();
   }
 
   function updatePresetsBadge() {
@@ -446,6 +564,17 @@
     const count = state.presets.length;
     el.presetsCountBadge.textContent = count;
     el.presetsCountBadge.classList.toggle('hidden', count === 0);
+  }
+
+  function formatPresetMeta(p) {
+    const count = typeof p.wheelCount === 'number' ? p.wheelCount : p.mode === 2 ? 2 : 1;
+    if (Array.isArray(p.wheels) && p.wheels.length > 0) {
+      const counts = p.wheels.slice(0, count).map((w) => (Array.isArray(w.items) ? w.items.length : 0)).join('/');
+      return `🎡 ${count} ${count === 1 ? 'Ruleta' : 'Ruletas'} (${counts} opc.)`;
+    }
+    const r1c = p.r1 && Array.isArray(p.r1.items) ? p.r1.items.length : 0;
+    const r2c = p.r2 && Array.isArray(p.r2.items) ? p.r2.items.length : 0;
+    return count === 2 ? `🎯🎯 2 Ruletas (${r1c}/${r2c})` : `🎯 1 Ruleta (${r1c})`;
   }
 
   function renderPresetsList() {
@@ -460,16 +589,13 @@
     el.presetsEmpty.classList.add('hidden');
     const frag = document.createDocumentFragment();
     state.presets.forEach((p) => {
-      const r1Count = p.r1 && Array.isArray(p.r1.items) ? p.r1.items.length : 0;
-      const r2Count = p.r2 && Array.isArray(p.r2.items) ? p.r2.items.length : 0;
-      const modeLabel = p.mode === 2 ? `🎯🎯 2 Ruletas (${r1Count} y ${r2Count})` : `🎯 1 Ruleta (${r1Count})`;
-
+      const metaLabel = formatPresetMeta(p);
       const card = document.createElement('div');
       card.className = 'flex items-center justify-between gap-2.5 p-3 rounded-2xl bg-slate-900/90 border border-slate-800/90 hover:border-indigo-500/40 transition';
       card.innerHTML = `
         <div class="min-w-0 flex-1">
           <p class="text-sm font-bold text-white truncate">${escapeHtml(p.presetName)}</p>
-          <p class="text-[11px] text-slate-400 truncate">${escapeHtml(modeLabel)} · ${escapeHtml(p.savedAt || '')}</p>
+          <p class="text-[11px] text-slate-400 truncate">${escapeHtml(metaLabel)} · ${escapeHtml(p.savedAt || '')}</p>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
           <button
@@ -519,12 +645,12 @@
       el.presetNameInput.focus();
       return;
     }
-    const total = state.r1.items.length + state.r1.removed.length + state.r2.items.length + state.r2.removed.length;
+    const total = getActiveWheels().reduce((acc, w) => acc + w.items.length + w.removed.length, 0);
     if (total === 0) {
       showToast('No hay opciones que guardar.');
       return;
     }
-    const snap = STORAGE.buildConfigSnapshot(state, clean, getR1Name(), getR2Name());
+    const snap = STORAGE.buildConfigSnapshot(state, clean);
     const existing = state.presets.findIndex((p) => p.presetName.toLowerCase() === snap.presetName.toLowerCase());
     if (existing !== -1) {
       snap.id = state.presets[existing].id;
@@ -558,7 +684,7 @@
   }
 
   function exportCurrentToJSON() {
-    const filename = STORAGE.exportConfigJSON(state, getR1Name(), getR2Name());
+    const filename = STORAGE.exportConfigJSON(state);
     AUDIO.playAdd();
     showToast(`Archivo "${filename}" descargado.`);
   }
@@ -584,38 +710,47 @@
   }
 
   // =========================================================================
-  // 3. GIRO, MODAL PREVIO DE AUTO-ELIMINAR Y AUTO-ASIGNACIÓN FINAL
+  // 4. GIRO MULTI-RULETA, MODAL PREVIO Y AUTO-ASIGNACIÓN FINAL
   // =========================================================================
 
-  function syncPreSpinModalUI() {
-    const isDual = state.mode === 2;
-    el.preSpinR1Name.textContent = getR1Name();
-    el.preSpinR1Toggle.checked = state.r1.autoRemove;
-    el.preSpinR1Pill.textContent = state.r1.autoRemove ? 'ACTIVADO' : 'DESACTIVADO';
-    el.preSpinR1Pill.className = state.r1.autoRemove
-      ? 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 shrink-0'
-      : 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 shrink-0';
-    el.preSpinR1Desc.textContent = state.r1.autoRemove
-      ? 'Retirará la opción ganadora al salir para no repetir.'
-      : 'Conservará todas las opciones en la ruleta (puede repetirse).';
-
-    el.preSpinR2Row.classList.toggle('hidden', !isDual);
-    if (isDual) {
-      el.preSpinR2Name.textContent = getR2Name();
-      el.preSpinR2Toggle.checked = state.r2.autoRemove;
-      el.preSpinR2Pill.textContent = state.r2.autoRemove ? 'ACTIVADO' : 'DESACTIVADO';
-      el.preSpinR2Pill.className = state.r2.autoRemove
+  function renderPreSpinModalList() {
+    el.preSpinList.innerHTML = '';
+    for (let i = 0; i < state.wheelCount; i++) {
+      const w = state.wheels[i];
+      const accent = WHEEL.getWheelAccent(i);
+      const pillCls = w.autoRemove
         ? 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 shrink-0'
         : 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 shrink-0';
-      el.preSpinR2Desc.textContent = state.r2.autoRemove
+      const desc = w.autoRemove
         ? 'Retirará la opción ganadora al salir para no repetir.'
         : 'Conservará todas las opciones en la ruleta (puede repetirse).';
+
+      const row = document.createElement('label');
+      row.className =
+        'flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-900/90 border cursor-pointer hover:brightness-110 transition select-none';
+      row.style.borderColor = accent.border;
+
+      row.innerHTML = `
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2 mb-0.5">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${accent.dot}"></span>
+            <span class="text-sm font-extrabold text-white truncate">${escapeHtml(getWheelName(i))}</span>
+            <span class="${pillCls}">${w.autoRemove ? 'ACTIVADO' : 'DESACTIVADO'}</span>
+          </div>
+          <p class="text-[11px] text-slate-400 leading-snug">${escapeHtml(desc)}</p>
+        </div>
+        <div class="relative inline-flex items-center shrink-0">
+          <input type="checkbox" data-prespin-toggle="${i}" class="sr-only peer" ${w.autoRemove ? 'checked' : ''} />
+          <div class="w-11 h-6 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-500"></div>
+        </div>
+      `;
+      el.preSpinList.appendChild(row);
     }
   }
 
   function openPreSpinModal(requestedTarget) {
     state.pendingSpinTarget = requestedTarget;
-    syncPreSpinModalUI();
+    renderPreSpinModalList();
     el.preSpinModal.classList.remove('hidden');
     el.preSpinModal.classList.add('flex');
   }
@@ -631,52 +766,34 @@
     AUDIO.unlock();
     closeResultModal();
 
-    let entry = null;
-    if (state.mode === 1) {
-      const val1 = state.r1.items[0];
-      const col1 = WHEEL.getR1Color(0, 1);
-      entry = {
-        id: Date.now() + Math.floor(Math.random() * 1000),
-        r1Val: val1,
-        r1Color: col1,
-        r2Val: null,
-        r2Color: null,
-        target: 'r1',
-        autoAssigned: true,
-        time: getTimeStr(),
-      };
-      state.results.unshift(entry);
-      state.r1.items.splice(0, 1);
-      state.r1.removed.push(val1);
-    } else {
-      const val1 = state.r1.items[0];
-      const col1 = WHEEL.getR1Color(0, 1);
-      const val2 = state.r2.items[0];
-      const col2 = WHEEL.getR2Color(0, 1);
-      entry = {
-        id: Date.now() + Math.floor(Math.random() * 1000),
-        r1Val: val1,
-        r1Color: col1,
-        r2Val: val2,
-        r2Color: col2,
-        target: 'both',
-        autoAssigned: true,
-        time: getTimeStr(),
-      };
-      state.results.unshift(entry);
-      state.r1.items.splice(0, 1);
-      state.r1.removed.push(val1);
-      state.r2.items.splice(0, 1);
-      state.r2.removed.push(val2);
+    const picks = [];
+    for (let i = 0; i < state.wheelCount; i++) {
+      const w = state.wheels[i];
+      const itemObj = w.items[0];
+      picks.push({
+        wheelIdx: i,
+        wheelName: getWheelName(i),
+        val: itemObj.text,
+        color: WHEEL.getWheelColor(i, 0, 1),
+      });
+      w.items.splice(0, 1);
+      w.removed.push(itemObj);
     }
 
+    const entry = {
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      picks,
+      autoAssigned: true,
+      time: getTimeStr(),
+    };
+
+    state.results.unshift(entry);
     state.lastAutoResult = entry;
-    state.highlight1 = -1;
-    state.highlight2 = -1;
+    state.highlights.fill(-1);
     state.gameFinished = true;
 
     saveState();
-    renderAllLists();
+    renderEditor();
     renderResults();
     WHEEL.drawWheel();
     updateUI();
@@ -686,7 +803,10 @@
     openCompleteModal(entry);
   }
 
-  function startSpin(requestedTarget = 'both', bypassPreCheck = false) {
+  /**
+   * Inicia el giro de todas las ruletas ('all') o de una ruleta específica (0..5).
+   */
+  function startSpin(requestedTarget = 'all', bypassPreCheck = false) {
     AUDIO.unlock();
     if (state.isSpinning || state.isCelebrating) return;
 
@@ -695,30 +815,40 @@
       return;
     }
 
-    const spinTarget = state.mode === 1 ? 'r1' : requestedTarget;
+    const spinTarget = state.wheelCount === 1 ? 0 : requestedTarget;
+    const isAll = spinTarget === 'all' || (state.wheelCount === 1 && spinTarget === 0);
 
-    if ((spinTarget === 'both' || spinTarget === 'r1') && isAutoAssignReady()) {
+    if (isAll && isAutoAssignReady()) {
       triggerAutoAssignLast();
       return;
     }
 
-    const allowFinalSingleDual = spinTarget === 'both' && isFinalSingleSpinDual();
+    const allowPartialRemaining = isAll && canSpinWithRemaining();
 
-    if (!allowFinalSingleDual && (spinTarget === 'both' || spinTarget === 'r1') && state.r1.items.length < 2) {
-      const msg =
-        state.mode === 1
-          ? 'Agrega al menos 2 opciones para girar.'
-          : `Agrega al menos 2 opciones en "${getR1Name()}" para girar.`;
-      showToast(msg);
-      switchTab('r1');
-      el.r1ItemInput.focus();
-      return;
-    }
-    if (!allowFinalSingleDual && state.mode === 2 && (spinTarget === 'both' || spinTarget === 'r2') && state.r2.items.length < 2) {
-      showToast(`Agrega al menos 2 opciones en "${getR2Name()}" para girar.`);
-      switchTab('r2');
-      el.r2ItemInput.focus();
-      return;
+    if (typeof spinTarget === 'number') {
+      const w = state.wheels[spinTarget];
+      if (!w || w.items.length < 2) {
+        if (state.wheelCount === 1 && isAutoAssignReady()) {
+          triggerAutoAssignLast();
+          return;
+        }
+        const msg =
+          state.wheelCount === 1
+            ? 'Agrega al menos 2 opciones para girar.'
+            : `Agrega al menos 2 opciones en "${getWheelName(spinTarget)}" para girar.`;
+        showToast(msg);
+        if (state.presentationMode) togglePresentationMode(false);
+        selectEditingWheel(spinTarget, true);
+        return;
+      }
+    } else if (!allowPartialRemaining) {
+      const badIdx = findFirstUnderfilledWheel();
+      if (badIdx !== -1) {
+        showToast(`Agrega al menos 2 opciones en "${getWheelName(badIdx)}" para girar.`);
+        if (state.presentationMode) togglePresentationMode(false);
+        selectEditingWheel(badIdx, true);
+        return;
+      }
     }
 
     if (!bypassPreCheck && !state.hasConfirmedStart && state.results.length === 0) {
@@ -736,39 +866,48 @@
     state.spinTarget = spinTarget;
     state.spinStartTime = performance.now();
     state.lastFrameTime = state.spinStartTime;
-    state.highlight1 = -1;
-    state.highlight2 = -1;
+    state.highlights.fill(-1);
 
-    const baseDur = 4500 + WHEEL.secureRandom() * 750;
-    const stagger = 620;
-    const willSpin1 = (spinTarget === 'both' || spinTarget === 'r1') && state.r1.items.length >= 2;
-    const willSpin2 = state.mode === 2 && (spinTarget === 'both' || spinTarget === 'r2') && state.r2.items.length >= 2;
-    const zones = WHEEL.getPointerZones();
+    const preset = SPEED_PRESETS[state.spinSpeed] || SPEED_PRESETS.normal;
+    const baseDur = preset.baseMin + WHEEL.secureRandom() * preset.baseJitter;
 
-    if (willSpin1) {
-      state.anim1 = {
-        active: true,
-        start: state.angle1,
-        target: WHEEL.computeTargetAngle(state.angle1, state.r1.items.length, +1, 6, 8, zones.outer),
-        duration: baseDur,
-        done: false,
-        lastIdx: WHEEL.getIndexAtTop(state.angle1, state.r1.items.length),
-      };
-    } else {
-      state.anim1 = { active: false, start: state.angle1, target: state.angle1, duration: 0, done: true, lastIdx: -1 };
-    }
+    let activeOrder = 0;
+    for (let i = 0; i < MAX_WHEELS; i++) {
+      const shouldSpin =
+        i < state.wheelCount &&
+        (spinTarget === 'all' || spinTarget === i) &&
+        state.wheels[i].items.length >= 2;
 
-    if (willSpin2) {
-      state.anim2 = {
-        active: true,
-        start: state.angle2,
-        target: WHEEL.computeTargetAngle(state.angle2, state.r2.items.length, -1, 6, 9, zones.inner),
-        duration: willSpin1 ? baseDur + stagger : baseDur,
-        done: false,
-        lastIdx: WHEEL.getIndexAtTop(state.angle2, state.r2.items.length),
-      };
-    } else {
-      state.anim2 = { active: false, start: state.angle2, target: state.angle2, duration: 0, done: true, lastIdx: -1 };
+      if (shouldSpin) {
+        const dir = WHEEL.getWheelDirection(i);
+        const zone = WHEEL.getZoneForWheel(i);
+        const extraSpins = Math.min(4, Math.floor(activeOrder * 0.7));
+        state.anims[i] = {
+          active: true,
+          start: state.angles[i],
+          target: WHEEL.computeTargetAngle(
+            state.angles[i],
+            state.wheels[i].items,
+            dir,
+            preset.minSpins + extraSpins,
+            preset.maxSpins + extraSpins,
+            zone
+          ),
+          duration: baseDur + activeOrder * preset.stagger,
+          done: false,
+          lastIdx: WHEEL.getIndexAtTop(state.angles[i], state.wheels[i].items),
+        };
+        activeOrder++;
+      } else {
+        state.anims[i] = {
+          active: false,
+          start: state.angles[i],
+          target: state.angles[i],
+          duration: 0,
+          done: true,
+          lastIdx: -1,
+        };
+      }
     }
 
     updateUI();
@@ -781,53 +920,40 @@
     const dt = Math.min(0.05, Math.max(0.001, (now - state.lastFrameTime) / 1000));
     state.lastFrameTime = now;
 
-    const r1Moving = state.anim1.active && !state.anim1.done;
-    const r2Moving = state.anim2.active && !state.anim2.done;
+    let anyPending = false;
+    let tickerDirty = false;
 
-    if (r1Moving) {
-      const p = Math.min(elapsed / state.anim1.duration, 1);
+    for (let i = 0; i < state.wheelCount; i++) {
+      const anim = state.anims[i];
+      if (!anim.active || anim.done) continue;
+
+      const p = Math.min(elapsed / anim.duration, 1);
       const eased = WHEEL.easeOutQuart(p);
-      const prev = state.angle1;
-      state.angle1 = state.anim1.start + (state.anim1.target - state.anim1.start) * eased;
+      const prev = state.angles[i];
+      state.angles[i] = anim.start + (anim.target - anim.start) * eased;
 
-      const idx = WHEEL.getIndexAtTop(state.angle1, state.r1.items.length);
-      if (idx !== state.anim1.lastIdx && idx !== -1) {
-        state.anim1.lastIdx = idx;
-        const vel = Math.abs(state.angle1 - prev);
-        WHEEL.triggerPointerSnap('outer', Math.min(1, vel * 4.2));
-        updateLiveTickers();
+      const idx = WHEEL.getIndexAtTop(state.angles[i], state.wheels[i].items);
+      if (idx !== anim.lastIdx && idx !== -1) {
+        anim.lastIdx = idx;
+        const vel = Math.abs(state.angles[i] - prev);
+        WHEEL.triggerPointerSnap(i, Math.min(1, vel * 4.2));
+        tickerDirty = true;
       }
 
       if (p >= 1) {
-        state.angle1 = ((state.angle1 % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-        state.anim1.done = true;
+        state.angles[i] = ((state.angles[i] % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+        anim.done = true;
+      } else {
+        anyPending = true;
       }
     }
 
-    if (r2Moving) {
-      const p = Math.min(elapsed / state.anim2.duration, 1);
-      const eased = WHEEL.easeOutQuart(p);
-      const prev = state.angle2;
-      state.angle2 = state.anim2.start + (state.anim2.target - state.anim2.start) * eased;
-
-      const idx = WHEEL.getIndexAtTop(state.angle2, state.r2.items.length);
-      if (idx !== state.anim2.lastIdx && idx !== -1) {
-        state.anim2.lastIdx = idx;
-        const vel = Math.abs(state.angle2 - prev);
-        WHEEL.triggerPointerSnap('inner', Math.min(1, vel * 4.2));
-        updateLiveTickers();
-      }
-
-      if (p >= 1) {
-        state.angle2 = ((state.angle2 % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-        state.anim2.done = true;
-      }
-    }
+    if (tickerDirty) updateLiveTickers();
 
     WHEEL.runPointerPhysics(dt);
     WHEEL.drawWheel();
 
-    if (!state.anim1.done || !state.anim2.done) {
+    if (anyPending) {
       requestAnimationFrame(animateSpin);
     } else {
       state.isSpinning = false;
@@ -848,211 +974,157 @@
     } else {
       state.isCelebrating = false;
       WHEEL.drawWheel();
-      WHEEL.kickIdlePhysics();
       updateUI();
-      if (state.pendingResult) {
-        openResultModal(state.pendingResult);
-      }
+      openResultModal();
     }
   }
 
   function finishSpin() {
+    const picks = [];
     const target = state.spinTarget;
-    const idx1 = target === 'both' || target === 'r1' ? WHEEL.getIndexAtTop(state.angle1, state.r1.items.length) : -1;
-    const idx2 = state.mode === 2 && (target === 'both' || target === 'r2') ? WHEEL.getIndexAtTop(state.angle2, state.r2.items.length) : -1;
 
-    state.highlight1 = idx1;
-    state.highlight2 = idx2;
+    for (let i = 0; i < state.wheelCount; i++) {
+      const included = target === 'all' || target === i;
+      if (!included) continue;
+      const w = state.wheels[i];
+      if (!w || w.items.length === 0) continue;
 
-    const r1Val = idx1 !== -1 ? state.r1.items[idx1] : null;
-    const r1Color = idx1 !== -1 ? WHEEL.getR1Color(idx1, state.r1.items.length) : '#6366f1';
-    const r2Val = idx2 !== -1 ? state.r2.items[idx2] : null;
-    const r2Color = idx2 !== -1 ? WHEEL.getR2Color(idx2, state.r2.items.length) : '#06b6d4';
+      const idx = WHEEL.getIndexAtTop(state.angles[i], w.items);
+      if (idx !== -1 && w.items[idx]) {
+        state.highlights[i] = idx;
+        const itemObj = w.items[idx];
+        picks.push({
+          wheelIdx: i,
+          itemIdx: idx,
+          itemObj,
+          wheelName: getWheelName(i),
+          val: itemObj.text,
+          color: WHEEL.getWheelColor(i, idx, w.items.length),
+          willRemove: Boolean(w.autoRemove),
+        });
+      }
+    }
+
+    const resultId = Date.now() + Math.floor(Math.random() * 1000);
+    state.results.unshift({
+      id: resultId,
+      picks: picks.map((p) => ({
+        wheelIdx: p.wheelIdx,
+        wheelName: p.wheelName,
+        val: p.val,
+        color: p.color,
+      })),
+      autoAssigned: false,
+      time: getTimeStr(),
+    });
+
+    state.pendingResult = { id: resultId, picks };
+
+    saveState();
+    renderResults();
+    AUDIO.playWin();
+    WHEEL.launchConfetti(false);
 
     state.isCelebrating = true;
     state.celebrationStart = performance.now();
     state.lastFrameTime = state.celebrationStart;
-
-    WHEEL.drawWheel();
-    updateLiveTickers();
     updateUI();
-
-    AUDIO.playWin();
-    WHEEL.launchConfetti(false);
-
-    const entry = {
-      id: Date.now() + Math.floor(Math.random() * 1000),
-      r1Val,
-      r1Color,
-      r2Val,
-      r2Color,
-      target,
-      autoAssigned: false,
-      time: getTimeStr(),
-    };
-
-    state.results.unshift(entry);
-    saveState();
-    renderResults();
-
-    state.pendingResult = {
-      target,
-      r1Val,
-      r1Idx: idx1,
-      r1Color,
-      r2Val,
-      r2Idx: idx2,
-      r2Color,
-    };
-
     requestAnimationFrame(runCelebrationBlink);
   }
 
-  function resolvePendingResult(applyAutoRemove) {
+  // =========================================================================
+  // 5. MODALES DE RESULTADO Y SORTEO COMPLETO
+  // =========================================================================
+
+  function willNextBeAutoAssign(picks) {
+    if (picks.length !== state.wheelCount) return null;
+    const previewParts = [];
+    for (let i = 0; i < state.wheelCount; i++) {
+      const w = state.wheels[i];
+      const pick = picks.find((p) => p.wheelIdx === i);
+      if (!w.autoRemove || !pick) return null;
+      const remainingCount = w.items.length - 1;
+      if (remainingCount !== 1) return null;
+      const survivor = w.items.find((_, idx) => idx !== pick.itemIdx);
+      if (!survivor) return null;
+      previewParts.push(survivor.text);
+    }
+    return previewParts.join(' → ');
+  }
+
+  function openResultModal() {
     const res = state.pendingResult;
-    closeResultModal();
-    if (!res) return;
+    if (!res || !res.picks.length) return;
 
-    if (applyAutoRemove) {
-      if (res.r1Val && state.r1.autoRemove) {
-        const idx =
-          res.r1Idx >= 0 && state.r1.items[res.r1Idx] === res.r1Val
-            ? res.r1Idx
-            : state.r1.items.indexOf(res.r1Val);
-        if (idx !== -1) {
-          state.r1.items.splice(idx, 1);
-          state.r1.removed.push(res.r1Val);
-          state.highlight1 = -1;
+    const picks = res.picks;
+    el.modalTitleHeading.textContent =
+      picks.length > 1 ? `🎉 ¡Resultados Combinados (${picks.length})!` : '🎉 ¡Opción Seleccionada!';
+
+    el.modalPicksContainer.innerHTML = '';
+
+    if (picks.length <= 2) {
+      picks.forEach((p, k) => {
+        if (k === 1) {
+          const conn = document.createElement('div');
+          conn.className = 'text-slate-400 text-xs font-bold flex items-center justify-center gap-2 py-0.5';
+          conn.innerHTML = `
+            <span class="h-[1px] w-8 bg-slate-700"></span>
+            <span>ASIGNADO CON</span>
+            <span class="h-[1px] w-8 bg-slate-700"></span>
+          `;
+          el.modalPicksContainer.appendChild(conn);
         }
-      }
-      if (state.mode === 2 && res.r2Val && state.r2.autoRemove) {
-        const idx =
-          res.r2Idx >= 0 && state.r2.items[res.r2Idx] === res.r2Val
-            ? res.r2Idx
-            : state.r2.items.indexOf(res.r2Val);
-        if (idx !== -1) {
-          state.r2.items.splice(idx, 1);
-          state.r2.removed.push(res.r2Val);
-          state.highlight2 = -1;
-        }
-      }
-    }
-
-    const finishedNow = checkIfGameFinished();
-    saveState();
-    renderAllLists();
-    renderResults();
-    WHEEL.drawWheel();
-    updateUI();
-
-    if (finishedNow) {
-      setTimeout(() => {
-        AUDIO.playCompleteFanfare();
-        WHEEL.launchConfetti(true);
-        openCompleteModal(null);
-      }, 260);
-      return;
-    }
-
-    if (applyAutoRemove && isAutoAssignReady()) {
-      setTimeout(() => {
-        if (!state.isSpinning && !state.isCelebrating && isAutoAssignReady()) {
-          triggerAutoAssignLast();
-        }
-      }, 360);
-    }
-  }
-
-  function startNewGame(silent = false) {
-    if (state.isSpinning || state.isCelebrating) return;
-    AUDIO.unlock();
-    closePreSpinModal();
-    closeResultModal();
-    closeCompleteModal();
-
-    if (state.r1.removed.length > 0) {
-      state.r1.items.push(...state.r1.removed);
-      state.r1.removed = [];
-    }
-    if (state.r2.removed.length > 0) {
-      state.r2.items.push(...state.r2.removed);
-      state.r2.removed = [];
-    }
-
-    state.results = [];
-    state.lastAutoResult = null;
-    state.gameFinished = false;
-    state.hasConfirmedStart = false;
-    state.highlight1 = -1;
-    state.highlight2 = -1;
-
-    saveState();
-    renderAllLists();
-    renderResults();
-    WHEEL.drawWheel();
-    updateUI();
-
-    if (!silent) {
-      AUDIO.playShuffle();
-      showToast('Nuevo sorteo listo. Resultados limpiados.');
-    }
-  }
-
-  // =========================================================================
-  // 4. MODALES DE RESULTADO Y SORTEO COMPLETO
-  // =========================================================================
-
-  function openResultModal(res) {
-    const isBoth = state.mode === 2 && res.target === 'both';
-    el.modalTitleHeading.textContent = isBoth ? '¡Resultado Combinado!' : '¡Tenemos Ganador!';
-
-    if (res.r1Val) {
-      el.modalR1Card.classList.remove('hidden');
-      el.modalR1Title.textContent = getR1Name();
-      el.modalR1Value.textContent = res.r1Val;
-      el.modalR1Bar.style.backgroundColor = res.r1Color;
+        const card = document.createElement('div');
+        card.className = 'p-4 rounded-2xl bg-slate-900/90 border relative overflow-hidden text-center';
+        card.style.borderColor = `${p.color}66`;
+        card.innerHTML = `
+          <div class="absolute left-0 top-0 bottom-0 w-1.5" style="background:${p.color}"></div>
+          <p class="text-[11px] uppercase tracking-wider font-bold mb-1" style="color:${p.color}">${escapeHtml(p.wheelName)}</p>
+          <p class="text-xl sm:text-2xl font-black text-white break-words leading-tight">${escapeHtml(p.val)}</p>
+        `;
+        el.modalPicksContainer.appendChild(card);
+      });
     } else {
-      el.modalR1Card.classList.add('hidden');
+      const grid = document.createElement('div');
+      grid.className = 'grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left';
+      picks.forEach((p) => {
+        const card = document.createElement('div');
+        card.className = 'p-3.5 rounded-2xl bg-slate-900/90 border relative overflow-hidden';
+        card.style.borderColor = `${p.color}66`;
+        card.innerHTML = `
+          <div class="absolute left-0 top-0 bottom-0 w-1.5" style="background:${p.color}"></div>
+          <p class="text-[10px] uppercase tracking-wider font-extrabold mb-0.5 pl-1.5 truncate" style="color:${p.color}">${escapeHtml(p.wheelName)}</p>
+          <p class="text-base sm:text-lg font-black text-white break-words leading-snug pl-1.5">${escapeHtml(p.val)}</p>
+        `;
+        grid.appendChild(card);
+      });
+      el.modalPicksContainer.appendChild(grid);
     }
 
-    el.modalConnector.classList.toggle('hidden', !isBoth);
+    const anyWillRemove = picks.some((p) => p.willRemove);
+    const nextAutoChain = anyWillRemove ? willNextBeAutoAssign(picks) : null;
 
-    if (state.mode === 2 && res.r2Val) {
-      el.modalR2Card.classList.remove('hidden');
-      el.modalR2Title.textContent = getR2Name();
-      el.modalR2Value.textContent = res.r2Val;
-      el.modalR2Bar.style.backgroundColor = res.r2Color;
+    if (nextAutoChain) {
+      el.modalLastPreview.classList.remove('hidden');
+      el.modalLastPreviewTitle.innerHTML =
+        state.wheelCount > 1
+          ? '<span>⚡</span> ¡Solo queda 1 combinación libre!'
+          : '<span>⚡</span> ¡Solo queda 1 opción libre!';
+      el.modalLastPreviewText.textContent = nextAutoChain;
     } else {
-      el.modalR2Card.classList.add('hidden');
+      el.modalLastPreview.classList.add('hidden');
     }
 
-    const rem1 = res.r1Val && state.r1.autoRemove
-      ? state.r1.items.filter((_, i) => i !== res.r1Idx)
-      : [...state.r1.items];
-    const rem2 = state.mode === 2 && res.r2Val && state.r2.autoRemove
-      ? state.r2.items.filter((_, i) => i !== res.r2Idx)
-      : [...state.r2.items];
-
-    let willAutoAssign = false;
-    if (state.mode === 1 && state.r1.autoRemove && rem1.length === 1) {
-      willAutoAssign = true;
-      el.modalLastPreviewTitle.innerHTML = '<span>⚡</span> ¡Solo queda 1 opción libre!';
-      el.modalLastPreviewText.textContent = `Queda: ${rem1[0]}`;
-      el.modalPrimaryBtn.textContent = '✨ Asignar última opción automáticamente';
-    } else if (state.mode === 2 && state.r1.autoRemove && state.r2.autoRemove && rem1.length === 1 && rem2.length === 1) {
-      willAutoAssign = true;
-      el.modalLastPreviewTitle.innerHTML = '<span>⚡</span> ¡Solo queda 1 pareja libre!';
-      el.modalLastPreviewText.textContent = `Queda: ${rem1[0]} → ${rem2[0]}`;
-      el.modalPrimaryBtn.textContent = '✨ Asignar última pareja automáticamente';
+    if (anyWillRemove) {
+      el.modalPrimaryBtn.textContent = nextAutoChain
+        ? 'Aceptar y finalizar sorteo 🏆'
+        : 'Aceptar y retirar de la ruleta';
+      el.modalKeepBtn.classList.remove('hidden');
+      el.modalKeepBtn.textContent = 'Conservar sin eliminar esta vez';
     } else {
       el.modalPrimaryBtn.textContent = 'Aceptar y continuar';
+      el.modalKeepBtn.classList.add('hidden');
     }
-
-    el.modalLastPreview.classList.toggle('hidden', !willAutoAssign);
-
-    const willRemoveSomething =
-      (res.r1Val && state.r1.autoRemove) || (state.mode === 2 && res.r2Val && state.r2.autoRemove);
-    el.modalKeepBtn.classList.toggle('hidden', !willRemoveSomething);
 
     el.resultModal.classList.remove('hidden');
     el.resultModal.classList.add('flex');
@@ -1061,50 +1133,120 @@
   function closeResultModal() {
     el.resultModal.classList.add('hidden');
     el.resultModal.classList.remove('flex');
-    state.pendingResult = null;
   }
 
-  function openCompleteModal(autoEntry = null) {
-    const targetAuto = autoEntry || state.results.find((r) => r.autoAssigned) || null;
-    if (targetAuto) {
-      el.completeAutoBox.classList.remove('hidden');
-      if (targetAuto.r1Val && targetAuto.r2Val) {
-        el.completeAutoText.innerHTML = `${escapeHtml(targetAuto.r1Val)} <span class="text-amber-300 mx-1">→</span> ${escapeHtml(targetAuto.r2Val)}`;
-      } else {
-        el.completeAutoText.textContent = targetAuto.r1Val || targetAuto.r2Val || '';
+  function applyPendingRemovals(allowRemoval) {
+    const res = state.pendingResult;
+    state.pendingResult = null;
+    closeResultModal();
+
+    if (!res) return;
+
+    let removedAny = false;
+    if (allowRemoval) {
+      res.picks.forEach((p) => {
+        const w = state.wheels[p.wheelIdx];
+        if (!w || !p.willRemove) return;
+        let idx = p.itemIdx;
+        if (!w.items[idx] || w.items[idx].text !== p.val) {
+          idx = w.items.findIndex((it) => it.text === p.val);
+        }
+        if (idx !== -1) {
+          const [removedObj] = w.items.splice(idx, 1);
+          w.removed.push(removedObj);
+          state.highlights[p.wheelIdx] = -1;
+          removedAny = true;
+        }
+      });
+    }
+
+    if (removedAny) {
+      AUDIO.playRemove();
+      if (isAutoAssignReady()) {
+        saveState();
+        renderEditor();
+        WHEEL.drawWheel();
+        updateUI();
+        triggerAutoAssignLast();
+        return;
       }
-      el.completeModalHeading.textContent =
-        state.mode === 2 ? '🎉 ¡Última pareja asignada automáticamente!' : '🎉 ¡Última opción asignada automáticamente!';
+
+      const justFinished = checkIfGameFinished();
+      saveState();
+      renderEditor();
+      renderResults();
+      WHEEL.drawWheel();
+      updateUI();
+
+      if (justFinished) {
+        AUDIO.playCompleteFanfare();
+        WHEEL.launchConfetti(true);
+        openCompleteModal(null);
+      }
+    } else {
+      updateUI();
+    }
+  }
+
+  function openCompleteModal(autoEntry) {
+    if (autoEntry && Array.isArray(autoEntry.picks) && autoEntry.picks.length > 0) {
+      el.completeAutoBox.classList.remove('hidden');
+      el.completeAutoText.textContent = autoEntry.picks.map((p) => p.val).join(' → ');
     } else {
       el.completeAutoBox.classList.add('hidden');
-      el.completeModalHeading.textContent = '🎉 ¡Sorteo completado!';
     }
 
     el.completeSummaryList.innerHTML = '';
-    const ordered = [...state.results].reverse();
-    ordered.forEach((item, idx) => {
-      const card = document.createElement('div');
-      card.className = 'flex items-center justify-between gap-2.5 p-3 rounded-2xl bg-slate-900/90 border border-slate-800/90';
+    const frag = document.createDocumentFragment();
 
-      const badge = item.autoAssigned
-        ? '<span class="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/35 text-amber-300 text-[10px] font-extrabold shrink-0">⚡ Auto</span>'
-        : `<span class="text-[11px] font-bold text-slate-500 shrink-0">#${idx + 1}</span>`;
+    if (state.wheelCount >= 2) {
+      const grouped = STORAGE.buildGroupedResults(state.results, state.groupByIdx);
+      grouped.forEach((g) => {
+        const row = document.createElement('div');
+        row.className = 'p-3 rounded-2xl bg-slate-900/90 border border-slate-800/90';
+        const badgesHtml = g.values
+          .map(
+            (v) =>
+              `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-cyan-500/15 border border-cyan-400/30 text-cyan-100 text-xs font-bold">${escapeHtml(v.val)}${
+                v.auto ? ' <span class="text-[10px] text-amber-300 font-extrabold">⚡Auto</span>' : ''
+              }</span>`
+          )
+          .join('');
 
-      const mainLine = item.r1Val && item.r2Val
-        ? `<p class="text-sm font-extrabold text-white truncate">${escapeHtml(item.r1Val)}</p><p class="text-xs font-semibold text-cyan-300 truncate">→ ${escapeHtml(item.r2Val)}</p>`
-        : `<p class="text-sm font-extrabold text-white truncate">${escapeHtml(item.r1Val || item.r2Val)}</p>`;
+        row.innerHTML = `
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${g.color || '#6366f1'}"></span>
+              <span class="text-sm font-extrabold text-white truncate">${escapeHtml(g.key)}</span>
+            </div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 shrink-0">${g.values.length}</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">${badgesHtml}</div>
+        `;
+        frag.appendChild(row);
+      });
+    } else {
+      [...state.results].reverse().forEach((r, idx) => {
+        const firstPick = (r.picks && r.picks[0]) || { val: '—', color: '#6366f1' };
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800/90';
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="text-xs font-black text-slate-400 w-5">${idx + 1}.</span>
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${firstPick.color}"></span>
+            <span class="text-sm font-bold text-white truncate">${escapeHtml(firstPick.val)}</span>
+          </div>
+          ${
+            r.autoAssigned
+              ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[10px] font-extrabold shrink-0">⚡ Auto</span>'
+              : `<span class="text-[10px] text-slate-500 font-semibold shrink-0">${escapeHtml(r.time || '')}</span>`
+          }
+        `;
+        frag.appendChild(row);
+      });
+    }
 
-      card.innerHTML = `
-        <div class="flex items-center gap-2.5 min-w-0">
-          <span class="w-3 h-3 rounded-full shrink-0" style="background-color:${item.r1Color || item.r2Color};"></span>
-          <div class="min-w-0">${mainLine}</div>
-        </div>
-        ${badge}
-      `;
-      el.completeSummaryList.appendChild(card);
-    });
-
-    el.completeCopyLabel.textContent = 'Copiar para WhatsApp';
+    el.completeSummaryList.appendChild(frag);
     el.completeModal.classList.remove('hidden');
     el.completeModal.classList.add('flex');
   }
@@ -1115,909 +1257,940 @@
   }
 
   // =========================================================================
-  // 5. INTERFAZ, PESTAÑAS, LISTAS Y EXPORTACIÓN DE RESULTADOS
+  // 6. EDICIÓN DE LISTAS, PESOS (×1..×20), ORDEN Y REINICIO
   // =========================================================================
 
-  function setMode(newMode) {
-    if (state.isSpinning || state.isCelebrating || state.mode === newMode) return;
-    AUDIO.unlock();
+  function selectEditingWheel(idx, switchToTab = false) {
+    state.editingWheelIdx = Math.max(0, Math.min(state.wheelCount - 1, idx));
+    if (switchToTab) switchTab('wheels');
+    renderEditor();
+  }
 
-    if (state.r1.removed.length > 0) {
-      state.r1.items.push(...state.r1.removed);
-      state.r1.removed = [];
+  function reopenFinishedIfApplicable() {
+    if (state.gameFinished) {
+      state.gameFinished = false;
     }
-    if (state.r2.removed.length > 0) {
-      state.r2.items.push(...state.r2.removed);
-      state.r2.removed = [];
+  }
+
+  function addItemToWheel(wheelIdx, rawValue) {
+    const norm = STORAGE.normalizeItem(rawValue, true);
+    if (!norm) return false;
+    const wheel = state.wheels[wheelIdx];
+    if (wheel.items.length >= MAX_ITEMS) {
+      showToast(`Máximo ${MAX_ITEMS} opciones permitidas por ruleta.`);
+      return false;
     }
+    wheel.items.push(norm);
+    reopenFinishedIfApplicable();
+    state.highlights[wheelIdx] = -1;
+
+    saveState();
+    renderEditor();
+    WHEEL.drawWheel();
+    updateUI();
+    AUDIO.playAdd();
+    return true;
+  }
+
+  function changeItemWeight(wheelIdx, itemIdx, delta) {
+    if (state.isSpinning || state.isCelebrating) return;
+    const wheel = state.wheels[wheelIdx];
+    if (!wheel || !wheel.items[itemIdx]) return;
+    const prev = wheel.items[itemIdx].weight || 1;
+    const next = STORAGE.clampWeight(prev + delta);
+    if (next === prev) return;
+    wheel.items[itemIdx].weight = next;
+    state.highlights[wheelIdx] = -1;
+    saveState();
+    renderEditor();
+    WHEEL.drawWheel();
+    updateUI();
+  }
+
+  function resetWheelWeights(wheelIdx) {
+    if (state.isSpinning || state.isCelebrating) return;
+    const wheel = state.wheels[wheelIdx];
+    if (!wheel) return;
+    wheel.items.forEach((it) => { it.weight = 1; });
+    saveState();
+    renderEditor();
+    WHEEL.drawWheel();
+    updateUI();
+    AUDIO.playShuffle();
+    showToast('Pesos restablecidos a ×1.');
+  }
+
+  function removeItemFromWheel(wheelIdx, index) {
+    if (state.isSpinning || state.isCelebrating) return;
+    const wheel = state.wheels[wheelIdx];
+    const [removed] = wheel.items.splice(index, 1);
+    state.highlights[wheelIdx] = -1;
+
+    saveState();
+    renderEditor();
+    WHEEL.drawWheel();
+    updateUI();
+    AUDIO.playRemove();
+
+    showToast(`"${removed.text}" eliminada.`, {
+      actionLabel: 'Deshacer',
+      onAction: () => {
+        wheel.items.splice(Math.min(index, wheel.items.length), 0, removed);
+        reopenFinishedIfApplicable();
+        saveState();
+        renderEditor();
+        WHEEL.drawWheel();
+        updateUI();
+      },
+    });
+  }
+
+  function generateWheelOptions(wheelIdx, prefix, countRaw, replace = true) {
+    if (state.isSpinning || state.isCelebrating) return;
+    const wheel = state.wheels[wheelIdx];
+    let count = parseInt(countRaw, 10);
+    if (isNaN(count) || count < 1) {
+      showToast('Ingresa una cantidad válida (1 a 60).');
+      return;
+    }
+    count = Math.min(count, 60);
+    const cleanPrefix = (prefix || '').trim();
+
+    const startNum = replace ? 1 : wheel.items.length + 1;
+    const generated = [];
+    for (let i = 0; i < count; i++) {
+      const n = startNum + i;
+      generated.push({ text: cleanPrefix ? `${cleanPrefix} ${n}` : `${n}`, weight: 1 });
+    }
+
+    if (replace) {
+      wheel.items = generated.slice(0, MAX_ITEMS);
+      wheel.removed = [];
+      state.results = [];
+      state.lastAutoResult = null;
+      state.gameFinished = false;
+      state.hasConfirmedStart = false;
+      renderResults();
+    } else {
+      const space = MAX_ITEMS - wheel.items.length;
+      if (space <= 0) {
+        showToast(`Límite de ${MAX_ITEMS} opciones alcanzado.`);
+        return;
+      }
+      wheel.items.push(...generated.slice(0, space));
+      reopenFinishedIfApplicable();
+    }
+
+    state.highlights[wheelIdx] = -1;
+    saveState();
+    renderEditor();
+    WHEEL.drawWheel();
+    updateUI();
+    AUDIO.playShuffle();
+    showToast(`${Math.min(count, MAX_ITEMS)} opciones generadas en ${getWheelName(wheelIdx)}.`);
+  }
+
+  function shuffleWheel(wheelIdx) {
+    if (state.isSpinning || state.isCelebrating) return;
+    const arr = state.wheels[wheelIdx].items;
+    if (arr.length < 2) return;
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(WHEEL.secureRandom() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    state.highlights[wheelIdx] = -1;
+    saveState();
+    renderEditor();
+    WHEEL.drawWheel();
+    updateUI();
+    AUDIO.playShuffle();
+  }
+
+  function sortWheelAZ(wheelIdx) {
+    if (state.isSpinning || state.isCelebrating) return;
+    const arr = state.wheels[wheelIdx].items;
+    if (arr.length < 2) return;
+    arr.sort((a, b) => a.text.localeCompare(b.text, 'es', { numeric: true, sensitivity: 'base' }));
+    state.highlights[wheelIdx] = -1;
+    saveState();
+    renderEditor();
+    WHEEL.drawWheel();
+    updateUI();
+    AUDIO.playShuffle();
+    showToast('Opciones ordenadas A-Z (1-9).');
+  }
+
+  function clearWheel(wheelIdx) {
+    if (state.isSpinning || state.isCelebrating) return;
+    const wheel = state.wheels[wheelIdx];
+    if (wheel.items.length === 0 && wheel.removed.length === 0) return;
+
+    const backupItems = [...wheel.items];
+    const backupRemoved = [...wheel.removed];
+    wheel.items = [];
+    wheel.removed = [];
+    state.gameFinished = false;
+    state.hasConfirmedStart = false;
+    state.highlights[wheelIdx] = -1;
+
+    saveState();
+    renderEditor();
+    WHEEL.drawWheel();
+    updateUI();
+    AUDIO.playRemove();
+
+    showToast(`Lista de ${getWheelName(wheelIdx)} vaciada.`, {
+      actionLabel: 'Deshacer',
+      duration: 5000,
+      onAction: () => {
+        wheel.items = backupItems;
+        wheel.removed = backupRemoved;
+        saveState();
+        renderEditor();
+        WHEEL.drawWheel();
+        updateUI();
+      },
+    });
+  }
+
+  function restoreRemoved(wheelIdx) {
+    if (state.isSpinning || state.isCelebrating) return;
+    const wheel = state.wheels[wheelIdx];
+    if (wheel.removed.length === 0) return;
+    wheel.items.push(...wheel.removed);
+    const count = wheel.removed.length;
+    wheel.removed = [];
+    reopenFinishedIfApplicable();
+
+    saveState();
+    renderEditor();
+    WHEEL.drawWheel();
+    updateUI();
+    AUDIO.playAdd();
+    showToast(`${count} opciones restauradas en ${getWheelName(wheelIdx)}.`);
+  }
+
+  function startNewDraw() {
+    if (state.isSpinning || state.isCelebrating) return;
+    const hadSomething = hasAnyRemoved() || state.results.length > 0 || state.gameFinished;
+    if (!hadSomething) return;
+
+    const backup = {
+      wheels: state.wheels.map((w) => ({
+        items: w.items.map((it) => ({ ...it })),
+        removed: w.removed.map((it) => ({ ...it })),
+      })),
+      results: [...state.results],
+      finished: state.gameFinished,
+      confirmed: state.hasConfirmedStart,
+    };
+
+    for (let i = 0; i < MAX_WHEELS; i++) {
+      const w = state.wheels[i];
+      if (w.removed.length > 0) {
+        w.items.push(...w.removed);
+        w.removed = [];
+      }
+    }
+
     state.results = [];
     state.lastAutoResult = null;
     state.gameFinished = false;
     state.hasConfirmedStart = false;
-    state.highlight1 = -1;
-    state.highlight2 = -1;
+    state.highlights.fill(-1);
 
-    state.mode = newMode;
-    if (newMode === 1 && state.activeTab === 'r2') {
-      state.activeTab = 'r1';
-    }
+    closeCompleteModal();
+    closeResultModal();
+    closePreSpinModal();
 
     saveState();
-    renderAllLists();
+    renderEditor();
     renderResults();
-    switchTab(state.activeTab);
-    updateUI();
     WHEEL.drawWheel();
-    AUDIO.playTick(newMode === 2 ? 'inner' : 'outer', 0.7);
-  }
-
-  function switchTab(tab) {
-    if (state.mode === 1 && tab === 'r2') tab = 'r1';
-    state.activeTab = tab;
-
-    const tabs = [
-      { key: 'r1', btn: el.tabBtnR1, panel: el.panelR1, activeClass: 'bg-indigo-500 text-white shadow-md' },
-      { key: 'r2', btn: el.tabBtnR2, panel: el.panelR2, activeClass: 'bg-cyan-500 text-slate-950 shadow-md' },
-      { key: 'results', btn: el.tabBtnResults, panel: el.panelResults, activeClass: 'bg-emerald-500 text-slate-950 shadow-md' },
-    ];
-
-    tabs.forEach((t) => {
-      const isHiddenTab = t.key === 'r2' && state.mode === 1;
-      if (isHiddenTab) {
-        t.btn.classList.add('hidden');
-        t.panel.classList.add('hidden');
-        t.panel.classList.remove('flex');
-        return;
-      }
-
-      t.btn.classList.remove('hidden');
-      const isActive = t.key === tab;
-      t.btn.className = `py-2 px-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 min-w-0 ${
-        isActive ? t.activeClass : 'text-slate-400 hover:text-white'
-      }`;
-
-      if (isActive) {
-        t.panel.classList.remove('hidden');
-        t.panel.classList.add('flex');
-      } else {
-        t.panel.classList.add('hidden');
-        t.panel.classList.remove('flex');
-      }
-    });
-  }
-
-  function syncWheelLabels() {
-    const n1 = getR1Name();
-    const n2 = getR2Name();
-
-    el.badgeR1Label.textContent = n1;
-    el.badgeR2Label.textContent = n2;
-    el.legendR1Name.textContent = n1;
-    el.legendR2Name.textContent = n2;
-    el.liveR1Label.textContent = n1;
-    el.liveR2Label.textContent = n2;
-    el.tabLabelR1.textContent = n1;
-    el.tabLabelR2.textContent = n2;
-    el.spinR1OnlyBtn.textContent = `Solo ${n1}`;
-    el.spinR2OnlyBtn.textContent = `Solo ${n2}`;
-    if (el.groupByR1Btn) el.groupByR1Btn.textContent = n1;
-    if (el.groupByR2Btn) el.groupByR2Btn.textContent = n2;
-  }
-
-  function updateLiveTickers() {
-    const i1 = WHEEL.getIndexAtTop(state.angle1, state.r1.items.length);
-    if (i1 !== -1 && state.r1.items[i1]) {
-      el.liveR1Dot.style.backgroundColor = WHEEL.getR1Color(i1, state.r1.items.length);
-      el.liveR1Value.textContent = state.r1.items[i1];
-      el.liveR1Value.className = 'text-xs sm:text-sm font-bold text-white truncate';
-    } else {
-      el.liveR1Dot.style.backgroundColor = '#475569';
-      el.liveR1Value.textContent = state.gameFinished ? 'Completado ✓' : '—';
-      el.liveR1Value.className = 'text-xs sm:text-sm font-bold text-slate-500 truncate';
-    }
-
-    if (state.mode === 2) {
-      const i2 = WHEEL.getIndexAtTop(state.angle2, state.r2.items.length);
-      if (i2 !== -1 && state.r2.items[i2]) {
-        el.liveR2Dot.style.backgroundColor = WHEEL.getR2Color(i2, state.r2.items.length);
-        el.liveR2Value.textContent = state.r2.items[i2];
-        el.liveR2Value.className = 'text-xs sm:text-sm font-bold text-white truncate';
-      } else {
-        el.liveR2Dot.style.backgroundColor = '#475569';
-        el.liveR2Value.textContent = state.gameFinished ? 'Completado ✓' : '—';
-        el.liveR2Value.className = 'text-xs sm:text-sm font-bold text-slate-500 truncate';
-      }
-    }
-  }
-
-  function updateUI() {
-    const isDual = state.mode === 2;
-    const c1 = state.r1.items.length;
-    const c2 = state.r2.items.length;
-    const finished = state.gameFinished;
-    const autoReady = isAutoAssignReady();
-    const finalSingleDual = isFinalSingleSpinDual();
-
-    syncWheelLabels();
-
-    const activeModeCls =
-      'px-2.5 sm:px-3.5 py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-extrabold transition flex items-center gap-1 sm:gap-1.5 bg-gradient-to-r from-indigo-500 to-cyan-500 text-slate-950 shadow-md';
-    const idleModeCls =
-      'px-2.5 sm:px-3.5 py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold transition flex items-center gap-1 sm:gap-1.5 text-slate-400 hover:text-white';
-
-    el.mode1Btn.setAttribute('aria-selected', String(!isDual));
-    el.mode2Btn.setAttribute('aria-selected', String(isDual));
-    el.mode1Btn.className = !isDual ? activeModeCls : idleModeCls;
-    el.mode2Btn.className = isDual ? activeModeCls : idleModeCls;
-
-    el.badgeR2Wrap.classList.toggle('hidden', !isDual);
-    el.dualLegend.classList.toggle('hidden', !isDual);
-    el.dualLegend.classList.toggle('flex', isDual);
-    el.liveR2Card.classList.toggle('hidden', !isDual);
-    el.liveTickersGrid.className = isDual
-      ? 'mt-2 mb-4 w-full max-w-lg grid grid-cols-2 gap-2.5'
-      : 'mt-2 mb-4 w-full max-w-lg grid grid-cols-1 gap-2.5';
-    el.dualSpinControls.classList.toggle('hidden', !isDual);
-    el.panelTabsGrid.className = isDual
-      ? 'grid grid-cols-3 gap-1.5 bg-slate-950/80 p-1.5 rounded-2xl border border-slate-800/90 mb-5'
-      : 'grid grid-cols-2 gap-1.5 bg-slate-950/80 p-1.5 rounded-2xl border border-slate-800/90 mb-5';
-
-    const showSingleReset = !isDual && (state.results.length > 0 || state.r1.removed.length > 0);
-    el.newGameSingleBtn.classList.toggle('hidden', !showSingleReset);
-    el.finishedBanner.classList.toggle('hidden', !finished);
-
-    el.badgeR1Count.textContent = c1;
-    el.badgeR2Count.textContent = c2;
-    el.tabBadgeR1.textContent = c1;
-    el.tabBadgeR2.textContent = c2;
-    el.tabBadgeResults.textContent = state.results.length;
-
-    if (finished) {
-      el.resultsStatusPill.textContent = 'Terminado ✓';
-      el.resultsStatusPill.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300';
-    } else if (state.results.length > 0) {
-      el.resultsStatusPill.textContent = 'En curso';
-      el.resultsStatusPill.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300';
-    } else {
-      el.resultsStatusPill.textContent = 'Sin iniciar';
-      el.resultsStatusPill.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400';
-    }
-
-    const canSpinMain = finished
-      ? true
-      : autoReady || finalSingleDual
-      ? true
-      : isDual
-      ? c1 >= 2 && c2 >= 2
-      : c1 >= 2;
-
-    el.centerSpinBtn.disabled = state.isSpinning || state.isCelebrating || !canSpinMain;
-    el.mainSpinBtn.disabled = state.isSpinning || state.isCelebrating || !canSpinMain;
-    el.spinR1OnlyBtn.disabled = state.isSpinning || state.isCelebrating || finished || c1 < 2;
-    el.spinR2OnlyBtn.disabled = state.isSpinning || state.isCelebrating || finished || c2 < 2;
-    el.newGameDualBtn.disabled = state.isSpinning || state.isCelebrating;
-
-    if (state.isSpinning) {
-      el.statusDot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping';
-      el.statusText.textContent = 'Girando...';
-      el.mainSpinIcon.textContent = '🎡';
-      el.mainSpinText.textContent = 'Girando...';
-      el.centerSpinLabel.textContent = '...';
-      el.wheelGlow.classList.add('wheel-spinning-glow');
-    } else if (state.isCelebrating) {
-      el.statusDot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping';
-      el.statusText.textContent = '¡Tenemos ganador!';
-      el.mainSpinIcon.textContent = '✨';
-      el.mainSpinText.textContent = '¡Ganador seleccionado!';
-      el.centerSpinLabel.textContent = '★';
-      el.wheelGlow.classList.add('wheel-spinning-glow');
-    } else if (finished) {
-      el.statusDot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-emerald-400';
-      el.statusText.textContent = '¡Sorteo terminado! ✓';
-      el.mainSpinIcon.textContent = '🏆';
-      el.mainSpinText.textContent = 'Ver Resumen del Sorteo';
-      el.centerSpinLabel.textContent = 'VER';
-      el.wheelGlow.classList.remove('wheel-spinning-glow');
-    } else if (autoReady) {
-      el.statusDot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
-      el.statusText.textContent = isDual
-        ? '¡Queda 1 pareja! Lista para asignar directo'
-        : '¡Queda 1 opción! Lista para asignar directo';
-      el.mainSpinIcon.textContent = '⚡';
-      el.mainSpinText.textContent = isDual ? 'Asignar Última Pareja' : 'Asignar Última Opción';
-      el.centerSpinLabel.textContent = 'ASIGNAR';
-      el.wheelGlow.classList.remove('wheel-spinning-glow');
-    } else if (finalSingleDual) {
-      el.statusDot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
-      el.statusText.textContent = 'Último turno · Girar para asignar';
-      el.mainSpinIcon.textContent = '🎡';
-      el.mainSpinText.textContent = 'Girar Último Turno (Espacio)';
-      el.centerSpinLabel.textContent = 'GIRAR';
-      el.wheelGlow.classList.remove('wheel-spinning-glow');
-    } else if (!canSpinMain) {
-      el.statusDot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-slate-500';
-      if (!isDual) {
-        el.statusText.textContent =
-          c1 === 1 ? 'Agrega al menos 2 opciones (tienes 1)' : 'Agrega al menos 2 opciones para comenzar';
-      } else {
-        el.statusText.textContent =
-          c1 < 2 && c2 < 2
-            ? 'Agrega al menos 2 opciones en ambas ruletas'
-            : c1 < 2
-            ? `Agrega al menos 2 opciones en "${getR1Name()}"`
-            : `Agrega al menos 2 opciones en "${getR2Name()}"`;
-      }
-      el.mainSpinIcon.textContent = '➕';
-      el.mainSpinText.textContent = 'Agrega al menos 2 opciones para girar';
-      el.centerSpinLabel.textContent = c1 === 0 && (!isDual || c2 === 0) ? 'VACÍA' : 'MÍN. 2';
-      el.wheelGlow.classList.remove('wheel-spinning-glow');
-    } else {
-      el.statusDot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-emerald-400';
-      el.statusText.textContent = 'Lista para girar';
-      el.mainSpinIcon.textContent = '🎡';
-      el.mainSpinText.textContent = isDual ? 'Girar Ambas Ruletas (Espacio)' : 'Girar Ruleta (Espacio)';
-      el.centerSpinLabel.textContent = 'GIRAR';
-      el.wheelGlow.classList.remove('wheel-spinning-glow');
-    }
-
-    updateLiveTickers();
-  }
-
-  function updateSoundUI() {
-    const active = state.soundEnabled && state.volume > 0;
-    el.soundToggleBtn.setAttribute('aria-pressed', String(active));
-
-    if (active) {
-      el.soundToggleBtn.className =
-        'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-xs font-bold transition active:scale-95 shrink-0';
-      el.soundIconOn.classList.remove('hidden');
-      el.soundIconOff.classList.add('hidden');
-      el.soundLabel.textContent = 'Sonido: ON';
-      if (el.mobileAudioIcon) el.mobileAudioIcon.textContent = '🔊';
-    } else {
-      el.soundToggleBtn.className =
-        'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-300 text-xs font-bold transition active:scale-95 shrink-0';
-      el.soundIconOn.classList.add('hidden');
-      el.soundIconOff.classList.remove('hidden');
-      el.soundLabel.textContent = 'Silenciado';
-      if (el.mobileAudioIcon) el.mobileAudioIcon.textContent = '🔇';
-    }
-
-    const pct = Math.round(state.volume * 100);
-    el.volumeSlider.value = pct;
-    el.volumeValue.textContent = `${pct}%`;
-    el.soundThemeSelect.value = state.soundTheme;
-
-    AUDIO.configure({
-      enabled: state.soundEnabled,
-      volume: state.volume,
-      theme: state.soundTheme,
-    });
-  }
-
-  function renderWheelList(wheelKey) {
-    const isR1 = wheelKey === 'r1';
-    const items = state[wheelKey].items;
-    const removed = state[wheelKey].removed;
-    const listEl = isR1 ? el.r1ItemsList : el.r2ItemsList;
-    const emptyEl = isR1 ? el.r1EmptyState : el.r2EmptyState;
-    const restoreBtn = isR1 ? el.r1RestoreBtn : el.r2RestoreBtn;
-    const removedCountEl = isR1 ? el.r1RemovedCount : el.r2RemovedCount;
-    const colorFn = isR1 ? WHEEL.getR1Color : WHEEL.getR2Color;
-
-    listEl.innerHTML = '';
-
-    if (removed.length > 0) {
-      restoreBtn.classList.remove('hidden');
-      removedCountEl.textContent = removed.length;
-    } else {
-      restoreBtn.classList.add('hidden');
-    }
-
-    if (items.length === 0) {
-      emptyEl.classList.remove('hidden');
-    } else {
-      emptyEl.classList.add('hidden');
-      const frag = document.createDocumentFragment();
-      items.forEach((item, idx) => {
-        const color = colorFn(idx, items.length);
-        const row = document.createElement('div');
-        row.className =
-          'flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/75 hover:bg-slate-800/90 border border-slate-800/80 transition';
-        row.innerHTML = `
-          <div class="flex items-center gap-2.5 min-w-0">
-            <span class="w-3 h-3 rounded-full shrink-0" style="background-color:${color};"></span>
-            <span class="text-sm font-medium text-slate-200 truncate">${escapeHtml(item)}</span>
-          </div>
-          <button
-            type="button"
-            data-del-item="${idx}"
-            class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/15 transition shrink-0"
-            aria-label="Eliminar ${escapeHtml(item)}"
-          >
-            <svg class="w-4 h-4 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-          </button>
-        `;
-        frag.appendChild(row);
-      });
-      listEl.appendChild(frag);
-    }
-  }
-
-  function renderAllLists() {
-    renderWheelList('r1');
-    renderWheelList('r2');
     updateUI();
-    WHEEL.kickIdlePhysics();
-  }
+    AUDIO.playShuffle();
 
-  function renderResults() {
-    const total = state.results.length;
-    el.tabBadgeResults.textContent = total;
-    el.resultsList.innerHTML = '';
-    el.groupedResultsCards.innerHTML = '';
-
-    el.copyResultsBtn.disabled = total === 0;
-    if (el.exportExcelBtn) el.exportExcelBtn.disabled = total === 0;
-
-    if (total === 0) {
-      el.resultsEmpty.classList.remove('hidden');
-      el.clearResultsBtn.classList.add('hidden');
-      el.groupedResultsSection.classList.add('hidden');
-      el.resultsListHeading.classList.add('hidden');
-      return;
-    }
-
-    el.resultsEmpty.classList.add('hidden');
-    el.clearResultsBtn.classList.remove('hidden');
-    el.resultsListHeading.classList.remove('hidden');
-
-    const grouped = state.mode === 2 ? STORAGE.buildGroupedResults(state.results, state.groupBy) : [];
-    if (grouped.length > 0) {
-      el.groupedResultsSection.classList.remove('hidden');
-      const byR2 = state.groupBy === 'r2';
-
-      el.groupByR1Btn.className = !byR2
-        ? 'px-2.5 py-1 rounded-lg bg-indigo-500 text-white transition max-w-[110px] truncate'
-        : 'px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition max-w-[110px] truncate';
-      el.groupByR2Btn.className = byR2
-        ? 'px-2.5 py-1 rounded-lg bg-cyan-500 text-slate-950 font-extrabold transition max-w-[110px] truncate'
-        : 'px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition max-w-[110px] truncate';
-
-      const badgeTheme = byR2
-        ? 'bg-indigo-500/15 border-indigo-500/25 text-indigo-200'
-        : 'bg-cyan-500/15 border-cyan-500/25 text-cyan-200';
-      const countTheme = byR2
-        ? 'bg-cyan-500/20 text-cyan-200'
-        : 'bg-indigo-500/20 text-indigo-200';
-
-      const gFrag = document.createDocumentFragment();
-      grouped.forEach((g) => {
-        const card = document.createElement('div');
-        card.className = 'p-3 rounded-2xl bg-slate-900/85 border border-slate-800/90 space-y-1.5';
-        const badges = g.values
-          .map(
-            (v) =>
-              `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[11px] font-semibold ${badgeTheme}">${escapeHtml(
-                v.val
-              )}${v.auto ? '<span class="text-amber-300 font-extrabold">⚡</span>' : ''}</span>`
-          )
-          .join(' ');
-        card.innerHTML = `
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${g.color};"></span>
-              <span class="text-xs sm:text-sm font-bold text-white truncate">${escapeHtml(g.key)}</span>
-            </div>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${countTheme}">${g.values.length}</span>
-          </div>
-          <div class="flex flex-wrap gap-1.5 pt-0.5">${badges}</div>
-        `;
-        gFrag.appendChild(card);
-      });
-      el.groupedResultsCards.appendChild(gFrag);
-    } else {
-      el.groupedResultsSection.classList.add('hidden');
-    }
-
-    const frag = document.createDocumentFragment();
-    state.results.forEach((entry, idx) => {
-      const num = total - idx;
-      const row = document.createElement('div');
-      row.className = 'flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/65 border border-slate-800/75';
-
-      let textHtml = '';
-      if (entry.r1Val && entry.r2Val) {
-        textHtml = `<span class="font-bold text-indigo-200">${escapeHtml(entry.r1Val)}</span> <span class="text-slate-500">→</span> <span class="font-semibold text-cyan-200">${escapeHtml(entry.r2Val)}</span>`;
-      } else if (entry.r1Val) {
-        textHtml = `<span class="font-bold text-indigo-200">${escapeHtml(entry.r1Val)}</span>`;
-      } else {
-        textHtml = `<span class="font-semibold text-cyan-200">${escapeHtml(entry.r2Val)}</span>`;
-      }
-
-      const autoPill = entry.autoAssigned
-        ? '<span class="ml-1.5 px-1.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/35 text-amber-300 text-[9px] font-extrabold shrink-0">⚡ Auto</span>'
-        : '';
-
-      row.innerHTML = `
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-1.5 text-xs sm:text-[13px] truncate">
-            <span class="text-[10px] font-bold text-slate-500 shrink-0">#${num}</span>
-            <span class="truncate">${textHtml}</span>
-            ${autoPill}
-          </div>
-          <p class="text-[10px] text-slate-500 pl-5">${escapeHtml(entry.time)}</p>
-        </div>
-        <button
-          type="button"
-          data-del-result="${entry.id}"
-          class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/15 transition shrink-0"
-          title="Eliminar este resultado"
-          aria-label="Eliminar resultado"
-        >
-          <svg class="w-3.5 h-3.5 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
-        </button>
-      `;
-      frag.appendChild(row);
+    showToast('¡Nuevo sorteo listo! Opciones restauradas.', {
+      actionLabel: 'Deshacer',
+      duration: 5000,
+      onAction: () => {
+        backup.wheels.forEach((bw, idx) => {
+          state.wheels[idx].items = bw.items;
+          state.wheels[idx].removed = bw.removed;
+        });
+        state.results = backup.results;
+        state.gameFinished = backup.finished;
+        state.hasConfirmedStart = backup.confirmed;
+        saveState();
+        renderEditor();
+        renderResults();
+        WHEEL.drawWheel();
+        updateUI();
+      },
     });
-    el.resultsList.appendChild(frag);
   }
 
-  async function copyResultsWhatsApp(labelEl = null) {
+  // =========================================================================
+  // 7. COPIAR RESULTADOS WHATSAPP Y EXPORTAR EXCEL
+  // =========================================================================
+
+  async function copyResultsToClipboard(triggerButtonLabelEl) {
     if (state.results.length === 0) return;
-    const formatted = STORAGE.formatWhatsAppText(state);
-    const ok = await STORAGE.copyTextReliable(formatted);
+    const text = STORAGE.formatWhatsAppText(state);
+    const ok = await STORAGE.copyTextReliable(text);
+
     if (ok) {
       AUDIO.playAdd();
-      showToast('¡Resultados copiados para WhatsApp!');
-      if (labelEl) {
-        const prev = labelEl.textContent;
-        labelEl.textContent = '¡Copiado! ✓';
+      showToast('¡Lista copiada! Lista para pegar en WhatsApp.');
+      if (triggerButtonLabelEl) {
+        const original = triggerButtonLabelEl.textContent;
+        triggerButtonLabelEl.textContent = '¡Copiado! ✓';
         setTimeout(() => {
-          labelEl.textContent = prev;
-        }, 2200);
+          triggerButtonLabelEl.textContent = original;
+        }, 2000);
       }
     } else {
       showToast('No se pudo copiar automáticamente.');
     }
   }
 
-  function exportResultsExcel() {
-    if (state.results.length === 0) {
-      showToast('Aún no hay resultados para exportar.');
+  function handleExportExcel() {
+    if (state.results.length === 0) return;
+    AUDIO.unlock();
+    const res = STORAGE.exportResultsExcel(state, getActiveWheelNames());
+    if (res && res.ok) {
+      AUDIO.playAdd();
+      showToast(
+        res.format === 'xlsx'
+          ? `📊 Excel "${res.filename}" descargado.`
+          : `📊 CSV compatible con Excel "${res.filename}" descargado.`
+      );
+    }
+  }
+
+  // =========================================================================
+  // 8. RENDERIZADO DEL PANEL DERECHO Y ESCENARIO DE RULETAS
+  // =========================================================================
+
+  function renderEditor() {
+    if (state.editingWheelIdx >= state.wheelCount) {
+      state.editingWheelIdx = Math.max(0, state.wheelCount - 1);
+    }
+    const idx = state.editingWheelIdx;
+    const wheel = state.wheels[idx];
+    const accent = WHEEL.getWheelAccent(idx);
+
+    // Selector de ruleta dentro del editor (2..6 ruletas)
+    if (state.wheelCount > 1) {
+      el.wheelSelectorTabs.classList.remove('hidden');
+      el.wheelSelectorTabs.classList.add('flex');
+      el.wheelSelectorTabs.innerHTML = '';
+      for (let i = 0; i < state.wheelCount; i++) {
+        const w = state.wheels[i];
+        const acc = WHEEL.getWheelAccent(i);
+        const active = i === idx;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = active
+          ? 'flex-1 min-w-[92px] py-1.5 px-2.5 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1.5 text-white shadow-md'
+          : 'flex-1 min-w-[92px] py-1.5 px-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 bg-slate-900/80 text-slate-400 hover:text-white border border-slate-800';
+        if (active) {
+          btn.style.background = acc.hex;
+        }
+        btn.innerHTML = `
+          <span class="w-2 h-2 rounded-full shrink-0" style="background:${active ? '#ffffff' : acc.dot}"></span>
+          <span class="truncate">${escapeHtml(getWheelName(i))}</span>
+          <span class="text-[10px] px-1.5 py-0.2 rounded-full ${active ? 'bg-black/30 text-white' : 'bg-slate-800 text-slate-300'} shrink-0">${w.items.length}</span>
+        `;
+        btn.addEventListener('click', () => selectEditingWheel(i, false));
+        el.wheelSelectorTabs.appendChild(btn);
+      }
+    } else {
+      el.wheelSelectorTabs.classList.add('hidden');
+      el.wheelSelectorTabs.classList.remove('flex');
+    }
+
+    // Cabecera de nombre e identidad cromática
+    el.wheelNameBox.style.borderColor = accent.border;
+    el.wheelNameDot.style.backgroundColor = accent.dot;
+    if (document.activeElement !== el.wheelNameInput) {
+      el.wheelNameInput.value = getWheelName(idx);
+    }
+    el.wheelIndexTag.textContent = `R${idx + 1}`;
+    el.wheelAddSubmit.style.backgroundColor = accent.hex;
+
+    el.wheelAutoRemove.checked = Boolean(wheel.autoRemove);
+    el.wheelRemovedCount.textContent = wheel.removed.length;
+    el.wheelRestoreBtn.classList.toggle('hidden', wheel.removed.length === 0);
+
+    const anyWeighted = wheel.items.some((it) => (it.weight || 1) > 1);
+    el.wheelResetWeightsBtn.classList.toggle('hidden', !anyWeighted);
+
+    // Lista de opciones con peso ×1..×20
+    el.wheelItemsList.innerHTML = '';
+    if (wheel.items.length === 0) {
+      el.wheelEmptyState.classList.remove('hidden');
       return;
     }
-    const res = STORAGE.exportResultsExcel(state, getR1Name(), getR2Name());
-    if (!res.ok) return;
-    AUDIO.playAdd();
-    if (res.format === 'xlsx') {
-      showToast(`Excel "${res.filename}" descargado.`);
+    el.wheelEmptyState.classList.add('hidden');
+
+    const totalWeight = wheel.items.reduce((acc, it) => acc + (it.weight || 1), 0) || 1;
+    const frag = document.createDocumentFragment();
+
+    wheel.items.forEach((item, i) => {
+      const color = WHEEL.getWheelColor(idx, i, wheel.items.length);
+      const wVal = item.weight || 1;
+      const pct = Math.round((wVal / totalWeight) * 100);
+      const weightBadgeCls =
+        wVal > 1
+          ? 'px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[11px] font-extrabold tabular-nums'
+          : 'px-1.5 py-0.5 rounded-md bg-slate-800/80 text-slate-400 text-[11px] font-bold tabular-nums';
+
+      const row = document.createElement('div');
+      row.className =
+        'group flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/85 border border-slate-800/90 hover:border-slate-700 transition';
+      row.innerHTML = `
+        <div class="flex items-center gap-2 min-w-0 flex-1">
+          <span class="w-3 h-3 rounded-full shrink-0" style="background:${color}"></span>
+          <span class="text-[11px] font-bold text-slate-500 w-4 shrink-0">${i + 1}.</span>
+          <span class="text-xs sm:text-sm font-medium text-slate-100 truncate">${escapeHtml(item.text)}</span>
+          ${anyWeighted ? `<span class="text-[10px] font-semibold text-cyan-300/80 shrink-0">${pct}%</span>` : ''}
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            data-weight-dec="${i}"
+            class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-black flex items-center justify-center transition active:scale-90 disabled:opacity-30"
+            title="Reducir peso"
+            ${wVal <= 1 ? 'disabled' : ''}
+          >−</button>
+          <span class="${weightBadgeCls}" title="Peso de probabilidad ×${wVal} (${pct}%)">×${wVal}</span>
+          <button
+            type="button"
+            data-weight-inc="${i}"
+            class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-200 text-xs font-black flex items-center justify-center transition active:scale-90 disabled:opacity-30"
+            title="Aumentar peso (mayor tamaño y probabilidad)"
+            ${wVal >= STORAGE.MAX_WEIGHT ? 'disabled' : ''}
+          >+</button>
+          <button
+            type="button"
+            data-remove-item="${i}"
+            class="ml-0.5 p-1 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/15 transition"
+            aria-label="Eliminar ${escapeHtml(item.text)}"
+          >
+            <svg class="w-4 h-4 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      `;
+      frag.appendChild(row);
+    });
+
+    el.wheelItemsList.appendChild(frag);
+  }
+
+  function renderResults() {
+    el.resultsList.innerHTML = '';
+    const count = state.results.length;
+    el.tabBadgeResults.textContent = count;
+
+    if (state.groupByIdx >= state.wheelCount) {
+      state.groupByIdx = 0;
+    }
+
+    el.copyResultsBtn.disabled = count === 0;
+    el.exportExcelBtn.disabled = count === 0;
+    el.clearResultsBtn.disabled = count === 0;
+    el.resultsNewGameBtn.disabled = count === 0 && !hasAnyRemoved();
+
+    if (state.gameFinished) {
+      el.resultsStatusPill.textContent = '🏆 Terminado';
+      el.resultsStatusPill.className =
+        'text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300';
+    } else if (count > 0) {
+      el.resultsStatusPill.textContent = `${count} ${count === 1 ? 'giro' : 'giros'}`;
+      el.resultsStatusPill.className = 'text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300';
     } else {
-      showToast('Descargado como CSV (compatible con Excel).');
+      el.resultsStatusPill.textContent = 'Sin giros';
+      el.resultsStatusPill.className = 'text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400';
+    }
+
+    if (count === 0) {
+      el.resultsEmpty.classList.remove('hidden');
+      el.groupedResultsSection.classList.add('hidden');
+      el.resultsListHeading.classList.add('hidden');
+      return;
+    }
+
+    el.resultsEmpty.classList.add('hidden');
+
+    if (state.wheelCount >= 2) {
+      const grouped = STORAGE.buildGroupedResults(state.results, state.groupByIdx);
+      if (grouped.length > 0) {
+        el.groupedResultsSection.classList.remove('hidden');
+        el.resultsListHeading.classList.remove('hidden');
+        el.groupedResultsHeading.innerHTML = `<span>🗂️</span> Agrupado por ${escapeHtml(getWheelName(state.groupByIdx))}`;
+
+        // Pestañas dinámicas de agrupación (Ruleta 1..N)
+        el.groupByTabs.innerHTML = '';
+        for (let i = 0; i < state.wheelCount; i++) {
+          const active = i === state.groupByIdx;
+          const acc = WHEEL.getWheelAccent(i);
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = active
+            ? 'px-2.5 py-1 rounded-lg text-[10px] font-extrabold text-white transition truncate max-w-[115px]'
+            : 'px-2.5 py-1 rounded-lg text-[10px] font-bold text-slate-400 hover:text-white transition truncate max-w-[115px]';
+          if (active) b.style.background = acc.hex;
+          b.textContent = getWheelName(i);
+          b.addEventListener('click', () => {
+            state.groupByIdx = i;
+            saveState();
+            renderResults();
+          });
+          el.groupByTabs.appendChild(b);
+        }
+
+        el.groupedResultsCards.innerHTML = '';
+        const gFrag = document.createDocumentFragment();
+        grouped.forEach((g) => {
+          const card = document.createElement('div');
+          card.className = 'p-2.5 rounded-xl bg-slate-900/95 border border-slate-800/90';
+          const chips = g.values
+            .map(
+              (v) =>
+                `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 text-[11px] font-bold">${escapeHtml(v.val)}${
+                  v.auto ? ' <span class="text-[9px] text-amber-300 font-black">⚡Auto</span>' : ''
+                }</span>`
+            )
+            .join('');
+
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:${g.color || '#6366f1'}"></span>
+                <span class="text-xs font-extrabold text-white truncate">${escapeHtml(g.key)}</span>
+              </div>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-800 text-slate-400 shrink-0">${g.values.length}</span>
+            </div>
+            <div class="flex flex-wrap gap-1">${chips}</div>
+          `;
+          gFrag.appendChild(card);
+        });
+        el.groupedResultsCards.appendChild(gFrag);
+      } else {
+        el.groupedResultsSection.classList.add('hidden');
+        el.resultsListHeading.classList.add('hidden');
+      }
+    } else {
+      el.groupedResultsSection.classList.add('hidden');
+      el.resultsListHeading.classList.add('hidden');
+    }
+
+    const frag = document.createDocumentFragment();
+    state.results.forEach((entry) => {
+      const card = document.createElement('div');
+      card.className = entry.autoAssigned
+        ? 'p-3 rounded-2xl bg-amber-500/10 border border-amber-400/35 flex items-center justify-between gap-3'
+        : 'p-3 rounded-2xl bg-slate-900/85 border border-slate-800/90 flex items-center justify-between gap-3';
+
+      const picksHtml = (entry.picks || [])
+        .map((p, k) => {
+          const arrow = k > 0 ? '<span class="text-slate-500 text-xs font-black mx-0.5">→</span>' : '';
+          return `${arrow}<span class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-white"><span class="w-2 h-2 rounded-full shrink-0" style="background:${p.color}"></span><span>${escapeHtml(p.val)}</span></span>`;
+        })
+        .join(' ');
+
+      const autoBadge = entry.autoAssigned
+        ? '<span class="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-200 text-[10px] font-extrabold shrink-0">⚡ Auto</span>'
+        : `<span class="text-[11px] text-slate-500 font-medium shrink-0">${escapeHtml(entry.time || '')}</span>`;
+
+      card.innerHTML = `<div class="min-w-0 flex-1 flex flex-wrap items-center gap-1">${picksHtml}</div>${autoBadge}`;
+      frag.appendChild(card);
+    });
+    el.resultsList.appendChild(frag);
+  }
+
+  function updateSoundUI() {
+    AUDIO.configure({
+      soundEnabled: state.soundEnabled,
+      volume: state.volume,
+      soundTheme: state.soundTheme,
+    });
+
+    const pct = Math.round(state.volume * 100);
+    el.volumeSlider.value = pct;
+    el.volumeValue.textContent = `${pct}%`;
+    el.soundThemeSelect.value = state.soundTheme;
+
+    if (el.mobileAudioIcon) {
+      el.mobileAudioIcon.textContent = state.soundEnabled && state.volume > 0 ? '🔊' : '🔇';
+    }
+
+    if (state.soundEnabled) {
+      el.soundIconOn.classList.remove('hidden');
+      el.soundIconOff.classList.add('hidden');
+      el.soundLabel.textContent = 'Sonido: ON';
+      el.soundToggleBtn.setAttribute('aria-pressed', 'true');
+      el.soundToggleBtn.className =
+        'flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-xs font-bold transition active:scale-95 shrink-0';
+    } else {
+      el.soundIconOn.classList.add('hidden');
+      el.soundIconOff.classList.remove('hidden');
+      el.soundLabel.textContent = 'Sonido: OFF';
+      el.soundToggleBtn.setAttribute('aria-pressed', 'false');
+      el.soundToggleBtn.className =
+        'flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700/80 border border-slate-700 text-slate-400 text-xs font-bold transition active:scale-95 shrink-0';
     }
   }
 
-  // =========================================================================
-  // 6. EDICIÓN DE LISTAS Y GESTIÓN DE RESULTADOS
-  // =========================================================================
+  function updateLiveTickers() {
+    if (state.wheelCount <= 2) {
+      const w0 = state.wheels[0];
+      if (state.gameFinished) {
+        el.liveR1Value.textContent = 'Sorteo finalizado ✓';
+        el.liveR1Dot.style.backgroundColor = '#34d399';
+      } else if (w0.items.length === 0) {
+        el.liveR1Value.textContent = 'Agrega opciones...';
+        el.liveR1Dot.style.backgroundColor = '#475569';
+      } else {
+        const idx1 = WHEEL.getIndexAtTop(state.angles[0], w0.items);
+        if (idx1 !== -1 && w0.items[idx1]) {
+          el.liveR1Value.textContent = w0.items[idx1].text;
+          el.liveR1Dot.style.backgroundColor = WHEEL.getWheelColor(0, idx1, w0.items.length);
+        }
+      }
 
-  function isBusy() {
-    return state.isSpinning || state.isCelebrating;
+      if (state.wheelCount === 2) {
+        const w1 = state.wheels[1];
+        if (state.gameFinished) {
+          el.liveR2Value.textContent = 'Sorteo finalizado ✓';
+          el.liveR2Dot.style.backgroundColor = '#34d399';
+        } else if (w1.items.length === 0) {
+          el.liveR2Value.textContent = 'Agrega opciones...';
+          el.liveR2Dot.style.backgroundColor = '#475569';
+        } else {
+          const idx2 = WHEEL.getIndexAtTop(state.angles[1], w1.items);
+          if (idx2 !== -1 && w1.items[idx2]) {
+            el.liveR2Value.textContent = w1.items[idx2].text;
+            el.liveR2Dot.style.backgroundColor = WHEEL.getWheelColor(1, idx2, w1.items.length);
+          }
+        }
+      }
+    } else {
+      for (let i = 0; i < state.wheelCount; i++) {
+        const dom = multiCardDom[i];
+        const w = state.wheels[i];
+        if (!dom || !w) continue;
+        if (state.gameFinished) {
+          dom.liveVal.textContent = 'Terminado ✓';
+          dom.liveDot.style.backgroundColor = '#34d399';
+        } else if (w.items.length === 0) {
+          dom.liveVal.textContent = 'Sin opciones...';
+          dom.liveDot.style.backgroundColor = '#475569';
+        } else {
+          const idx = WHEEL.getIndexAtTop(state.angles[i], w.items);
+          if (idx !== -1 && w.items[idx]) {
+            dom.liveVal.textContent = w.items[idx].text;
+            dom.liveDot.style.backgroundColor = WHEEL.getWheelColor(i, idx, w.items.length);
+          }
+        }
+      }
+    }
   }
 
-  function isAnyModalOpen() {
-    return [el.resultModal, el.completeModal, el.presetsModal, el.preSpinModal].some(
-      (m) => m && !m.classList.contains('hidden')
-    );
+  function renderWheelsBadgesRow() {
+    el.wheelsBadgesRow.innerHTML = '';
+    for (let i = 0; i < state.wheelCount; i++) {
+      const w = state.wheels[i];
+      const acc = WHEEL.getWheelAccent(i);
+      const pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className =
+        'px-2.5 py-0.5 rounded-full bg-slate-900/90 border text-[11px] font-bold transition hover:brightness-125 max-w-[145px] truncate';
+      pill.style.borderColor = acc.border;
+      pill.style.color = acc.text;
+      pill.title = `Editar ${getWheelName(i)}`;
+      pill.innerHTML = `${escapeHtml(getWheelName(i))}: <strong class="text-white">${w.items.length}</strong>`;
+      pill.addEventListener('click', () => {
+        if (state.presentationMode) togglePresentationMode(false);
+        selectEditingWheel(i, true);
+      });
+      el.wheelsBadgesRow.appendChild(pill);
+    }
   }
 
-  function afterListChange() {
-    state.highlight1 = -1;
-    state.highlight2 = -1;
+  function updateUI() {
     checkIfGameFinished();
-    saveState();
-    renderAllLists();
-    WHEEL.drawWheel();
-  }
 
-  function blockIfBusy() {
-    if (isBusy()) {
-      showToast('Espera a que termine el giro.');
-      return true;
-    }
-    return false;
-  }
+    const nWheels = state.wheelCount;
+    const isConcentric = nWheels <= 2;
+    const isDual = nWheels === 2;
+    const busy = state.isSpinning || state.isCelebrating;
 
-  function addItems(wheelKey, values, replace = false) {
-    if (blockIfBusy()) return 0;
-    const wheel = state[wheelKey];
-    if (replace) {
-      wheel.items = [];
-      wheel.removed = [];
-    }
-    let added = 0;
-    for (const v of values) {
-      if (wheel.items.length + wheel.removed.length >= MAX_ITEMS) {
-        showToast(`Máximo ${MAX_ITEMS} opciones por ruleta.`);
-        break;
+    // Botones selector 1..6 en header
+    el.wheelCountSelector.querySelectorAll('[data-wheel-count]').forEach((btn) => {
+      const val = parseInt(btn.getAttribute('data-wheel-count'), 10);
+      const active = val === nWheels;
+      btn.className = active
+        ? 'w-7 h-7 sm:w-8 sm:h-7 rounded-lg text-xs font-black transition bg-gradient-to-r from-indigo-500 to-cyan-500 text-slate-950 shadow-md'
+        : 'w-7 h-7 sm:w-8 sm:h-7 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white hover:bg-slate-800/80';
+    });
+
+    el.speedSelect.value = state.spinSpeed;
+    renderWheelsBadgesRow();
+
+    // Escenario A (1-2) vs Escenario B (3-6)
+    el.concentricStageWrap.classList.toggle('hidden', !isConcentric);
+    el.multiWheelsGrid.classList.toggle('hidden', isConcentric);
+
+    if (isConcentric) {
+      el.dualLegend.classList.toggle('hidden', !isDual);
+      el.dualLegend.classList.toggle('flex', isDual);
+      el.liveR2Card.classList.toggle('hidden', !isDual);
+      el.liveTickersGrid.className = isDual
+        ? 'mt-2 mb-4 w-full max-w-lg grid grid-cols-1 sm:grid-cols-2 gap-2.5'
+        : 'mt-2 mb-4 w-full max-w-md grid grid-cols-1 gap-2.5';
+
+      el.legendR1Name.textContent = getWheelName(0);
+      el.legendR2Name.textContent = getWheelName(1);
+      el.liveR1Label.textContent = getWheelName(0);
+      el.liveR2Label.textContent = getWheelName(1);
+    } else {
+      // Ajustar columnas óptimas según 3, 4, 5 o 6 ruletas
+      const gridCols =
+        nWheels === 4
+          ? state.presentationMode
+            ? 'w-full grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4 mb-4'
+            : 'w-full grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4 mb-4'
+          : 'w-full grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4 mb-4';
+      el.multiWheelsGrid.className = gridCols;
+
+      for (let i = 0; i < MAX_WHEELS; i++) {
+        const dom = multiCardDom[i];
+        if (!dom) continue;
+        const visible = i < nWheels;
+        dom.card.classList.toggle('hidden', !visible);
+        dom.card.classList.toggle('flex', visible);
+        if (visible) {
+          const w = state.wheels[i];
+          dom.title.textContent = getWheelName(i);
+          dom.count.textContent = w.items.length;
+          const canSpinOne = !busy && !state.gameFinished && w.items.length >= 2;
+          dom.spinBtn.disabled = !canSpinOne;
+          dom.centerBtn.disabled = !canSpinOne;
+          dom.centerLbl.textContent = state.isSpinning && state.anims[i].active && !state.anims[i].done
+            ? '...'
+            : state.gameFinished
+            ? 'FIN'
+            : w.items.length < 2
+            ? w.items.length === 1 ? 'FIJA' : 'VACÍA'
+            : 'GIRAR';
+          dom.glow.classList.toggle('wheel-spinning-glow', state.isSpinning && state.anims[i].active && !state.anims[i].done);
+        }
       }
-      wheel.items.push(v);
-      added++;
     }
-    if (added > 0 || replace) {
-      AUDIO.playAdd();
-      afterListChange();
+
+    // Pestaña Ruletas badge
+    const totalActiveItems = getActiveWheels().reduce((acc, w) => acc + w.items.length, 0);
+    el.tabLabelWheels.textContent = nWheels === 1 ? getWheelName(0) : `Ruletas (${nWheels})`;
+    el.tabBadgeWheels.textContent = totalActiveItems;
+
+    // Estado de disponibilidad de giro principal
+    const autoReady = isAutoAssignReady();
+    const partialReady = canSpinWithRemaining();
+    const badWheelIdx = findFirstUnderfilledWheel();
+    const canSpinMain = !busy && !state.gameFinished && (autoReady || partialReady || badWheelIdx === -1);
+    const anyRemovedOrResults = hasAnyRemoved() || state.results.length > 0;
+
+    el.finishedBanner.classList.toggle('hidden', !(state.gameFinished && !busy));
+
+    el.dualSpinControls.classList.toggle('hidden', !isDual);
+    if (isDual) {
+      el.spinR1OnlyBtn.textContent = `Solo ${getWheelName(0)}`;
+      el.spinR2OnlyBtn.textContent = `Solo ${getWheelName(1)}`;
+      el.spinR1OnlyBtn.disabled = busy || state.gameFinished || state.wheels[0].items.length < 2;
+      el.spinR2OnlyBtn.disabled = busy || state.gameFinished || state.wheels[1].items.length < 2;
+      el.newGameDualBtn.disabled = busy || !anyRemovedOrResults;
     }
-    return added;
-  }
 
-  function removeItemAt(wheelKey, idx) {
-    if (blockIfBusy()) return;
-    const wheel = state[wheelKey];
-    if (idx < 0 || idx >= wheel.items.length) return;
-    const [val] = wheel.items.splice(idx, 1);
-    AUDIO.playRemove();
-    afterListChange();
-    showToast(`"${val}" eliminada.`, {
-      actionLabel: 'Deshacer',
-      onAction: () => {
-        if (isBusy()) return;
-        wheel.items.splice(Math.min(idx, wheel.items.length), 0, val);
-        afterListChange();
-      },
-    });
-  }
+    el.newGameSingleBtn.classList.toggle('hidden', isDual || !anyRemovedOrResults || state.gameFinished);
+    el.newGameSingleBtn.disabled = busy;
 
-  function shuffleWheel(wheelKey) {
-    if (blockIfBusy()) return;
-    const arr = state[wheelKey].items;
-    if (arr.length < 2) return;
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(WHEEL.secureRandom() * (i + 1));
-      [arr[i], arr[j]] = [arr[j], arr[i]];
+    el.centerSpinBtn.disabled = !canSpinMain && !state.gameFinished;
+    el.mainSpinBtn.disabled = !canSpinMain && !state.gameFinished;
+
+    if (state.isSpinning) {
+      el.statusDot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping shrink-0';
+      el.statusText.textContent = nWheels > 1 ? `Girando ${nWheels} ruletas...` : 'Girando... ¡suerte!';
+      el.centerSpinLabel.textContent = '...';
+      el.mainSpinIcon.textContent = '⏳';
+      el.mainSpinText.textContent = 'Girando...';
+      el.wheelGlow.classList.add('wheel-spinning-glow');
+    } else if (state.isCelebrating) {
+      el.statusDot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-yellow-300 animate-ping shrink-0';
+      el.statusText.textContent = '🎉 ¡Opción ganadora seleccionada!';
+      el.centerSpinLabel.textContent = '🎉';
+      el.mainSpinIcon.textContent = '✨';
+      el.mainSpinText.textContent = '¡Tenemos ganador!';
+      el.wheelGlow.classList.add('wheel-spinning-glow');
+    } else if (state.gameFinished) {
+      el.statusDot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0';
+      el.statusText.textContent = '¡Sorteo terminado! Inicia un nuevo sorteo para continuar.';
+      el.centerSpinLabel.textContent = 'RESUMEN';
+      el.mainSpinIcon.textContent = '🏆';
+      el.mainSpinText.textContent = 'Ver resumen final del sorteo';
+      el.wheelGlow.classList.remove('wheel-spinning-glow');
+    } else if (autoReady) {
+      el.statusDot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0';
+      el.statusText.textContent =
+        nWheels > 1
+          ? '¡Última combinación restante! Se asignará automáticamente.'
+          : '¡Última opción restante! Se asignará automáticamente.';
+      el.centerSpinLabel.textContent = 'AUTO ⚡';
+      el.mainSpinIcon.textContent = '⚡';
+      el.mainSpinText.textContent =
+        nWheels > 1 ? 'Asignar última combinación automáticamente' : 'Asignar última opción automáticamente';
+      el.wheelGlow.classList.remove('wheel-spinning-glow');
+    } else if (!canSpinMain) {
+      el.statusDot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-slate-500 shrink-0';
+      const targetIdx = badWheelIdx !== -1 ? badWheelIdx : 0;
+      const countHere = state.wheels[targetIdx].items.length;
+      const msg =
+        nWheels === 1
+          ? countHere === 1
+            ? 'Agrega 1 opción más (mínimo 2)'
+            : 'Agrega al menos 2 opciones para comenzar'
+          : `Faltan opciones en "${getWheelName(targetIdx)}" (mín. 2)`;
+      el.statusText.textContent = msg;
+      el.centerSpinLabel.textContent = countHere === 1 ? 'MÍN. 2' : 'VACÍA';
+      el.mainSpinIcon.textContent = '➕';
+      el.mainSpinText.textContent = msg;
+      el.wheelGlow.classList.remove('wheel-spinning-glow');
+    } else {
+      el.statusDot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0';
+      el.statusText.textContent =
+        nWheels === 1
+          ? 'Lista para girar'
+          : nWheels === 2
+          ? '2 ruletas concéntricas listas para girar'
+          : `${nWheels} ruletas sincronizadas listas para girar`;
+      el.centerSpinLabel.textContent = 'GIRAR';
+      el.mainSpinIcon.textContent = '🎡';
+      el.mainSpinText.textContent =
+        nWheels === 1
+          ? 'Girar Ruleta (Espacio)'
+          : nWheels === 2
+          ? 'Girar Ambas Ruletas (Espacio)'
+          : `Girar las ${nWheels} Ruletas (Espacio)`;
+      el.wheelGlow.classList.remove('wheel-spinning-glow');
     }
-    AUDIO.playShuffle();
-    afterListChange();
+
+    updateLiveTickers();
   }
 
-  function sortWheel(wheelKey) {
-    if (blockIfBusy()) return;
-    const arr = state[wheelKey].items;
-    if (arr.length < 2) return;
-    arr.sort((a, b) => a.localeCompare(b, 'es', { numeric: true, sensitivity: 'base' }));
-    AUDIO.playShuffle();
-    afterListChange();
+  function switchTab(tab) {
+    state.activeTab = tab === 'results' ? 'results' : 'wheels';
+    const isWheels = state.activeTab === 'wheels';
+
+    el.panelWheels.classList.toggle('hidden', !isWheels);
+    el.panelWheels.classList.toggle('flex', isWheels);
+    el.panelResults.classList.toggle('hidden', isWheels);
+    el.panelResults.classList.toggle('flex', !isWheels);
+
+    el.tabBtnWheels.className = isWheels
+      ? 'py-2 px-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 bg-indigo-500 text-white shadow-md min-w-0'
+      : 'py-2 px-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 text-slate-400 hover:text-white min-w-0';
+
+    el.tabBtnResults.className = !isWheels
+      ? 'py-2 px-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 bg-emerald-500 text-slate-950 shadow-md min-w-0'
+      : 'py-2 px-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 text-slate-400 hover:text-white min-w-0';
   }
 
-  function clearWheel(wheelKey) {
-    if (blockIfBusy()) return;
-    const wheel = state[wheelKey];
-    if (wheel.items.length === 0 && wheel.removed.length === 0) return;
-    const backupItems = [...wheel.items];
-    const backupRemoved = [...wheel.removed];
-    wheel.items = [];
-    wheel.removed = [];
-    AUDIO.playRemove();
-    afterListChange();
-    showToast('Lista limpiada.', {
-      actionLabel: 'Deshacer',
-      duration: 5000,
-      onAction: () => {
-        if (isBusy()) return;
-        wheel.items = backupItems;
-        wheel.removed = backupRemoved;
-        afterListChange();
-      },
-    });
-  }
+  function setWheelCount(count) {
+    if (state.isSpinning || state.isCelebrating) return;
+    const clamped = Math.max(1, Math.min(MAX_WHEELS, count));
+    if (state.wheelCount === clamped) return;
 
-  function restoreRemoved(wheelKey) {
-    if (blockIfBusy()) return;
-    const wheel = state[wheelKey];
-    if (wheel.removed.length === 0) return;
-    wheel.items.push(...wheel.removed);
-    wheel.removed = [];
-    AUDIO.playShuffle();
-    afterListChange();
-    showToast('Opciones restauradas.');
-  }
-
-  function generateItems(wheelKey, replace) {
-    const prefixEl = wheelKey === 'r1' ? el.r1GenPrefix : el.r2GenPrefix;
-    const countEl = wheelKey === 'r1' ? el.r1GenCount : el.r2GenCount;
-    const prefix = (prefixEl.value || '').trim();
-    let count = parseInt(countEl.value, 10);
-    if (!Number.isFinite(count) || count < 1) count = 1;
-    if (count > 40) count = 40;
-    countEl.value = count;
-
-    const start = replace ? 1 : state[wheelKey].items.length + state[wheelKey].removed.length + 1;
-    const values = [];
-    for (let i = 0; i < count; i++) {
-      values.push((prefix ? `${prefix} ${start + i}` : String(start + i)).slice(0, 44));
-    }
-    const added = addItems(wheelKey, values, replace);
-    if (added > 0) showToast(replace ? `Lista generada (${added}).` : `${added} opciones añadidas.`);
-  }
-
-  function bindWheelPanel(wheelKey) {
-    const p = wheelKey;
-    const nameInput = el[`${p}NameInput`];
-    const addForm = el[`${p}AddForm`];
-    const itemInput = el[`${p}ItemInput`];
-    const bulkToggle = el[`${p}BulkToggle`];
-    const bulkBox = el[`${p}BulkBox`];
-    const bulkTextarea = el[`${p}BulkTextarea`];
-
-    nameInput.addEventListener('input', () => {
-      state[p].name = nameInput.value;
-      syncWheelLabels();
-      WHEEL.drawWheel();
-      saveState();
-    });
-    nameInput.addEventListener('blur', () => {
-      if (!nameInput.value.trim()) {
-        nameInput.value = p === 'r1' ? 'Ruleta 1' : 'Ruleta 2';
-        state[p].name = nameInput.value;
-        syncWheelLabels();
-        WHEEL.drawWheel();
-        saveState();
-      }
-    });
-
-    addForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const val = itemInput.value.trim().slice(0, 44);
-      if (!val) return;
-      if (addItems(p, [val]) > 0) itemInput.value = '';
-      itemInput.focus();
-    });
-
-    bulkToggle.addEventListener('click', () => {
-      const show = bulkBox.classList.contains('hidden');
-      bulkBox.classList.toggle('hidden', !show);
-      if (show) bulkTextarea.focus();
-    });
-
-    el[`${p}BulkAppend`].addEventListener('click', () => {
-      const values = parseBulkText(bulkTextarea.value);
-      if (values.length === 0) return showToast('No hay opciones para añadir.');
-      const added = addItems(p, values);
-      if (added > 0) {
-        bulkTextarea.value = '';
-        bulkBox.classList.add('hidden');
-        showToast(`${added} opciones añadidas.`);
-      }
-    });
-
-    el[`${p}BulkReplace`].addEventListener('click', () => {
-      const values = parseBulkText(bulkTextarea.value);
-      if (values.length === 0) return showToast('No hay opciones para reemplazar.');
-      const added = addItems(p, values, true);
-      bulkTextarea.value = '';
-      bulkBox.classList.add('hidden');
-      showToast(`Lista reemplazada (${added}).`);
-    });
-
-    el[`${p}GenReplace`].addEventListener('click', () => generateItems(p, true));
-    el[`${p}GenAppend`].addEventListener('click', () => generateItems(p, false));
-
-    el[`${p}AutoRemove`].addEventListener('change', (e) => {
-      state[p].autoRemove = e.target.checked;
-      saveState();
-      WHEEL.drawWheel();
-      updateUI();
-    });
-
-    el[`${p}RestoreBtn`].addEventListener('click', () => restoreRemoved(p));
-    el[`${p}ShuffleBtn`].addEventListener('click', () => shuffleWheel(p));
-    el[`${p}SortBtn`].addEventListener('click', () => sortWheel(p));
-    el[`${p}ClearBtn`].addEventListener('click', () => clearWheel(p));
-
-    el[`${p}ItemsList`].addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-del-item]');
-      if (!btn) return;
-      removeItemAt(p, parseInt(btn.getAttribute('data-del-item'), 10));
-    });
-  }
-
-  function returnValueToWheel(wheel, val) {
-    if (!val) return;
-    const i = wheel.removed.indexOf(val);
-    if (i !== -1) {
-      wheel.removed.splice(i, 1);
-      wheel.items.push(val);
-    }
-  }
-
-  function deleteResult(id) {
-    if (blockIfBusy()) return;
-    const idx = state.results.findIndex((r) => String(r.id) === String(id));
-    if (idx === -1) return;
-    const [entry] = state.results.splice(idx, 1);
-    returnValueToWheel(state.r1, entry.r1Val);
-    if (state.mode === 2) returnValueToWheel(state.r2, entry.r2Val);
-    if (state.lastAutoResult && state.lastAutoResult.id === entry.id) state.lastAutoResult = null;
-    if (state.results.length === 0) state.hasConfirmedStart = false;
-    AUDIO.playRemove();
-    afterListChange();
-    renderResults();
-    updateUI();
-    showToast('Resultado eliminado (la opción volvió a la ruleta).');
-  }
-
-  function clearResultsOnly() {
-    if (blockIfBusy()) return;
-    if (state.results.length === 0) return;
-    state.results = [];
-    state.lastAutoResult = null;
+    state.wheelCount = clamped;
     state.gameFinished = false;
     state.hasConfirmedStart = false;
-    AUDIO.playRemove();
+    if (state.editingWheelIdx >= clamped) {
+      state.editingWheelIdx = clamped - 1;
+    }
+    if (state.groupByIdx >= clamped) {
+      state.groupByIdx = 0;
+    }
+
     saveState();
+    renderEditor();
     renderResults();
-    WHEEL.drawWheel();
     updateUI();
-    showToast('Resultados limpiados (las opciones retiradas siguen fuera).');
+    WHEEL.scheduleResize();
   }
 
   // =========================================================================
-  // 7. EVENTOS Y ATAJOS DE TECLADO
+  // 9. EVENTOS E INTERACCIÓN
   // =========================================================================
 
   function bindEvents() {
-    // Título editable (solo texto plano, sin HTML pegado)
+    document.addEventListener('pointerdown', () => AUDIO.unlock(), { once: true });
+
+    // Título editable
+    el.appTitle.addEventListener('blur', () => {
+      const clean = el.appTitle.textContent.trim().slice(0, 48) || 'Ruleta Universal';
+      state.appTitle = clean;
+      el.appTitle.textContent = clean;
+      saveState();
+    });
     el.appTitle.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
         el.appTitle.blur();
       }
     });
-    el.appTitle.addEventListener('paste', (e) => {
-      e.preventDefault();
-      const plain = (e.clipboardData || window.clipboardData)
-        .getData('text/plain')
-        .replace(/[\r\n]+/g, ' ')
-        .trim()
-        .slice(0, 48);
-      if (plain) {
-        el.appTitle.textContent = plain;
-        state.appTitle = plain;
+
+    // Selector 1..6 ruletas
+    el.wheelCountSelector.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-wheel-count]');
+      if (!btn) return;
+      setWheelCount(parseInt(btn.getAttribute('data-wheel-count'), 10));
+    });
+
+    // Selector de velocidad
+    el.speedSelect.addEventListener('change', (e) => {
+      if (STORAGE.VALID_SPEEDS.includes(e.target.value)) {
+        state.spinSpeed = e.target.value;
         saveState();
-      }
-    });
-    el.appTitle.addEventListener('input', () => {
-      const txt = (el.appTitle.textContent || '').trim().slice(0, 48);
-      if (txt) {
-        state.appTitle = txt;
-        saveState();
-      }
-    });
-    el.appTitle.addEventListener('blur', () => {
-      const txt = (el.appTitle.textContent || '').trim().slice(0, 48);
-      state.appTitle = txt || 'Ruleta Universal';
-      el.appTitle.textContent = state.appTitle;
-      saveState();
-    });
-
-    // Modo 1 / 2 ruletas
-    el.mode1Btn.addEventListener('click', () => setMode(1));
-    el.mode2Btn.addEventListener('click', () => setMode(2));
-
-    // Audio
-    el.mobileAudioToggleBtn.addEventListener('click', () => {
-      const show = el.audioControlsBar.classList.contains('hidden');
-      el.audioControlsBar.classList.toggle('hidden', !show);
-      el.audioControlsBar.classList.toggle('flex', show);
-      el.mobileAudioToggleBtn.setAttribute('aria-expanded', String(show));
-      el.mobileAudioChevron.style.transform = show ? 'rotate(180deg)' : '';
-    });
-
-    el.soundToggleBtn.addEventListener('click', () => {
-      AUDIO.unlock();
-      const active = state.soundEnabled && state.volume > 0;
-      state.soundEnabled = !active;
-      if (state.soundEnabled && state.volume <= 0.01) state.volume = 0.8;
-      updateSoundUI();
-      saveState();
-      if (state.soundEnabled) AUDIO.playTick('outer', 0.6);
-    });
-
-    el.volumeSlider.addEventListener('input', () => {
-      state.volume = Math.max(0, Math.min(1, Number(el.volumeSlider.value) / 100));
-      if (state.volume > 0) state.soundEnabled = true;
-      updateSoundUI();
-      saveState();
-    });
-    el.volumeSlider.addEventListener('change', () => AUDIO.playTick('outer', 0.6));
-
-    el.soundThemeSelect.addEventListener('change', () => {
-      if (AUDIO.VALID_SOUND_THEMES.includes(el.soundThemeSelect.value)) {
-        state.soundTheme = el.soundThemeSelect.value;
-        updateSoundUI();
-        saveState();
-        AUDIO.playTestPreview(({ enabled, volume }) => {
-          state.soundEnabled = enabled;
-          state.volume = volume;
-          saveState();
-          updateSoundUI();
-        });
+        const names = { fast: '⚡ Giro rápido (~2s)', normal: '🎡 Giro normal (~4.7s)', suspense: '🥁 Giro de suspenso (~7.8s)' };
+        showToast(names[state.spinSpeed] || 'Velocidad actualizada');
       }
     });
 
-    el.testSoundBtn.addEventListener('click', () => {
-      AUDIO.playTestPreview(({ enabled, volume }) => {
-        state.soundEnabled = enabled;
-        state.volume = volume;
-        saveState();
-        updateSoundUI();
+    // Link compartible y Modo Presentación
+    el.shareLinkBtn.addEventListener('click', copyDirectShareLink);
+    el.presetShareLinkBtn.addEventListener('click', copyDirectShareLink);
+    el.presentationBtn.addEventListener('click', () => togglePresentationMode());
+    el.exitPresentationBtn.addEventListener('click', () => togglePresentationMode(false));
+
+    // Audio móvil
+    if (el.mobileAudioToggleBtn) {
+      el.mobileAudioToggleBtn.addEventListener('click', () => {
+        const isHidden = el.audioControlsBar.classList.contains('hidden');
+        el.audioControlsBar.classList.toggle('hidden', !isHidden);
+        el.audioControlsBar.classList.toggle('flex', isHidden);
+        el.mobileAudioToggleBtn.setAttribute('aria-expanded', String(isHidden));
+        if (el.mobileAudioChevron) {
+          el.mobileAudioChevron.classList.toggle('rotate-180', isHidden);
+        }
       });
-    });
+    }
 
-    // Giro
-    el.canvas.addEventListener('click', () => {
-      if (!isAnyModalOpen()) startSpin('both');
-    });
-    el.centerSpinBtn.addEventListener('click', () => startSpin('both'));
-    el.mainSpinBtn.addEventListener('click', () => startSpin('both'));
-    el.spinR1OnlyBtn.addEventListener('click', () => startSpin('r1'));
-    el.spinR2OnlyBtn.addEventListener('click', () => startSpin('r2'));
-    el.newGameDualBtn.addEventListener('click', () => startNewGame());
-    el.newGameSingleBtn.addEventListener('click', () => startNewGame());
-    el.bannerNewGameBtn.addEventListener('click', () => startNewGame());
-
-    // Pestañas
-    el.tabBtnR1.addEventListener('click', () => switchTab('r1'));
-    el.tabBtnR2.addEventListener('click', () => switchTab('r2'));
-    el.tabBtnResults.addEventListener('click', () => switchTab('results'));
-
-    // Paneles de cada ruleta
-    bindWheelPanel('r1');
-    bindWheelPanel('r2');
-
-    // Resultados
-    el.copyResultsBtn.addEventListener('click', () => copyResultsWhatsApp(el.copyResultsLabel));
-    el.exportExcelBtn.addEventListener('click', () => exportResultsExcel());
-    el.resultsNewGameBtn.addEventListener('click', () => startNewGame());
-    el.clearResultsBtn.addEventListener('click', () => clearResultsOnly());
-    el.groupByR1Btn.addEventListener('click', () => {
-      state.groupBy = 'r1';
-      saveState();
-      renderResults();
-    });
-    el.groupByR2Btn.addEventListener('click', () => {
-      state.groupBy = 'r2';
-      saveState();
-      renderResults();
-    });
-    el.resultsList.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-del-result]');
-      if (btn) deleteResult(btn.getAttribute('data-del-result'));
-    });
-
-    // Modal de resultado
-    el.modalPrimaryBtn.addEventListener('click', () => resolvePendingResult(true));
-    el.modalKeepBtn.addEventListener('click', () => resolvePendingResult(false));
-    el.modalCloseX.addEventListener('click', () => resolvePendingResult(true));
-
-    // Modal de sorteo completo
-    el.completeCloseX.addEventListener('click', () => closeCompleteModal());
-    el.completeCopyBtn.addEventListener('click', () => copyResultsWhatsApp(el.completeCopyLabel));
-    el.completeExcelBtn.addEventListener('click', () => exportResultsExcel());
-    el.completeNewGameBtn.addEventListener('click', () => startNewGame());
-    el.completeModal.addEventListener('click', (e) => {
-      if (e.target === el.completeModal) closeCompleteModal();
-    });
-
-    // Modal de ruletas guardadas
-    el.openPresetsBtn.addEventListener('click', () => openPresetsModal());
-    el.presetsCloseX.addEventListener('click', () => closePresetsModal());
+    // Ruletas Guardadas / JSON
+    el.openPresetsBtn.addEventListener('click', openPresetsModal);
+    el.presetsCloseX.addEventListener('click', closePresetsModal);
     el.presetsModal.addEventListener('click', (e) => {
       if (e.target === el.presetsModal) closePresetsModal();
     });
@@ -2028,121 +2201,367 @@
     el.presetsList.addEventListener('click', (e) => {
       const loadBtn = e.target.closest('[data-load-preset]');
       if (loadBtn) {
-        if (isBusy()) return;
-        const p = state.presets.find((x) => x.id === loadBtn.getAttribute('data-load-preset'));
-        if (p) {
-          applyConfigSnapshot(p, `"${p.presetName}" cargada ✓`);
+        const id = loadBtn.getAttribute('data-load-preset');
+        const found = state.presets.find((p) => p.id === id);
+        if (found) {
+          applyConfigSnapshot(found, `"${found.presetName}" cargada ✓`);
           closePresetsModal();
         }
         return;
       }
       const delBtn = e.target.closest('[data-del-preset]');
-      if (delBtn) deletePreset(delBtn.getAttribute('data-del-preset'));
+      if (delBtn) {
+        deletePreset(delBtn.getAttribute('data-del-preset'));
+      }
     });
-    el.exportJsonBtn.addEventListener('click', () => exportCurrentToJSON());
-    el.importJsonBtn.addEventListener('click', () => el.importJsonFile.click());
-    el.importJsonFile.addEventListener('change', () => {
-      const file = el.importJsonFile.files && el.importJsonFile.files[0];
-      if (file) importFromJSONFile(file);
+    el.exportJsonBtn.addEventListener('click', exportCurrentToJSON);
+    el.importJsonBtn.addEventListener('click', () => {
       el.importJsonFile.value = '';
+      el.importJsonFile.click();
+    });
+    el.importJsonFile.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) importFromJSONFile(file);
     });
 
-    // Modal de verificación antes del primer giro
-    el.preSpinR1Toggle.addEventListener('change', () => {
-      state.r1.autoRemove = el.preSpinR1Toggle.checked;
-      el.r1AutoRemove.checked = state.r1.autoRemove;
-      saveState();
-      syncPreSpinModalUI();
+    // Modal Pre-Giro
+    el.preSpinCloseX.addEventListener('click', closePreSpinModal);
+    el.preSpinCancelBtn.addEventListener('click', closePreSpinModal);
+    el.preSpinModal.addEventListener('click', (e) => {
+      if (e.target === el.preSpinModal) closePreSpinModal();
     });
-    el.preSpinR2Toggle.addEventListener('change', () => {
-      state.r2.autoRemove = el.preSpinR2Toggle.checked;
-      el.r2AutoRemove.checked = state.r2.autoRemove;
-      saveState();
-      syncPreSpinModalUI();
+    el.preSpinList.addEventListener('change', (e) => {
+      const toggle = e.target.closest('[data-prespin-toggle]');
+      if (!toggle) return;
+      const wIdx = parseInt(toggle.getAttribute('data-prespin-toggle'), 10);
+      if (state.wheels[wIdx]) {
+        state.wheels[wIdx].autoRemove = toggle.checked;
+        saveState();
+        renderEditor();
+        renderPreSpinModalList();
+      }
     });
     el.preSpinConfirmBtn.addEventListener('click', () => {
-      closePreSpinModal();
-      state.hasConfirmedStart = true;
-      updateUI();
-      startSpin(state.pendingSpinTarget || 'both', true);
+      startSpin(state.pendingSpinTarget, true);
     });
-    el.preSpinCancelBtn.addEventListener('click', () => closePreSpinModal());
-    el.preSpinCloseX.addEventListener('click', () => closePreSpinModal());
 
-    // Teclado: Espacio para girar, Escape para cerrar modales
-    document.addEventListener('keydown', (e) => {
-      const t = e.target;
-      const typing =
-        t &&
-        (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+    // Controles de Audio
+    el.soundToggleBtn.addEventListener('click', () => {
+      AUDIO.unlock();
+      state.soundEnabled = !state.soundEnabled;
+      updateSoundUI();
+      saveState();
+      if (state.soundEnabled) AUDIO.playAdd();
+    });
 
-      if (e.key === 'Escape') {
-        if (!el.resultModal.classList.contains('hidden')) resolvePendingResult(true);
-        else if (!el.preSpinModal.classList.contains('hidden')) closePreSpinModal();
-        else if (!el.presetsModal.classList.contains('hidden')) closePresetsModal();
-        else if (!el.completeModal.classList.contains('hidden')) closeCompleteModal();
+    el.volumeSlider.addEventListener('input', (e) => {
+      state.volume = parseInt(e.target.value, 10) / 100;
+      if (state.volume > 0 && !state.soundEnabled) state.soundEnabled = true;
+      updateSoundUI();
+      AUDIO.syncVolume();
+      saveState();
+    });
+
+    el.soundThemeSelect.addEventListener('change', (e) => {
+      AUDIO.unlock();
+      state.soundTheme = e.target.value;
+      updateSoundUI();
+      saveState();
+      AUDIO.playTestPreview();
+    });
+
+    el.testSoundBtn.addEventListener('click', () => {
+      if (!state.soundEnabled) {
+        state.soundEnabled = true;
+        updateSoundUI();
+        saveState();
+      }
+      AUDIO.playTestPreview();
+    });
+
+    // Botones de giro y nuevo sorteo
+    el.centerSpinBtn.addEventListener('click', () => startSpin('all'));
+    el.mainSpinBtn.addEventListener('click', () => startSpin('all'));
+    el.canvas.addEventListener('click', () => startSpin('all'));
+    el.spinR1OnlyBtn.addEventListener('click', () => startSpin(0));
+    el.spinR2OnlyBtn.addEventListener('click', () => startSpin(1));
+    el.newGameDualBtn.addEventListener('click', startNewDraw);
+    el.newGameSingleBtn.addEventListener('click', startNewDraw);
+    el.bannerNewGameBtn.addEventListener('click', startNewDraw);
+    el.resultsNewGameBtn.addEventListener('click', startNewDraw);
+
+    // Pestañas panel derecho
+    el.tabBtnWheels.addEventListener('click', () => switchTab('wheels'));
+    el.tabBtnResults.addEventListener('click', () => switchTab('results'));
+
+    // Editor unificado de la ruleta activa (`state.editingWheelIdx`)
+    el.wheelNameInput.addEventListener('input', (e) => {
+      state.wheels[state.editingWheelIdx].name = e.target.value.slice(0, 24);
+      saveState();
+      renderEditor();
+      if (state.results.length > 0) renderResults();
+      WHEEL.drawWheel();
+      updateUI();
+    });
+    el.wheelNameInput.addEventListener('blur', () => {
+      const idx = state.editingWheelIdx;
+      state.wheels[idx].name = getWheelName(idx);
+      el.wheelNameInput.value = state.wheels[idx].name;
+      saveState();
+      renderEditor();
+      updateUI();
+    });
+
+    el.wheelAddForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (state.isSpinning || state.isCelebrating) return;
+      if (addItemToWheel(state.editingWheelIdx, el.wheelItemInput.value)) {
+        el.wheelItemInput.value = '';
+        el.wheelItemInput.focus();
+      }
+    });
+
+    el.wheelBulkToggle.addEventListener('click', () => {
+      el.wheelBulkBox.classList.toggle('hidden');
+      if (!el.wheelBulkBox.classList.contains('hidden')) el.wheelBulkTextarea.focus();
+    });
+
+    el.wheelBulkAppend.addEventListener('click', () => {
+      if (state.isSpinning || state.isCelebrating) return;
+      const idx = state.editingWheelIdx;
+      const wheel = state.wheels[idx];
+      const items = parseBulkItems(el.wheelBulkTextarea.value);
+      if (!items.length) return;
+      const space = MAX_ITEMS - wheel.items.length;
+      const toAdd = items.slice(0, Math.max(0, space));
+      wheel.items.push(...toAdd);
+      reopenFinishedIfApplicable();
+      el.wheelBulkTextarea.value = '';
+      el.wheelBulkBox.classList.add('hidden');
+      saveState();
+      renderEditor();
+      WHEEL.drawWheel();
+      updateUI();
+      AUDIO.playAdd();
+      showToast(`${toAdd.length} opciones añadidas a ${getWheelName(idx)}.`);
+    });
+
+    el.wheelBulkReplace.addEventListener('click', () => {
+      if (state.isSpinning || state.isCelebrating) return;
+      const idx = state.editingWheelIdx;
+      const wheel = state.wheels[idx];
+      const items = parseBulkItems(el.wheelBulkTextarea.value);
+      if (!items.length) return;
+      wheel.items = items.slice(0, MAX_ITEMS);
+      wheel.removed = [];
+      state.results = [];
+      state.lastAutoResult = null;
+      state.gameFinished = false;
+      state.hasConfirmedStart = false;
+      state.highlights[idx] = -1;
+      el.wheelBulkTextarea.value = '';
+      el.wheelBulkBox.classList.add('hidden');
+      saveState();
+      renderEditor();
+      renderResults();
+      WHEEL.drawWheel();
+      updateUI();
+      AUDIO.playShuffle();
+      showToast(`Lista reemplazada (${wheel.items.length} opciones).`);
+    });
+
+    el.wheelGenReplace.addEventListener('click', () =>
+      generateWheelOptions(state.editingWheelIdx, el.wheelGenPrefix.value, el.wheelGenCount.value, true)
+    );
+    el.wheelGenAppend.addEventListener('click', () =>
+      generateWheelOptions(state.editingWheelIdx, el.wheelGenPrefix.value, el.wheelGenCount.value, false)
+    );
+    el.wheelGenCount.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        generateWheelOptions(state.editingWheelIdx, el.wheelGenPrefix.value, el.wheelGenCount.value, true);
+      }
+    });
+
+    el.wheelAutoRemove.addEventListener('change', (e) => {
+      state.wheels[state.editingWheelIdx].autoRemove = e.target.checked;
+      saveState();
+      updateUI();
+    });
+
+    el.wheelRestoreBtn.addEventListener('click', () => restoreRemoved(state.editingWheelIdx));
+    el.wheelShuffleBtn.addEventListener('click', () => shuffleWheel(state.editingWheelIdx));
+    el.wheelSortBtn.addEventListener('click', () => sortWheelAZ(state.editingWheelIdx));
+    el.wheelResetWeightsBtn.addEventListener('click', () => resetWheelWeights(state.editingWheelIdx));
+    el.wheelClearBtn.addEventListener('click', () => clearWheel(state.editingWheelIdx));
+
+    el.wheelItemsList.addEventListener('click', (e) => {
+      const decBtn = e.target.closest('[data-weight-dec]');
+      if (decBtn) {
+        changeItemWeight(state.editingWheelIdx, parseInt(decBtn.getAttribute('data-weight-dec'), 10), -1);
         return;
       }
+      const incBtn = e.target.closest('[data-weight-inc]');
+      if (incBtn) {
+        changeItemWeight(state.editingWheelIdx, parseInt(incBtn.getAttribute('data-weight-inc'), 10), +1);
+        return;
+      }
+      const rmBtn = e.target.closest('[data-remove-item]');
+      if (rmBtn) {
+        removeItemFromWheel(state.editingWheelIdx, parseInt(rmBtn.getAttribute('data-remove-item'), 10));
+      }
+    });
 
-      if ((e.code === 'Space' || e.key === ' ') && !typing) {
-        if (t && t.tagName === 'BUTTON') return;
-        e.preventDefault();
+    // Resultados
+    el.copyResultsBtn.addEventListener('click', () => copyResultsToClipboard(el.copyResultsLabel));
+    el.exportExcelBtn.addEventListener('click', handleExportExcel);
+
+    el.clearResultsBtn.addEventListener('click', () => {
+      if (state.results.length === 0) return;
+      const backup = [...state.results];
+      state.results = [];
+      state.lastAutoResult = null;
+      state.gameFinished = false;
+      state.hasConfirmedStart = false;
+      saveState();
+      renderResults();
+      WHEEL.drawWheel();
+      updateUI();
+      AUDIO.playRemove();
+      showToast('Resultados borrados.', {
+        actionLabel: 'Deshacer',
+        onAction: () => {
+          state.results = backup;
+          checkIfGameFinished();
+          saveState();
+          renderResults();
+          WHEEL.drawWheel();
+          updateUI();
+        },
+      });
+    });
+
+    // Modal 1: Resultado
+    el.modalPrimaryBtn.addEventListener('click', () => applyPendingRemovals(true));
+    el.modalKeepBtn.addEventListener('click', () => applyPendingRemovals(false));
+    el.modalCloseX.addEventListener('click', () => applyPendingRemovals(true));
+    el.resultModal.addEventListener('click', (e) => {
+      if (e.target === el.resultModal) applyPendingRemovals(true);
+    });
+
+    // Modal 2: Sorteo Completo
+    el.completeCloseX.addEventListener('click', closeCompleteModal);
+    el.completeModal.addEventListener('click', (e) => {
+      if (e.target === el.completeModal) closeCompleteModal();
+    });
+    el.completeCopyBtn.addEventListener('click', () => copyResultsToClipboard(el.completeCopyLabel));
+    el.completeExcelBtn.addEventListener('click', handleExportExcel);
+    el.completeNewGameBtn.addEventListener('click', startNewDraw);
+
+    // Atajos de teclado: Espacio, Escape, P
+    document.addEventListener('keydown', (e) => {
+      const tag = document.activeElement ? document.activeElement.tagName : '';
+      const isEditing =
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        (document.activeElement && document.activeElement.isContentEditable);
+
+      if (e.code === 'Space' && !isEditing) {
         if (!el.preSpinModal.classList.contains('hidden')) {
-          el.preSpinConfirmBtn.click();
+          e.preventDefault();
+          startSpin(state.pendingSpinTarget, true);
           return;
         }
-        if (isAnyModalOpen()) return;
-        startSpin('both');
+        if (
+          el.resultModal.classList.contains('hidden') &&
+          el.completeModal.classList.contains('hidden') &&
+          el.presetsModal.classList.contains('hidden')
+        ) {
+          e.preventDefault();
+          startSpin('all');
+        }
+      } else if (e.key === 'Escape') {
+        if (!el.preSpinModal.classList.contains('hidden')) {
+          closePreSpinModal();
+        } else if (!el.presetsModal.classList.contains('hidden')) {
+          closePresetsModal();
+        } else if (!el.resultModal.classList.contains('hidden')) {
+          applyPendingRemovals(true);
+        } else if (!el.completeModal.classList.contains('hidden')) {
+          closeCompleteModal();
+        } else if (state.presentationMode) {
+          togglePresentationMode(false);
+        }
+      } else if ((e.key === 'p' || e.key === 'P') && !isEditing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const anyModalOpen =
+          !el.preSpinModal.classList.contains('hidden') ||
+          !el.presetsModal.classList.contains('hidden') ||
+          !el.resultModal.classList.contains('hidden') ||
+          !el.completeModal.classList.contains('hidden');
+        if (!anyModalOpen) {
+          e.preventDefault();
+          togglePresentationMode();
+        }
       }
     });
   }
 
   // =========================================================================
-  // 8. INICIALIZACIÓN
+  // 10. INICIALIZACIÓN
   // =========================================================================
 
   function init() {
     STORAGE.loadStateInto(state, AUDIO.VALID_SOUND_THEMES);
 
+    // Si la URL trae un enlace directo compartido (#rdev=...), aplicarlo al instante
+    const sharedCfg = STORAGE.readShareHash();
+    if (sharedCfg) {
+      state.appTitle = sharedCfg.appTitle;
+      state.wheelCount = sharedCfg.wheelCount;
+      if (sharedCfg.spinSpeed) state.spinSpeed = sharedCfg.spinSpeed;
+      if (sharedCfg.soundTheme && AUDIO.VALID_SOUND_THEMES.includes(sharedCfg.soundTheme)) {
+        state.soundTheme = sharedCfg.soundTheme;
+      }
+      state.wheels = sharedCfg.wheels;
+      state.results = [];
+      state.gameFinished = false;
+      state.hasConfirmedStart = false;
+      STORAGE.saveState(state);
+    }
+
+    const slotDefs = buildMultiWheelCardsDOM();
+
     WHEEL.init({
       state,
-      canvas: el.canvas,
-      canvasWrapper: el.canvasWrapper,
-      pointer: el.pointer,
-      pointerWrap: el.pointerWrap,
       stage: el.wheelStage,
+      pointerWrap: el.pointerWrap,
+      canvasWrapper: el.canvasWrapper,
+      canvas: el.canvas,
+      pointer: el.pointer,
       confettiCanvas: el.confettiCanvas,
-      getR1Name,
-      getR2Name,
+      multiSlots: slotDefs,
+      getWheelName,
       isAutoAssignReady,
-      isFinalSingleSpinDual,
+      canSpinWithRemaining,
     });
 
-    bindEvents();
-
     el.appTitle.textContent = state.appTitle;
-    el.r1NameInput.value = getR1Name();
-    el.r2NameInput.value = getR2Name();
-    el.r1AutoRemove.checked = state.r1.autoRemove;
-    el.r2AutoRemove.checked = state.r2.autoRemove;
-
-    state.lastAutoResult = state.results.find((r) => r && r.autoAssigned) || null;
-    state.hasConfirmedStart = state.results.length > 0;
-    checkIfGameFinished();
+    el.speedSelect.value = state.spinSpeed;
 
     updateSoundUI();
-    renderAllLists();
-    renderResults();
     updatePresetsBadge();
-    switchTab('r1');
-    WHEEL.resizeCanvas();
+    renderEditor();
+    renderResults();
+    switchTab('wheels');
+    bindEvents();
     updateUI();
-    WHEEL.applyOuterPointerTransform();
+    WHEEL.resizeCanvas();
+
+    if (sharedCfg) {
+      setTimeout(() => showToast('🔗 ¡Ruleta compartida cargada desde el enlace!'), 250);
+    }
   }
 
-  if (document.readyState === 'loading') {
-    window.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
+  init();
 })();

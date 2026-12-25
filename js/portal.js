@@ -43,10 +43,35 @@
     if (proj.id === 'proj_proyectmapg') {
       return './proyectmapg/';
     }
-    if (proj.url && proj.url.trim()) {
-      return proj.url.trim();
+    const raw = (proj.url || '').trim();
+    if (proj.id === 'proj_iatlas' && (!raw || /sites\.google\.com/i.test(raw) || raw === '../iatlas/')) {
+      return './iatlas/';
     }
-    return '';
+    if (proj.id === 'proj_ruleta' && (!raw || /sites\.google\.com/i.test(raw) || raw === '../ruleta/')) {
+      return './ruleta/';
+    }
+    if (raw.startsWith('../')) {
+      return './' + raw.slice(3);
+    }
+    return raw;
+  }
+
+  function syncBuiltInMetadata(projects) {
+    if (!Array.isArray(projects) || !window.PMG_DATA || !Array.isArray(window.PMG_DATA.DEFAULT_PROJECTS)) {
+      return projects;
+    }
+    const defaultsById = new Map(window.PMG_DATA.DEFAULT_PROJECTS.map((p) => [p.id, p]));
+    return projects.map((p) => {
+      const def = defaultsById.get(p.id);
+      if (!def) return p;
+      if (p.id === 'proj_iatlas' && (!p.version || p.version === 'v1.1')) {
+        return { ...p, version: def.version, url: def.url, description: def.description, tags: def.tags, tasks: def.tasks };
+      }
+      if (p.id === 'proj_ruleta' && (!p.version || p.version === 'v3.1')) {
+        return { ...p, version: def.version, url: def.url, description: def.description, tags: def.tags, tasks: def.tasks };
+      }
+      return p;
+    });
   }
 
   function isExternalUrl(url) {
@@ -70,7 +95,7 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed.projects) && parsed.projects.length > 0) {
-          return parsed.projects;
+          return syncBuiltInMetadata(parsed.projects);
         }
       }
     } catch (_) {}
@@ -243,7 +268,7 @@
     try {
       const resp = await window.PMG_CLOUD.fetchCloudState();
       if (resp && resp.ok && !resp.empty && Array.isArray(resp.projects) && resp.projects.length > 0) {
-        allProjects = resp.projects;
+        allProjects = syncBuiltInMetadata(resp.projects);
         renderAll();
         setCloudStatus('online', 'En vivo · Google Sheets');
       } else {

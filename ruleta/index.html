@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Ruleta Universal v3.1 · Edición Estudio</title>
+  <title>Ruleta Universal v3.2 · Edición Estudio</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
   <!-- Tailwind CSS CDN -->
@@ -38,18 +38,29 @@
   <!-- Notificaciones flotantes (Toast) -->
   <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 w-full max-w-sm px-4"></div>
 
+  <!-- Botón flotante para salir del Modo Presentación -->
+  <button
+    id="exit-presentation-btn"
+    type="button"
+    class="hidden fixed bottom-4 right-4 z-40 items-center gap-2 px-3.5 py-2 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-cyan-400/45 text-cyan-200 text-xs font-extrabold shadow-2xl backdrop-blur-md transition active:scale-95"
+    title="Salir del Modo Presentación (Tecla P o Esc)"
+  >
+    <span>✕</span>
+    <span>Salir de Presentación</span>
+  </button>
+
   <!-- =========================================================================
-       BARRA SUPERIOR: TÍTULO + SELECTOR 1/2 RULETAS + CONTROLES DE AUDIO
+       BARRA SUPERIOR: TÍTULO + SELECTOR 1..6 RULETAS + VELOCIDAD + AUDIO
        ========================================================================= -->
   <header class="header-bar w-full border-b border-slate-800/80 bg-[#060a14]/85 backdrop-blur-md sticky top-0 z-30">
     <div class="header-inner max-w-7xl 2xl:max-w-[1560px] mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex flex-col gap-2.5">
-      <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5 sm:gap-3">
+      <div class="flex flex-col 2xl:flex-row 2xl:items-center 2xl:justify-between gap-2.5">
 
-        <!-- Identidad + Selector de Modo (1 o 2 Ruletas) + Botón Audio Móvil -->
-        <div class="flex flex-wrap items-center justify-between sm:justify-start gap-2 sm:gap-3">
+        <!-- Fila principal: Identidad + Controles de Estudio -->
+        <div class="flex flex-wrap items-center justify-between sm:justify-start gap-2 sm:gap-2.5">
           <!-- Logo y Título editable -->
-          <div class="flex items-center gap-2 sm:gap-2.5 min-w-0">
-            <svg class="w-9 h-9 sm:w-11 sm:h-11 shrink-0 drop-shadow-lg" role="img" aria-label="Logo Ruleta Universal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><radialGradient id="rlogobg" cx="50%" cy="38%" r="70%"><stop offset="0" stop-color="#16203a"/><stop offset="1" stop-color="#060a14"/></radialGradient><linearGradient id="rlogoedge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6366f1"/><stop offset=".5" stop-color="#22d3ee"/><stop offset="1" stop-color="#34d399"/></linearGradient><linearGradient id="rlogohub" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6366f1"/><stop offset=".55" stop-color="#06b6d4"/><stop offset="1" stop-color="#10b981"/></linearGradient><linearGradient id="rlogoptr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8fafc"/><stop offset=".4" stop-color="#f59e0b"/><stop offset="1" stop-color="#ef4444"/></linearGradient><radialGradient id="rlogoshade" cx="50%" cy="50%" r="50%"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></radialGradient></defs><rect x="8" y="8" width="496" height="496" rx="116" fill="url(#rlogobg)" stroke="url(#rlogoedge)" stroke-width="12"/><circle cx="256" cy="288" r="186" fill="#0f172a"/><circle cx="256" cy="288" r="186" fill="none" stroke="#334155" stroke-width="6"/><path d="M189.41 127.24 A174 174 0 0 1 322.59 127.24 L301.16 178.98 A118 118 0 0 0 210.84 178.98Z" fill="#6366f1" stroke="#080d1a" stroke-width="3"/><path d="M322.59 127.24 A174 174 0 0 1 416.76 221.41 L365.02 242.84 A118 118 0 0 0 301.16 178.98Z" fill="#ec4899" stroke="#080d1a" stroke-width="3"/><path d="M416.76 221.41 A174 174 0 0 1 416.76 354.59 L365.02 333.16 A118 118 0 0 0 365.02 242.84Z" fill="#f59e0b" stroke="#080d1a" stroke-width="3"/><path d="M416.76 354.59 A174 174 0 0 1 322.59 448.76 L301.16 397.02 A118 118 0 0 0 365.02 333.16Z" fill="#8b5cf6" stroke="#080d1a" stroke-width="3"/><path d="M322.59 448.76 A174 174 0 0 1 189.41 448.76 L210.84 397.02 A118 118 0 0 0 301.16 397.02Z" fill="#f43f5e" stroke="#080d1a" stroke-width="3"/><path d="M189.41 448.76 A174 174 0 0 1 95.24 354.59 L146.98 333.16 A118 118 0 0 0 210.84 397.02Z" fill="#f97316" stroke="#080d1a" stroke-width="3"/><path d="M95.24 354.59 A174 174 0 0 1 95.24 221.41 L146.98 242.84 A118 118 0 0 0 146.98 333.16Z" fill="#a855f7" stroke="#080d1a" stroke-width="3"/><path d="M95.24 221.41 A174 174 0 0 1 189.41 127.24 L210.84 178.98 A118 118 0 0 0 146.98 242.84Z" fill="#3b82f6" stroke="#080d1a" stroke-width="3"/><circle cx="256" cy="288" r="112" fill="#0f172a" stroke="#22d3ee" stroke-opacity=".7" stroke-width="3"/><path d="M256.00 182.00 A106 106 0 0 1 347.80 235.00 L307.96 258.00 A60 60 0 0 0 256.00 228.00Z" fill="#06b6d4" stroke="#080d1a" stroke-width="3"/><path d="M347.80 235.00 A106 106 0 0 1 347.80 341.00 L307.96 318.00 A60 60 0 0 0 307.96 258.00Z" fill="#10b981" stroke="#080d1a" stroke-width="3"/><path d="M347.80 341.00 A106 106 0 0 1 256.00 394.00 L256.00 348.00 A60 60 0 0 0 307.96 318.00Z" fill="#3b82f6" stroke="#080d1a" stroke-width="3"/><path d="M256.00 394.00 A106 106 0 0 1 164.20 341.00 L204.04 318.00 A60 60 0 0 0 256.00 348.00Z" fill="#14b8a6" stroke="#080d1a" stroke-width="3"/><path d="M164.20 341.00 A106 106 0 0 1 164.20 235.00 L204.04 258.00 A60 60 0 0 0 204.04 318.00Z" fill="#0ea5e9" stroke="#080d1a" stroke-width="3"/><path d="M164.20 235.00 A106 106 0 0 1 256.00 182.00 L256.00 228.00 A60 60 0 0 0 204.04 258.00Z" fill="#22c55e" stroke="#080d1a" stroke-width="3"/><circle cx="256" cy="288" r="174" fill="url(#rlogoshade)"/><circle cx="187.1" cy="121.7" r="7" fill="#f8fafc" stroke="#080d1a" stroke-width="2"/><circle cx="324.9" cy="121.7" r="7" fill="#f8fafc" stroke="#080d1a" stroke-width="2"/><circle cx="422.3" cy="219.1" r="7" fill="#f8fafc" stroke="#080d1a" stroke-width="2"/><circle cx="422.3" cy="356.9" r="7" fill="#f8fafc" stroke="#080d1a" stroke-width="2"/><circle cx="324.9" cy="454.3" r="7" fill="#f8fafc" stroke="#080d1a" stroke-width="2"/><circle cx="187.1" cy="454.3" r="7" fill="#f8fafc" stroke="#080d1a" stroke-width="2"/><circle cx="89.7" cy="356.9" r="7" fill="#f8fafc" stroke="#080d1a" stroke-width="2"/><circle cx="89.7" cy="219.1" r="7" fill="#f8fafc" stroke="#080d1a" stroke-width="2"/><circle cx="256.0" cy="179.0" r="5" fill="#67e8f9" stroke="#080d1a" stroke-width="1.5"/><circle cx="350.4" cy="233.5" r="5" fill="#67e8f9" stroke="#080d1a" stroke-width="1.5"/><circle cx="350.4" cy="342.5" r="5" fill="#67e8f9" stroke="#080d1a" stroke-width="1.5"/><circle cx="256.0" cy="397.0" r="5" fill="#67e8f9" stroke="#080d1a" stroke-width="1.5"/><circle cx="161.6" cy="342.5" r="5" fill="#67e8f9" stroke="#080d1a" stroke-width="1.5"/><circle cx="161.6" cy="233.5" r="5" fill="#67e8f9" stroke="#080d1a" stroke-width="1.5"/><circle cx="256" cy="288" r="54" fill="#080d1a"/><circle cx="256" cy="288" r="44" fill="url(#rlogohub)"/><circle cx="256" cy="288" r="44" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="3"/><circle cx="256" cy="288" r="13" fill="#080d1a" stroke="#f8fafc" stroke-width="4"/><g transform="translate(197.20 5.30) scale(2.45)"><path d="M24 53L6 16C4 11.5 7 6 12 6H36C41 6 44 11.5 42 16L24 53Z" fill="url(#rlogoptr)" stroke="#080d1a" stroke-width="3" stroke-linejoin="round"/><circle cx="24" cy="17" r="4.8" fill="#080d1a" stroke="#f8fafc" stroke-width="2.2"/></g></svg>
+          <div class="flex items-center gap-2 sm:gap-2.5 min-w-0 mr-auto sm:mr-1">
+            <svg class="w-9 h-9 sm:w-10 sm:h-10 shrink-0 drop-shadow-lg" role="img" aria-label="Logo Ruleta Universal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><radialGradient id="rlogobg" cx="50%" cy="38%" r="70%"><stop offset="0" stop-color="#16203a"/><stop offset="1" stop-color="#060a14"/></radialGradient><linearGradient id="rlogoedge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6366f1"/><stop offset=".5" stop-color="#22d3ee"/><stop offset="1" stop-color="#34d399"/></linearGradient><linearGradient id="rlogohub" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6366f1"/><stop offset=".55" stop-color="#06b6d4"/><stop offset="1" stop-color="#10b981"/></linearGradient><linearGradient id="rlogoptr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8fafc"/><stop offset=".4" stop-color="#f59e0b"/><stop offset="1" stop-color="#ef4444"/></linearGradient><radialGradient id="rlogoshade" cx="50%" cy="50%" r="50%"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></radialGradient></defs><rect x="8" y="8" width="496" height="496" rx="116" fill="url(#rlogobg)" stroke="url(#rlogoedge)" stroke-width="12"/><circle cx="256" cy="288" r="186" fill="#0f172a"/><circle cx="256" cy="288" r="186" fill="none" stroke="#334155" stroke-width="6"/><path d="M189.41 127.24 A174 174 0 0 1 322.59 127.24 L301.16 178.98 A118 118 0 0 0 210.84 178.98Z" fill="#6366f1" stroke="#080d1a" stroke-width="3"/><path d="M322.59 127.24 A174 174 0 0 1 416.76 221.41 L365.02 242.84 A118 118 0 0 0 301.16 178.98Z" fill="#ec4899" stroke="#080d1a" stroke-width="3"/><path d="M416.76 221.41 A174 174 0 0 1 416.76 354.59 L365.02 333.16 A118 118 0 0 0 365.02 242.84Z" fill="#f59e0b" stroke="#080d1a" stroke-width="3"/><path d="M416.76 354.59 A174 174 0 0 1 322.59 448.76 L301.16 397.02 A118 118 0 0 0 365.02 333.16Z" fill="#8b5cf6" stroke="#080d1a" stroke-width="3"/><path d="M322.59 448.76 A174 174 0 0 1 189.41 448.76 L210.84 397.02 A118 118 0 0 0 301.16 397.02Z" fill="#f43f5e" stroke="#080d1a" stroke-width="3"/><path d="M189.41 448.76 A174 174 0 0 1 95.24 354.59 L146.98 333.16 A118 118 0 0 0 210.84 397.02Z" fill="#f97316" stroke="#080d1a" stroke-width="3"/><path d="M95.24 354.59 A174 174 0 0 1 95.24 221.41 L146.98 242.84 A118 118 0 0 0 146.98 333.16Z" fill="#a855f7" stroke="#080d1a" stroke-width="3"/><path d="M95.24 221.41 A174 174 0 0 1 189.41 127.24 L210.84 178.98 A118 118 0 0 0 146.98 242.84Z" fill="#3b82f6" stroke="#080d1a" stroke-width="3"/><circle cx="256" cy="288" r="112" fill="#0f172a" stroke="#22d3ee" stroke-opacity=".7" stroke-width="3"/><path d="M256.00 182.00 A106 106 0 0 1 347.80 235.00 L307.96 258.00 A60 60 0 0 0 256.00 228.00Z" fill="#06b6d4" stroke="#080d1a" stroke-width="3"/><path d="M347.80 235.00 A106 106 0 0 1 347.80 341.00 L307.96 318.00 A60 60 0 0 0 307.96 258.00Z" fill="#10b981" stroke="#080d1a" stroke-width="3"/><path d="M347.80 341.00 A106 106 0 0 1 256.00 394.00 L256.00 348.00 A60 60 0 0 0 307.96 318.00Z" fill="#3b82f6" stroke="#080d1a" stroke-width="3"/><path d="M256.00 394.00 A106 106 0 0 1 164.20 341.00 L204.04 318.00 A60 60 0 0 0 256.00 348.00Z" fill="#14b8a6" stroke="#080d1a" stroke-width="3"/><path d="M164.20 341.00 A106 106 0 0 1 164.20 235.00 L204.04 258.00 A60 60 0 0 0 204.04 318.00Z" fill="#0ea5e9" stroke="#080d1a" stroke-width="3"/><path d="M164.20 235.00 A106 106 0 0 1 256.00 182.00 L256.00 228.00 A60 60 0 0 0 204.04 258.00Z" fill="#22c55e" stroke="#080d1a" stroke-width="3"/><circle cx="256" cy="288" r="174" fill="url(#rlogoshade)"/><circle cx="187.1" cy="121.7" r="7" fill="#f8fafc" stroke="#080d1a" stroke-width="2"/><circle cx="324.9" cy="121.7" r="7" fill="#f8fafc" stroke="#080d1a" stroke-width="2"/><circle cx="422.3" cy="219.1" r="7" fill="#f8fafc" stroke="#080d1a" stroke-width="2"/><circle cx="422.3" cy="356.9" r="7" fill="#f8fafc" stroke="#080d1a" stroke-width="2"/><circle cx="324.9" cy="454.3" r="7" fill="#f8fafc" stroke="#080d1a" stroke-width="2"/><circle cx="187.1" cy="454.3" r="7" fill="#f8fafc" stroke="#080d1a" stroke-width="2"/><circle cx="89.7" cy="356.9" r="7" fill="#f8fafc" stroke="#080d1a" stroke-width="2"/><circle cx="89.7" cy="219.1" r="7" fill="#f8fafc" stroke="#080d1a" stroke-width="2"/><circle cx="256.0" cy="179.0" r="5" fill="#67e8f9" stroke="#080d1a" stroke-width="1.5"/><circle cx="350.4" cy="233.5" r="5" fill="#67e8f9" stroke="#080d1a" stroke-width="1.5"/><circle cx="350.4" cy="342.5" r="5" fill="#67e8f9" stroke="#080d1a" stroke-width="1.5"/><circle cx="256.0" cy="397.0" r="5" fill="#67e8f9" stroke="#080d1a" stroke-width="1.5"/><circle cx="161.6" cy="342.5" r="5" fill="#67e8f9" stroke="#080d1a" stroke-width="1.5"/><circle cx="161.6" cy="233.5" r="5" fill="#67e8f9" stroke="#080d1a" stroke-width="1.5"/><circle cx="256" cy="288" r="54" fill="#080d1a"/><circle cx="256" cy="288" r="44" fill="url(#rlogohub)"/><circle cx="256" cy="288" r="44" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="3"/><circle cx="256" cy="288" r="13" fill="#080d1a" stroke="#f8fafc" stroke-width="4"/><g transform="translate(197.20 5.30) scale(2.45)"><path d="M24 53L6 16C4 11.5 7 6 12 6H36C41 6 44 11.5 42 16L24 53Z" fill="url(#rlogoptr)" stroke="#080d1a" stroke-width="3" stroke-linejoin="round"/><circle cx="24" cy="17" r="4.8" fill="#080d1a" stroke="#f8fafc" stroke-width="2.2"/></g></svg>
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 sm:gap-2">
                 <h1
@@ -57,57 +68,81 @@
                   contenteditable="true"
                   spellcheck="false"
                   title="Haz clic para personalizar el título"
-                  class="text-sm sm:text-lg font-extrabold tracking-tight text-white truncate outline-none focus:ring-1 focus:ring-cyan-400/60 rounded px-1 -ml-1 max-w-[130px] sm:max-w-none"
+                  class="text-sm sm:text-lg font-extrabold tracking-tight text-white truncate outline-none focus:ring-1 focus:ring-cyan-400/60 rounded px-1 -ml-1 max-w-[135px] sm:max-w-[230px]"
                 >Ruleta Universal</h1>
                 <span
                   id="app-version-badge"
-                  title="Ruleta Universal v3.1 · Edición Estudio"
+                  title="Ruleta Universal v3.2 · Edición Estudio"
                   class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-cyan-200 text-[10px] font-extrabold tracking-wide shrink-0"
                 >
-                  <span>v3.1</span>
-                  <span class="hidden sm:inline text-slate-300 font-semibold">· Edición Estudio</span>
+                  <span>v3.2</span>
+                  <span class="hidden sm:inline text-slate-300 font-semibold">· Estudio</span>
                 </span>
               </div>
               <p class="landscape-compact-hide text-[11px] text-slate-400 hidden sm:block">
-                Sorteos 100% personalizables · <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 font-semibold border border-slate-700 text-[10px]">Espacio</kbd> para girar
+                1 a 6 ruletas · Pesos · <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 font-semibold border border-slate-700 text-[10px]">Espacio</kbd> girar · <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 font-semibold border border-slate-700 text-[10px]">P</kbd> presentación
               </p>
             </div>
           </div>
 
-          <div class="flex items-center gap-1.5 sm:gap-2">
-            <!-- Selector Segmentado: 1 Ruleta / 2 Ruletas -->
-            <div
-              class="inline-flex items-center p-1 rounded-xl sm:rounded-2xl bg-slate-900/95 border border-slate-700/80 shadow-inner"
-              role="tablist"
-              aria-label="Selector de modo de ruleta"
-            >
-              <button
-                id="mode-1-btn"
-                type="button"
-                role="tab"
-                aria-selected="true"
-                class="px-2.5 sm:px-3.5 py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-extrabold transition flex items-center gap-1 sm:gap-1.5 bg-gradient-to-r from-indigo-500 to-cyan-500 text-slate-950 shadow-md"
-              >
-                <span>🎯</span>
-                <span>1 Ruleta</span>
-              </button>
-              <button
-                id="mode-2-btn"
-                type="button"
-                role="tab"
-                aria-selected="false"
-                class="px-2.5 sm:px-3.5 py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold transition flex items-center gap-1 sm:gap-1.5 text-slate-400 hover:text-white"
-              >
-                <span>🎯🎯</span>
-                <span>2 Ruletas</span>
-              </button>
-            </div>
+          <!-- Selector 1..6 Ruletas -->
+          <div
+            id="wheel-count-selector"
+            class="inline-flex items-center gap-0.5 p-1 rounded-xl bg-slate-900/95 border border-slate-700/80 shadow-inner"
+            role="group"
+            aria-label="Cantidad de ruletas simultáneas"
+          >
+            <span class="text-[10px] font-bold text-slate-400 px-1.5 hidden sm:inline">🎡 Ruletas:</span>
+            <span class="text-[10px] font-bold text-slate-400 pl-1 pr-0.5 sm:hidden">🎡</span>
+            <button type="button" data-wheel-count="1" class="w-7 h-7 sm:w-8 sm:h-7 rounded-lg text-xs font-extrabold transition" title="1 Ruleta individual">1</button>
+            <button type="button" data-wheel-count="2" class="w-7 h-7 sm:w-8 sm:h-7 rounded-lg text-xs font-extrabold transition" title="2 Ruletas concéntricas (Exterior + Interior)">2</button>
+            <button type="button" data-wheel-count="3" class="w-7 h-7 sm:w-8 sm:h-7 rounded-lg text-xs font-extrabold transition" title="3 Ruletas separadas">3</button>
+            <button type="button" data-wheel-count="4" class="w-7 h-7 sm:w-8 sm:h-7 rounded-lg text-xs font-extrabold transition" title="4 Ruletas separadas">4</button>
+            <button type="button" data-wheel-count="5" class="w-7 h-7 sm:w-8 sm:h-7 rounded-lg text-xs font-extrabold transition" title="5 Ruletas separadas">5</button>
+            <button type="button" data-wheel-count="6" class="w-7 h-7 sm:w-8 sm:h-7 rounded-lg text-xs font-extrabold transition" title="6 Ruletas separadas">6</button>
+          </div>
 
-            <!-- Botón Ruletas Guardadas / JSON -->
+          <!-- Selector de Velocidad de Giro -->
+          <div class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900/95 border border-slate-700/80" title="Velocidad y duración del giro">
+            <label for="speed-select" class="text-[10px] font-bold text-slate-400 hidden md:inline">Ritmo:</label>
+            <select
+              id="speed-select"
+              aria-label="Velocidad de giro"
+              class="bg-transparent text-xs font-bold text-amber-200 outline-none cursor-pointer"
+            >
+              <option value="fast" class="bg-slate-900 text-slate-100">⚡ Rápido</option>
+              <option value="normal" class="bg-slate-900 text-slate-100" selected>🎡 Normal</option>
+              <option value="suspense" class="bg-slate-900 text-slate-100">🥁 Suspenso</option>
+            </select>
+          </div>
+
+          <!-- Botones rápidos: Link Compartible + Modo Presentación + Guardadas + Audio Móvil -->
+          <div class="flex items-center gap-1.5">
+            <button
+              id="share-link-btn"
+              type="button"
+              class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 text-xs font-bold transition active:scale-95 shrink-0"
+              title="Copiar enlace directo con tus ruletas actuales (#rdev=...)"
+            >
+              <span>🔗</span>
+              <span id="share-link-label" class="hidden sm:inline">Link</span>
+            </button>
+
+            <button
+              id="presentation-btn"
+              type="button"
+              aria-pressed="false"
+              class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900/95 hover:bg-slate-800 border border-slate-700/80 text-sky-200 text-xs font-bold transition active:scale-95 shrink-0"
+              title="Modo Presentación / Proyector (oculta el panel lateral · Tecla P)"
+            >
+              <span>⛶</span>
+              <span class="hidden lg:inline">Presentación</span>
+            </button>
+
             <button
               id="open-presets-btn"
               type="button"
-              class="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/35 text-indigo-200 text-xs font-bold transition active:scale-95 shrink-0"
+              class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/35 text-indigo-200 text-xs font-bold transition active:scale-95 shrink-0"
               title="Guardar, cargar o exportar tus ruletas en JSON"
             >
               <span>💾</span>
@@ -115,13 +150,12 @@
               <span id="presets-count-badge" class="hidden text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-500/30 text-indigo-100">0</span>
             </button>
 
-            <!-- Botón desplegable de Audio solo en pantallas chicas (< md) -->
             <button
               id="mobile-audio-toggle-btn"
               type="button"
               aria-expanded="false"
               aria-controls="audio-controls-bar"
-              class="md:hidden flex items-center gap-1 px-2.5 py-2 rounded-xl bg-slate-900/95 hover:bg-slate-800 border border-slate-700/80 text-cyan-200 text-xs font-bold transition active:scale-95 shrink-0"
+              class="md:hidden flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900/95 hover:bg-slate-800 border border-slate-700/80 text-cyan-200 text-xs font-bold transition active:scale-95 shrink-0"
               title="Mostrar u ocultar controles de sonido"
             >
               <span id="mobile-audio-icon">🔊</span>
@@ -135,12 +169,12 @@
         <!-- Barra de Controles de Audio -->
         <div
           id="audio-controls-bar"
-          class="hidden md:flex flex-wrap items-center gap-2 bg-slate-900/80 border border-slate-800/90 rounded-2xl p-1.5 sm:p-2"
+          class="hidden md:flex flex-wrap items-center gap-2 bg-slate-900/80 border border-slate-800/90 rounded-2xl p-1.5 sm:px-2.5 sm:py-1.5"
         >
           <button
             id="sound-toggle-btn"
             type="button"
-            class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-xs font-bold transition active:scale-95 shrink-0"
+            class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-xs font-bold transition active:scale-95 shrink-0"
             aria-pressed="true"
           >
             <span id="sound-icon-on">
@@ -160,7 +194,7 @@
             <span id="sound-label">Sonido: ON</span>
           </button>
 
-          <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-950/75 border border-slate-800/80 flex-1 sm:flex-none min-w-[120px]">
+          <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-950/75 border border-slate-800/80 flex-1 sm:flex-none min-w-[115px]">
             <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
               <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
@@ -196,11 +230,11 @@
           <button
             id="test-sound-btn"
             type="button"
-            class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-cyan-200 text-xs font-bold transition active:scale-95 shrink-0"
+            class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-cyan-200 text-xs font-bold transition active:scale-95 shrink-0"
             title="Probar sonido ahora"
           >
             <span>🔊</span>
-            <span>Probar sonido</span>
+            <span>Probar</span>
           </button>
         </div>
       </div>
@@ -213,39 +247,23 @@
   <main class="main-container flex-1 w-full max-w-7xl 2xl:max-w-[1560px] mx-auto px-3 sm:px-6 py-4 sm:py-5 lg:py-7">
     <div class="main-layout-grid grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-7 2xl:gap-9 items-start">
 
-      <!-- COLUMNA IZQUIERDA (7 cols): ÁREA DE RULETA -->
-      <section class="lg:col-span-7 flex flex-col items-center min-w-0 w-full">
-        <div class="wheel-card glass-card rounded-3xl p-3.5 sm:p-6 lg:p-7 2xl:p-8 w-full flex flex-col items-center relative overflow-hidden shadow-2xl">
+      <!-- COLUMNA IZQUIERDA (7 cols, o 12 en Modo Presentación): ESCENARIO DE RULETAS -->
+      <section id="wheel-column" class="lg:col-span-7 flex flex-col items-center min-w-0 w-full">
+        <div class="wheel-card glass-card rounded-3xl p-3.5 sm:p-6 lg:p-7 w-full flex flex-col items-center relative overflow-hidden shadow-2xl">
 
+          <!-- Estado general + Chips dinámicos de ruletas activas -->
           <div class="w-full flex flex-wrap items-center justify-between gap-2 mb-3 z-10">
             <div class="flex items-center gap-2 text-xs sm:text-sm text-slate-300">
-              <span class="inline-block w-2.5 h-2.5 rounded-full bg-slate-500" id="status-dot"></span>
+              <span class="inline-block w-2.5 h-2.5 rounded-full bg-slate-500 shrink-0" id="status-dot"></span>
               <span id="status-text" class="font-semibold">Agrega al menos 2 opciones para comenzar</span>
             </div>
-            <div class="flex items-center gap-2 text-xs font-semibold">
-              <span class="px-2.5 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-200 max-w-[160px] truncate">
-                <span id="badge-r1-label">Ruleta 1</span>: <strong id="badge-r1-count">0</strong>
-              </span>
-              <span id="badge-r2-wrap" class="hidden px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 max-w-[160px] truncate">
-                <span id="badge-r2-label">Ruleta 2</span>: <strong id="badge-r2-count">0</strong>
-              </span>
-            </div>
+            <div id="wheels-badges-row" class="flex flex-wrap items-center gap-1.5 text-xs font-semibold"></div>
           </div>
 
-          <div id="dual-legend" class="hidden flex-wrap items-center justify-center gap-4 text-[11px] text-slate-400 mb-2">
-            <span class="flex items-center gap-1.5">
-              <span class="w-2.5 h-2.5 rounded-full bg-indigo-400 inline-block"></span>
-              Exterior: <strong id="legend-r1-name" class="text-slate-200">Ruleta 1</strong> ↻
-            </span>
-            <span class="flex items-center gap-1.5">
-              <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 inline-block"></span>
-              Interior: <strong id="legend-r2-name" class="text-slate-200">Ruleta 2</strong> ↺
-            </span>
-          </div>
-
+          <!-- Banner Sorteo Terminado -->
           <div
             id="finished-banner"
-            class="hidden w-full max-w-lg mb-3 p-3 sm:p-3.5 rounded-2xl bg-gradient-to-r from-emerald-500/15 via-cyan-500/15 to-indigo-500/15 border border-emerald-400/40 flex flex-col sm:flex-row items-center justify-between gap-2.5 z-10"
+            class="hidden w-full max-w-xl mb-3 p-3 sm:p-3.5 rounded-2xl bg-gradient-to-r from-emerald-500/15 via-cyan-500/15 to-indigo-500/15 border border-emerald-400/40 flex flex-col sm:flex-row items-center justify-between gap-2.5 z-10"
           >
             <div class="flex items-center gap-2 text-center sm:text-left">
               <span class="text-lg">🏆</span>
@@ -264,58 +282,79 @@
             </button>
           </div>
 
-          <div class="wheel-stage relative w-full max-w-[min(88vw,485px)] xl:max-w-[540px] 2xl:max-w-[600px] aspect-square flex items-center justify-center my-1" id="wheel-stage">
-            <div
-              id="wheel-glow"
-              class="absolute inset-4 rounded-full bg-gradient-to-tr from-indigo-500/20 via-cyan-500/15 to-emerald-400/15 blur-2xl pointer-events-none transition-opacity duration-500 opacity-45"
-            ></div>
-
-            <div id="wheel-pointer-wrap" class="absolute -top-2 sm:-top-3 left-1/2 -translate-x-1/2 z-20 pointer-events-none flex flex-col items-center">
-              <svg id="wheel-pointer" class="w-8 h-10 sm:w-11 sm:h-13 lg:w-12 lg:h-14" viewBox="0 0 48 56" fill="none">
-                <defs>
-                  <linearGradient id="pointerGradUni" x1="24" y1="2" x2="24" y2="54" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="#f8fafc" />
-                    <stop offset="40%" stop-color="#f59e0b" />
-                    <stop offset="100%" stop-color="#ef4444" />
-                  </linearGradient>
-                </defs>
-                <path d="M24 53L6 16C4 11.5 7 6 12 6H36C41 6 44 11.5 42 16L24 53Z" fill="url(#pointerGradUni)" stroke="#080d1a" stroke-width="3" stroke-linejoin="round"/>
-                <circle cx="24" cy="17" r="4.8" fill="#080d1a" stroke="#f8fafc" stroke-width="2.2"/>
-              </svg>
+          <!-- ESCENARIO A: 1 RULETA O 2 RULETAS CONCÉNTRICAS -->
+          <div id="concentric-stage-wrap" class="w-full flex flex-col items-center">
+            <div id="dual-legend" class="hidden flex-wrap items-center justify-center gap-4 text-[11px] text-slate-400 mb-2">
+              <span class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-indigo-400 inline-block"></span>
+                Exterior: <strong id="legend-r1-name" class="text-slate-200">Ruleta 1</strong> ↻
+              </span>
+              <span class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 inline-block"></span>
+                Interior: <strong id="legend-r2-name" class="text-slate-200">Ruleta 2</strong> ↺
+              </span>
             </div>
 
-            <div id="wheel-canvas-wrapper" class="relative w-full h-full">
-              <canvas id="wheel-canvas" class="w-full h-full block cursor-pointer select-none"></canvas>
+            <div class="wheel-stage relative w-full max-w-[min(88vw,485px)] xl:max-w-[540px] 2xl:max-w-[590px] aspect-square flex items-center justify-center my-1" id="wheel-stage">
+              <div
+                id="wheel-glow"
+                class="absolute inset-4 rounded-full bg-gradient-to-tr from-indigo-500/20 via-cyan-500/15 to-emerald-400/15 blur-2xl pointer-events-none transition-opacity duration-500 opacity-45"
+              ></div>
+
+              <div id="wheel-pointer-wrap" class="absolute -top-2 sm:-top-3 left-1/2 -translate-x-1/2 z-20 pointer-events-none flex flex-col items-center">
+                <svg id="wheel-pointer" class="w-8 h-10 sm:w-11 sm:h-13 lg:w-12 lg:h-14" viewBox="0 0 48 56" fill="none">
+                  <defs>
+                    <linearGradient id="pointerGradUni" x1="24" y1="2" x2="24" y2="54" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stop-color="#f8fafc" />
+                      <stop offset="40%" stop-color="#f59e0b" />
+                      <stop offset="100%" stop-color="#ef4444" />
+                    </linearGradient>
+                  </defs>
+                  <path d="M24 53L6 16C4 11.5 7 6 12 6H36C41 6 44 11.5 42 16L24 53Z" fill="url(#pointerGradUni)" stroke="#080d1a" stroke-width="3" stroke-linejoin="round"/>
+                  <circle cx="24" cy="17" r="4.8" fill="#080d1a" stroke="#f8fafc" stroke-width="2.2"/>
+                </svg>
+              </div>
+
+              <div id="wheel-canvas-wrapper" class="relative w-full h-full">
+                <canvas id="wheel-canvas" class="w-full h-full block cursor-pointer select-none"></canvas>
+              </div>
+
+              <button
+                id="center-spin-btn"
+                type="button"
+                class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-[21%] h-[21%] min-w-[46px] min-h-[46px] max-w-[104px] max-h-[104px] rounded-full bg-gradient-to-br from-indigo-500 via-cyan-500 to-emerald-500 text-white font-black text-[9px] sm:text-xs xl:text-sm tracking-wider uppercase flex flex-col items-center justify-center cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed leading-tight px-1 text-center"
+                aria-label="Girar ruleta"
+              >
+                <span id="center-spin-label">VACÍA</span>
+              </button>
             </div>
 
-            <button
-              id="center-spin-btn"
-              type="button"
-              class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-[21%] h-[21%] min-w-[46px] min-h-[46px] max-w-[104px] max-h-[104px] rounded-full bg-gradient-to-br from-indigo-500 via-cyan-500 to-emerald-500 text-white font-black text-[9px] sm:text-xs xl:text-sm tracking-wider uppercase flex flex-col items-center justify-center cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed leading-tight px-1 text-center"
-              aria-label="Girar ruleta"
-            >
-              <span id="center-spin-label">VACÍA</span>
-            </button>
-          </div>
-
-          <div id="live-tickers-grid" class="mt-2 mb-4 w-full max-w-lg grid grid-cols-1 gap-2.5">
-            <div class="px-3.5 py-2 rounded-2xl bg-slate-900/90 border border-indigo-500/25 flex items-center gap-2.5 min-w-0">
-              <span id="live-r1-dot" class="w-2.5 h-2.5 rounded-full bg-slate-600 shrink-0"></span>
-              <div class="min-w-0 flex-1">
-                <p id="live-r1-label" class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold leading-none mb-0.5 truncate">Ruleta 1</p>
-                <p id="live-r1-value" class="text-xs sm:text-sm font-bold text-slate-300 truncate">—</p>
+            <div id="live-tickers-grid" class="mt-2 mb-4 w-full max-w-lg grid grid-cols-1 gap-2.5">
+              <div class="px-3.5 py-2 rounded-2xl bg-slate-900/90 border border-indigo-500/25 flex items-center gap-2.5 min-w-0">
+                <span id="live-r1-dot" class="w-2.5 h-2.5 rounded-full bg-slate-600 shrink-0"></span>
+                <div class="min-w-0 flex-1">
+                  <p id="live-r1-label" class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold leading-none mb-0.5 truncate">Ruleta 1</p>
+                  <p id="live-r1-value" class="text-xs sm:text-sm font-bold text-slate-300 truncate">—</p>
+                </div>
+              </div>
+              <div id="live-r2-card" class="hidden px-3.5 py-2 rounded-2xl bg-slate-900/90 border border-cyan-500/25 flex items-center gap-2.5 min-w-0">
+                <span id="live-r2-dot" class="w-2.5 h-2.5 rounded-full bg-slate-600 shrink-0"></span>
+                <div class="min-w-0 flex-1">
+                  <p id="live-r2-label" class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold leading-none mb-0.5 truncate">Ruleta 2</p>
+                  <p id="live-r2-value" class="text-xs sm:text-sm font-bold text-slate-300 truncate">—</p>
+                </div>
               </div>
             </div>
-            <div id="live-r2-card" class="hidden px-3.5 py-2 rounded-2xl bg-slate-900/90 border border-cyan-500/25 flex items-center gap-2.5 min-w-0">
-              <span id="live-r2-dot" class="w-2.5 h-2.5 rounded-full bg-slate-600 shrink-0"></span>
-              <div class="min-w-0 flex-1">
-                <p id="live-r2-label" class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold leading-none mb-0.5 truncate">Ruleta 2</p>
-                <p id="live-r2-value" class="text-xs sm:text-sm font-bold text-slate-300 truncate">—</p>
-              </div>
-            </div>
           </div>
 
-          <div class="w-full max-w-lg flex flex-col gap-2.5">
+          <!-- ESCENARIO B: 3 A 6 RULETAS SEPARADAS LADO A LADO -->
+          <div
+            id="multi-wheels-grid"
+            class="hidden w-full grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4 mb-4"
+          ></div>
+
+          <!-- Controles Principales de Giro -->
+          <div class="w-full max-w-xl flex flex-col gap-2.5">
             <button
               id="main-spin-btn"
               type="button"
@@ -325,6 +364,7 @@
               <span id="main-spin-text">Agrega al menos 2 opciones para girar</span>
             </button>
 
+            <!-- Botones rápidos modo 2 concéntricas -->
             <div id="dual-spin-controls" class="hidden grid grid-cols-3 gap-2">
               <button
                 id="spin-r1-only-btn"
@@ -351,6 +391,7 @@
               </button>
             </div>
 
+            <!-- Botón Nuevo sorteo general (modos 1 y 3..6) -->
             <button
               id="new-game-single-btn"
               type="button"
@@ -364,32 +405,25 @@
       </section>
 
       <!-- COLUMNA DERECHA (5 cols): PANEL LATERAL CONFIGURABLE -->
-      <section class="lg:col-span-5 flex flex-col min-w-0 w-full">
+      <section id="config-column" class="lg:col-span-5 flex flex-col min-w-0 w-full">
         <div class="panel-card glass-card rounded-3xl p-3.5 sm:p-6 2xl:p-7 shadow-2xl flex flex-col">
 
-          <div id="panel-tabs-grid" class="grid grid-cols-2 gap-1.5 bg-slate-950/80 p-1.5 rounded-2xl border border-slate-800/90 mb-5">
+          <!-- Pestañas Superiores: Editor de Ruletas vs Resultados -->
+          <div class="grid grid-cols-2 gap-1.5 bg-slate-950/80 p-1.5 rounded-2xl border border-slate-800/90 mb-4">
             <button
-              id="tab-btn-r1"
+              id="tab-btn-wheels"
               type="button"
-              class="py-2 px-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 bg-indigo-500 text-white shadow-md min-w-0"
+              class="py-2 px-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 bg-indigo-500 text-white shadow-md min-w-0"
             >
-              <span id="tab-label-r1" class="truncate">Ruleta 1</span>
-              <span id="tab-badge-r1" class="text-[10px] px-1.5 py-0.5 rounded-full bg-black/25 shrink-0">0</span>
-            </button>
-
-            <button
-              id="tab-btn-r2"
-              type="button"
-              class="hidden py-2 px-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 text-slate-400 hover:text-white min-w-0"
-            >
-              <span id="tab-label-r2" class="truncate">Ruleta 2</span>
-              <span id="tab-badge-r2" class="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-800 text-slate-300 shrink-0">0</span>
+              <span>🎡</span>
+              <span id="tab-label-wheels" class="truncate">Ruletas</span>
+              <span id="tab-badge-wheels" class="text-[10px] px-1.5 py-0.5 rounded-full bg-black/25 shrink-0">0</span>
             </button>
 
             <button
               id="tab-btn-results"
               type="button"
-              class="py-2 px-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 text-slate-400 hover:text-white min-w-0"
+              class="py-2 px-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 text-slate-400 hover:text-white min-w-0"
             >
               <span>📋</span>
               <span class="truncate">Resultados</span>
@@ -397,37 +431,38 @@
             </button>
           </div>
 
-          <!-- PESTAÑA RULETA 1 -->
-          <div id="panel-r1" class="flex flex-col gap-3.5">
-            <div class="flex items-center gap-2 px-3 py-2 rounded-2xl bg-slate-950/75 border border-indigo-500/30 focus-within:border-indigo-400 transition">
-              <span class="text-indigo-400 shrink-0" title="Renombrar esta ruleta">
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 20h9"></path>
-                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
-                </svg>
-              </span>
+          <!-- PESTAÑA 1: EDITOR UNIFICADO MULTI-RULETA (1 A 6) -->
+          <div id="panel-wheels" class="flex flex-col gap-3.5">
+            <!-- Selector de cuál ruleta estás editando (visible cuando hay 2..6 ruletas) -->
+            <div id="wheel-selector-tabs" class="hidden flex-wrap gap-1.5 p-1.5 rounded-2xl bg-slate-950/70 border border-slate-800/80"></div>
+
+            <!-- Nombre de la ruleta activa -->
+            <div id="wheel-name-box" class="flex items-center gap-2 px-3 py-2 rounded-2xl bg-slate-950/75 border border-indigo-500/35 focus-within:border-cyan-400 transition">
+              <span id="wheel-name-dot" class="w-3 h-3 rounded-full bg-indigo-400 shrink-0"></span>
               <input
-                id="r1-name-input"
+                id="wheel-name-input"
                 type="text"
                 maxlength="24"
                 value="Ruleta 1"
-                placeholder="Ej. Participantes, Nombres, Equipos..."
-                aria-label="Nombre de la Ruleta 1"
-                class="flex-1 min-w-0 bg-transparent text-base sm:text-sm font-bold text-indigo-100 placeholder:text-slate-500 outline-none"
+                placeholder="Ej. Participantes, Premios, Retos..."
+                aria-label="Nombre de la ruleta seleccionada"
+                class="flex-1 min-w-0 bg-transparent text-base sm:text-sm font-bold text-white placeholder:text-slate-500 outline-none"
               />
-              <span class="text-[10px] font-semibold text-slate-500 shrink-0 hidden sm:inline">Nombre</span>
+              <span id="wheel-index-tag" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 shrink-0">R1</span>
             </div>
 
-            <form id="r1-add-form" class="flex gap-2">
+            <!-- Formulario añadir opción (soporta peso rápido "Texto *3") -->
+            <form id="wheel-add-form" class="flex gap-2">
               <input
-                id="r1-item-input"
+                id="wheel-item-input"
                 type="text"
-                placeholder="Escribe una opción y pulsa Enter..."
-                maxlength="44"
+                placeholder="Opción (o ej. Pizza *3 para peso ×3)..."
+                maxlength="48"
                 autocomplete="off"
-                class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700/80 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/25 outline-none text-base sm:text-sm text-white placeholder:text-slate-500 transition"
+                class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700/80 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/20 outline-none text-base sm:text-sm text-white placeholder:text-slate-500 transition"
               />
               <button
+                id="wheel-add-submit"
                 type="submit"
                 class="px-3.5 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-black text-sm transition active:scale-95 shrink-0"
                 title="Agregar opción"
@@ -435,7 +470,7 @@
                 +
               </button>
               <button
-                id="r1-bulk-toggle"
+                id="wheel-bulk-toggle"
                 type="button"
                 class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition shrink-0"
               >
@@ -443,19 +478,21 @@
               </button>
             </form>
 
-            <div id="r1-bulk-box" class="hidden p-3 rounded-2xl bg-slate-900/90 border border-slate-700/70 space-y-2">
+            <!-- Pegado masivo -->
+            <div id="wheel-bulk-box" class="hidden p-3 rounded-2xl bg-slate-900/90 border border-slate-700/70 space-y-2">
               <textarea
-                id="r1-bulk-textarea"
+                id="wheel-bulk-textarea"
                 rows="3"
-                placeholder="Pega varias opciones (una por línea o separadas por comas)..."
-                class="w-full px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-800 focus:border-indigo-400 outline-none text-base sm:text-sm text-white placeholder:text-slate-500 resize-y custom-scroll"
+                placeholder="Pega varias opciones (una por línea o separadas por comas). Tip: usa 'Nombre *3' para darle triple probabilidad..."
+                class="w-full px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-800 focus:border-cyan-400 outline-none text-base sm:text-sm text-white placeholder:text-slate-500 resize-y custom-scroll"
               ></textarea>
               <div class="grid grid-cols-2 gap-2">
-                <button id="r1-bulk-append" type="button" class="py-1.5 px-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs transition">+ Añadir</button>
-                <button id="r1-bulk-replace" type="button" class="py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold text-xs transition">Reemplazar lista</button>
+                <button id="wheel-bulk-append" type="button" class="py-1.5 px-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs transition">+ Añadir</button>
+                <button id="wheel-bulk-replace" type="button" class="py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold text-xs transition">Reemplazar lista</button>
               </div>
             </div>
 
+            <!-- Generador rápido -->
             <div class="p-3 rounded-2xl bg-indigo-500/10 border border-indigo-500/25 space-y-2">
               <div class="flex items-center justify-between">
                 <p class="text-xs font-bold text-indigo-200 flex items-center gap-1.5">
@@ -465,16 +502,16 @@
               </div>
               <div class="flex items-center gap-1.5">
                 <input
-                  id="r1-gen-prefix"
+                  id="wheel-gen-prefix"
                   type="text"
                   value="Opción"
                   maxlength="24"
                   placeholder="Prefijo (ej. Equipo)"
-                  aria-label="Prefijo para generador rápido de Ruleta 1"
+                  aria-label="Prefijo para generador rápido"
                   class="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-indigo-400 outline-none text-xs font-semibold text-white placeholder:text-slate-500"
                 />
                 <input
-                  id="r1-gen-count"
+                  id="wheel-gen-count"
                   type="number"
                   min="1"
                   max="40"
@@ -483,7 +520,7 @@
                   class="w-14 px-2 py-1.5 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-indigo-400 outline-none text-xs font-bold text-center text-white"
                 />
                 <button
-                  id="r1-gen-replace"
+                  id="wheel-gen-replace"
                   type="button"
                   class="px-2.5 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs transition active:scale-95 shrink-0"
                   title="Reemplazar lista con opciones generadas"
@@ -491,7 +528,7 @@
                   Generar
                 </button>
                 <button
-                  id="r1-gen-append"
+                  id="wheel-gen-append"
                   type="button"
                   class="px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-indigo-200 font-bold text-xs transition active:scale-95 shrink-0"
                   title="Añadir al final de la lista"
@@ -501,179 +538,45 @@
               </div>
             </div>
 
+            <!-- Auto-eliminar + Restaurar -->
             <div class="p-3 rounded-2xl bg-slate-900/70 border border-slate-800/90 space-y-2">
               <label class="flex items-center justify-between gap-3 cursor-pointer select-none">
                 <div>
                   <p class="text-xs sm:text-sm font-semibold text-slate-200">Auto-eliminar al salir</p>
-                  <p class="text-[11px] text-slate-400">Retira la opción ganadora para no repetir</p>
+                  <p class="text-[11px] text-slate-400">Retira la opción ganadora de esta ruleta para no repetir</p>
                 </div>
                 <div class="relative inline-flex items-center shrink-0">
-                  <input type="checkbox" id="r1-auto-remove" class="sr-only peer" checked />
-                  <div class="w-10 h-5 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-500"></div>
-                </div>
-              </label>
-              <button
-                id="r1-restore-btn"
-                type="button"
-                class="hidden w-full py-1.5 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold transition flex items-center justify-center gap-1.5"
-              >
-                <span>↺</span>
-                <span>Restaurar eliminadas (<span id="r1-removed-count">0</span>)</span>
-              </button>
-            </div>
-
-            <div class="grid grid-cols-3 gap-1.5">
-              <button id="r1-shuffle-btn" type="button" class="py-2 px-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/60 text-slate-200 text-xs font-semibold transition active:scale-95">🔀 Mezclar</button>
-              <button id="r1-sort-btn" type="button" class="py-2 px-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/60 text-sky-200 text-xs font-semibold transition active:scale-95">🔤 A-Z</button>
-              <button id="r1-clear-btn" type="button" class="py-2 px-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-semibold transition active:scale-95">🗑️ Limpiar</button>
-            </div>
-
-            <div id="r1-items-list" class="list-scroll max-h-[260px] lg:max-h-[340px] 2xl:max-h-[430px] overflow-y-auto custom-scroll space-y-1.5 pr-1"></div>
-            <div id="r1-empty-state" class="py-6 px-3 text-center rounded-2xl border border-dashed border-slate-700/70 bg-slate-950/40">
-              <p class="text-xs sm:text-sm font-semibold text-slate-300 mb-1">Agrega al menos 2 opciones para comenzar</p>
-              <p class="text-[11px] text-slate-500">Escribe arriba, pega tu lista o usa el generador rápido.</p>
-            </div>
-          </div>
-
-          <!-- PESTAÑA RULETA 2 (VISIBLE EN MODO 2 RULETAS) -->
-          <div id="panel-r2" class="hidden flex-col gap-3.5">
-            <div class="flex items-center gap-2 px-3 py-2 rounded-2xl bg-slate-950/75 border border-cyan-500/30 focus-within:border-cyan-400 transition">
-              <span class="text-cyan-400 shrink-0" title="Renombrar esta ruleta">
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 20h9"></path>
-                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
-                </svg>
-              </span>
-              <input
-                id="r2-name-input"
-                type="text"
-                maxlength="24"
-                value="Ruleta 2"
-                placeholder="Ej. Temas, Premios, Retos, Turnos..."
-                aria-label="Nombre de la Ruleta 2"
-                class="flex-1 min-w-0 bg-transparent text-base sm:text-sm font-bold text-cyan-100 placeholder:text-slate-500 outline-none"
-              />
-              <span class="text-[10px] font-semibold text-slate-500 shrink-0 hidden sm:inline">Nombre</span>
-            </div>
-
-            <form id="r2-add-form" class="flex gap-2">
-              <input
-                id="r2-item-input"
-                type="text"
-                placeholder="Escribe una opción y pulsa Enter..."
-                maxlength="44"
-                autocomplete="off"
-                class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700/80 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/25 outline-none text-base sm:text-sm text-white placeholder:text-slate-500 transition"
-              />
-              <button
-                type="submit"
-                class="px-3.5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-sm transition active:scale-95 shrink-0"
-                title="Agregar opción"
-              >
-                +
-              </button>
-              <button
-                id="r2-bulk-toggle"
-                type="button"
-                class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition shrink-0"
-              >
-                Pegar
-              </button>
-            </form>
-
-            <div id="r2-bulk-box" class="hidden p-3 rounded-2xl bg-slate-900/90 border border-slate-700/70 space-y-2">
-              <textarea
-                id="r2-bulk-textarea"
-                rows="3"
-                placeholder="Pega varias opciones (una por línea o separadas por comas)..."
-                class="w-full px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-800 focus:border-cyan-400 outline-none text-base sm:text-sm text-white placeholder:text-slate-500 resize-y custom-scroll"
-              ></textarea>
-              <div class="grid grid-cols-2 gap-2">
-                <button id="r2-bulk-append" type="button" class="py-1.5 px-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs transition">+ Añadir</button>
-                <button id="r2-bulk-replace" type="button" class="py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold text-xs transition">Reemplazar lista</button>
-              </div>
-            </div>
-
-            <div class="p-3 rounded-2xl bg-cyan-500/10 border border-cyan-500/25 space-y-2">
-              <div class="flex items-center justify-between">
-                <p class="text-xs font-bold text-cyan-200 flex items-center gap-1.5">
-                  <span>⚡</span> Generador rápido
-                </p>
-                <span class="text-[10px] text-slate-400">Prefijo + 1..N</span>
-              </div>
-              <div class="flex items-center gap-1.5">
-                <input
-                  id="r2-gen-prefix"
-                  type="text"
-                  value="Tema"
-                  maxlength="24"
-                  placeholder="Prefijo (ej. Turno)"
-                  aria-label="Prefijo para generador rápido de Ruleta 2"
-                  class="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 outline-none text-xs font-semibold text-white placeholder:text-slate-500"
-                />
-                <input
-                  id="r2-gen-count"
-                  type="number"
-                  min="1"
-                  max="40"
-                  value="5"
-                  aria-label="Cantidad a generar"
-                  class="w-14 px-2 py-1.5 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 outline-none text-xs font-bold text-center text-white"
-                />
-                <button
-                  id="r2-gen-replace"
-                  type="button"
-                  class="px-2.5 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs transition active:scale-95 shrink-0"
-                  title="Reemplazar lista con opciones generadas"
-                >
-                  Generar
-                </button>
-                <button
-                  id="r2-gen-append"
-                  type="button"
-                  class="px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-200 font-bold text-xs transition active:scale-95 shrink-0"
-                  title="Añadir al final de la lista"
-                >
-                  +
-                </button>
-              </div>
-            </div>
-
-            <div class="p-3 rounded-2xl bg-slate-900/70 border border-slate-800/90 space-y-2">
-              <label class="flex items-center justify-between gap-3 cursor-pointer select-none">
-                <div>
-                  <p class="text-xs sm:text-sm font-semibold text-slate-200">Auto-eliminar al salir</p>
-                  <p class="text-[11px] text-slate-400">Retira la opción ganadora para no repetir</p>
-                </div>
-                <div class="relative inline-flex items-center shrink-0">
-                  <input type="checkbox" id="r2-auto-remove" class="sr-only peer" checked />
+                  <input type="checkbox" id="wheel-auto-remove" class="sr-only peer" checked />
                   <div class="w-10 h-5 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cyan-500"></div>
                 </div>
               </label>
               <button
-                id="r2-restore-btn"
+                id="wheel-restore-btn"
                 type="button"
                 class="hidden w-full py-1.5 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold transition flex items-center justify-center gap-1.5"
               >
                 <span>↺</span>
-                <span>Restaurar eliminadas (<span id="r2-removed-count">0</span>)</span>
+                <span>Restaurar eliminadas (<span id="wheel-removed-count">0</span>)</span>
               </button>
             </div>
 
-            <div class="grid grid-cols-3 gap-1.5">
-              <button id="r2-shuffle-btn" type="button" class="py-2 px-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/60 text-slate-200 text-xs font-semibold transition active:scale-95">🔀 Mezclar</button>
-              <button id="r2-sort-btn" type="button" class="py-2 px-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/60 text-sky-200 text-xs font-semibold transition active:scale-95">🔤 A-Z</button>
-              <button id="r2-clear-btn" type="button" class="py-2 px-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-semibold transition active:scale-95">🗑️ Limpiar</button>
+            <!-- Acciones rápidas de lista + Resetear pesos -->
+            <div class="flex flex-wrap gap-1.5">
+              <button id="wheel-shuffle-btn" type="button" class="flex-1 py-2 px-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/60 text-slate-200 text-xs font-semibold transition active:scale-95">🔀 Mezclar</button>
+              <button id="wheel-sort-btn" type="button" class="flex-1 py-2 px-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/60 text-sky-200 text-xs font-semibold transition active:scale-95">🔤 A-Z</button>
+              <button id="wheel-reset-weights-btn" type="button" class="hidden py-2 px-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 text-xs font-semibold transition active:scale-95" title="Devolver todos los pesos a ×1">⚖️ ×1</button>
+              <button id="wheel-clear-btn" type="button" class="flex-1 py-2 px-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-semibold transition active:scale-95">🗑️ Limpiar</button>
             </div>
 
-            <div id="r2-items-list" class="list-scroll max-h-[260px] lg:max-h-[340px] 2xl:max-h-[430px] overflow-y-auto custom-scroll space-y-1.5 pr-1"></div>
-            <div id="r2-empty-state" class="py-6 px-3 text-center rounded-2xl border border-dashed border-slate-700/70 bg-slate-950/40">
-              <p class="text-xs sm:text-sm font-semibold text-slate-300 mb-1">Agrega al menos 2 opciones para comenzar</p>
-              <p class="text-[11px] text-slate-500">Escribe arriba, pega tu lista o usa el generador rápido.</p>
+            <!-- Lista de opciones con controles de peso ×1..×20 -->
+            <div id="wheel-items-list" class="list-scroll max-h-[270px] lg:max-h-[340px] 2xl:max-h-[430px] overflow-y-auto custom-scroll space-y-1.5 pr-1"></div>
+            <div id="wheel-empty-state" class="py-6 px-3 text-center rounded-2xl border border-dashed border-slate-700/70 bg-slate-950/40">
+              <p class="text-xs sm:text-sm font-semibold text-slate-300 mb-1">Agrega al menos 2 opciones en esta ruleta</p>
+              <p class="text-[11px] text-slate-500">Ajusta su peso con <strong class="text-slate-300">− / +</strong> para dar mayor probabilidad.</p>
             </div>
           </div>
 
-          <!-- PESTAÑA RESULTADOS -->
+          <!-- PESTAÑA 2: RESULTADOS -->
           <div id="panel-results" class="hidden flex-col gap-3.5">
             <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/75 border border-slate-800/80">
               <span class="text-[11px] font-bold text-slate-300 flex items-center gap-1.5">
@@ -687,7 +590,7 @@
               <button
                 id="copy-results-btn"
                 type="button"
-                class="flex-1 min-w-[140px] py-2.5 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-bold text-xs sm:text-sm transition active:scale-[0.98] flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
+                class="flex-1 min-w-[130px] py-2.5 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-bold text-xs sm:text-sm transition active:scale-[0.98] flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <span>📋</span>
                 <span id="copy-results-label">WhatsApp</span>
@@ -696,7 +599,7 @@
                 id="export-excel-btn"
                 type="button"
                 class="flex-1 min-w-[120px] py-2.5 px-3 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold text-xs sm:text-sm transition active:scale-[0.98] flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
-                title="Descargar resultados en archivo de Excel (.xlsx)"
+                title="Descargar resultados en archivo Excel (.xlsx)"
               >
                 <span>📊</span>
                 <span>Excel</span>
@@ -704,58 +607,41 @@
               <button
                 id="results-new-game-btn"
                 type="button"
-                class="py-2.5 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 font-bold text-xs transition active:scale-95 flex items-center gap-1"
-                title="Restaurar eliminadas y empezar un sorteo nuevo desde 0"
+                class="py-2.5 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 font-bold text-xs transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                title="Iniciar nuevo sorteo"
               >
-                <span>🔄</span>
-                <span>Nuevo</span>
+                🔄 Nuevo
               </button>
               <button
                 id="clear-results-btn"
                 type="button"
-                class="hidden py-2.5 px-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 font-semibold text-xs transition active:scale-95"
-                title="Limpiar resultados manualmente"
+                class="py-2.5 px-2.5 rounded-xl bg-slate-800 hover:bg-rose-500/20 border border-slate-700 hover:border-rose-500/40 text-slate-300 hover:text-rose-200 text-xs font-semibold transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                title="Borrar solo esta lista de resultados"
               >
                 🗑️
               </button>
             </div>
 
+            <!-- Resumen agrupado dinámico para 2..6 ruletas -->
             <div id="grouped-results-section" class="hidden space-y-2">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <h3 id="grouped-results-heading" class="text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-                  <span>🏆</span> Agrupar por
-                </h3>
-                <div class="inline-flex items-center p-0.5 rounded-xl bg-slate-950/90 border border-slate-800 text-[11px] font-bold">
-                  <button
-                    id="group-by-r1-btn"
-                    type="button"
-                    class="px-2.5 py-1 rounded-lg bg-indigo-500 text-white transition max-w-[110px] truncate"
-                  >
-                    Ruleta 1
-                  </button>
-                  <button
-                    id="group-by-r2-btn"
-                    type="button"
-                    class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition max-w-[110px] truncate"
-                  >
-                    Ruleta 2
-                  </button>
-                </div>
+              <div class="flex flex-col gap-1.5 px-1">
+                <p id="grouped-results-heading" class="text-[11px] font-bold uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
+                  <span>🗂️</span> Agrupado por ruleta
+                </p>
+                <div id="group-by-tabs" class="flex flex-wrap gap-1 p-1 rounded-xl bg-slate-950/90 border border-slate-800"></div>
               </div>
-              <div id="grouped-results-cards" class="space-y-2 max-h-[210px] overflow-y-auto custom-scroll pr-1"></div>
+              <div id="grouped-results-cards" class="space-y-1.5 max-h-[210px] overflow-y-auto custom-scroll pr-1"></div>
             </div>
 
-            <div class="space-y-2">
-              <h3 id="results-list-heading" class="hidden text-xs font-bold uppercase tracking-wider text-slate-400">
-                Orden del sorteo actual
-              </h3>
-              <div id="results-list" class="list-scroll max-h-[260px] lg:max-h-[340px] 2xl:max-h-[430px] overflow-y-auto custom-scroll space-y-1.5 pr-1"></div>
-            </div>
+            <p id="results-list-heading" class="hidden text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1">
+              Orden de giros
+            </p>
+            <div id="results-list" class="list-scroll max-h-[270px] lg:max-h-[340px] overflow-y-auto custom-scroll space-y-2 pr-1"></div>
 
-            <div id="results-empty" class="py-10 text-center">
-              <p class="text-2xl mb-2">🎡</p>
-              <p class="text-sm font-semibold text-slate-300 mb-1">Aún no hay resultados</p>
-              <p class="text-xs text-slate-500">Agrega al menos 2 opciones y gira la ruleta. Aquí verás únicamente los resultados del sorteo actual.</p>
+            <div id="results-empty" class="py-10 px-4 text-center rounded-2xl border border-dashed border-slate-800 bg-slate-950/40">
+              <p class="text-2xl mb-1.5">🎯</p>
+              <p class="text-xs sm:text-sm font-semibold text-slate-300">Sin resultados en este sorteo</p>
+              <p class="text-[11px] text-slate-500 mt-1">Gira las ruletas y aquí podrás copiar la lista para WhatsApp o descargarla en Excel.</p>
             </div>
           </div>
 
@@ -764,15 +650,17 @@
     </div>
   </main>
 
-  <!-- MODAL 1: RESULTADO DE GIRO NORMAL -->
+  <!-- =========================================================================
+       MODAL 1: RESULTADO DE GIRO (SOPORTA 1 A 6 RULETAS)
+       ========================================================================= -->
   <div
     id="result-modal"
-    class="fixed inset-0 z-40 hidden items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md"
+    class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md"
     role="dialog"
     aria-modal="true"
     aria-labelledby="modal-title-heading"
   >
-    <div class="glass-card animate-pop-in w-full max-w-md rounded-3xl p-5 sm:p-7 text-center relative overflow-y-auto custom-scroll max-h-[92dvh] shadow-2xl border border-slate-700/80">
+    <div class="glass-card animate-pop-in w-full max-w-lg rounded-3xl p-5 sm:p-7 text-center relative overflow-hidden shadow-2xl border border-slate-700/70 max-h-[92dvh] flex flex-col">
       <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-indigo-500 via-cyan-400 to-emerald-400"></div>
 
       <button
@@ -787,42 +675,26 @@
         </svg>
       </button>
 
-      <p id="modal-title-heading" class="text-xs font-extrabold uppercase tracking-[0.2em] text-cyan-300 mb-4">
-        ¡Resultado del Giro!
+      <p id="modal-title-heading" class="text-xs font-extrabold uppercase tracking-widest text-cyan-300 mb-3">
+        🎉 ¡Resultado Seleccionado!
       </p>
 
-      <div class="space-y-3 mb-4">
-        <div id="modal-r1-card" class="p-4 rounded-2xl bg-slate-900/90 border border-indigo-500/35 relative overflow-hidden">
-          <div id="modal-r1-bar" class="absolute left-0 top-0 bottom-0 w-1.5 bg-indigo-500"></div>
-          <p id="modal-r1-title" class="text-[11px] uppercase tracking-wider text-indigo-300 font-bold mb-1">Ruleta 1</p>
-          <p id="modal-r1-value" class="text-2xl sm:text-3xl font-black text-white break-words leading-tight">—</p>
-        </div>
+      <div class="overflow-y-auto custom-scroll pr-0.5">
+        <div id="modal-picks-container" class="my-1 space-y-2.5"></div>
 
-        <div id="modal-connector" class="hidden text-slate-400 text-xs font-bold flex items-center justify-center gap-2">
-          <span class="h-[1px] w-8 bg-slate-700"></span>
-          <span>ASIGNADO CON</span>
-          <span class="h-[1px] w-8 bg-slate-700"></span>
-        </div>
-
-        <div id="modal-r2-card" class="hidden p-4 rounded-2xl bg-slate-900/90 border border-cyan-500/35 relative overflow-hidden">
-          <div id="modal-r2-bar" class="absolute left-0 top-0 bottom-0 w-1.5 bg-cyan-400"></div>
-          <p id="modal-r2-title" class="text-[11px] uppercase tracking-wider text-cyan-300 font-bold mb-1">Ruleta 2</p>
-          <p id="modal-r2-value" class="text-xl sm:text-2xl font-black text-white break-words leading-tight">—</p>
+        <div
+          id="modal-last-preview"
+          class="hidden mt-3 p-3 rounded-2xl bg-amber-500/10 border border-amber-400/35 text-left"
+        >
+          <p id="modal-last-preview-title" class="text-[11px] font-extrabold uppercase tracking-wider text-amber-300 mb-1 flex items-center gap-1.5">
+            <span>⚡</span> ¡Solo queda 1 combinación libre!
+          </p>
+          <p id="modal-last-preview-text" class="text-xs sm:text-sm font-bold text-white break-words"></p>
+          <p class="text-[11px] text-slate-400 mt-0.5">Se asignará automáticamente al continuar sin necesidad de girar.</p>
         </div>
       </div>
 
-      <div
-        id="modal-last-preview"
-        class="hidden mb-4 p-3 rounded-2xl bg-amber-500/10 border border-amber-400/35 text-left"
-      >
-        <p id="modal-last-preview-title" class="text-[11px] font-extrabold uppercase tracking-wider text-amber-300 mb-1 flex items-center gap-1.5">
-          <span>⚡</span> ¡Solo queda 1 opción libre!
-        </p>
-        <p id="modal-last-preview-text" class="text-xs sm:text-sm font-bold text-white break-words"></p>
-        <p class="text-[11px] text-slate-400 mt-0.5">Se asignará automáticamente al continuar sin necesidad de girar.</p>
-      </div>
-
-      <div class="flex flex-col gap-2.5 mt-4">
+      <div class="flex flex-col gap-2.5 mt-4 pt-2 border-t border-slate-800/60">
         <button
           id="modal-primary-btn"
           type="button"
@@ -842,7 +714,9 @@
     </div>
   </div>
 
-  <!-- MODAL 2: SORTEO COMPLETO -->
+  <!-- =========================================================================
+       MODAL 2: SORTEO COMPLETO
+       ========================================================================= -->
   <div
     id="complete-modal"
     class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md"
@@ -881,7 +755,7 @@
             <span class="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-200 text-[10px] font-extrabold">⚡ Auto</span>
           </div>
           <p id="complete-auto-text" class="text-base sm:text-lg font-black text-white break-words"></p>
-          <p class="text-[11px] text-slate-300 mt-1">Era la única opción restante, así que no hizo falta girar.</p>
+          <p class="text-[11px] text-slate-300 mt-1">Era la única combinación restante, así que no hizo falta girar.</p>
         </div>
 
         <div class="space-y-2">
@@ -921,7 +795,9 @@
     </div>
   </div>
 
-  <!-- MODAL 3: RULETAS GUARDADAS Y RESPALDO JSON -->
+  <!-- =========================================================================
+       MODAL 3: RULETAS GUARDADAS, LINK DIRECTO Y RESPALDO JSON
+       ========================================================================= -->
   <div
     id="presets-modal"
     class="fixed inset-0 z-40 hidden items-center justify-center p-3 sm:p-4 bg-slate-950/85 backdrop-blur-md"
@@ -946,13 +822,13 @@
 
       <div class="mb-4 pr-8">
         <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/35 text-indigo-300 text-[10px] font-extrabold uppercase tracking-wider mb-1.5">
-          <span>💾</span> Biblioteca Local &amp; JSON
+          <span>💾</span> Biblioteca Local, Link &amp; JSON
         </span>
         <h2 id="presets-modal-heading" class="text-lg sm:text-xl font-black text-white">
           Mis Ruletas Guardadas
         </h2>
         <p class="text-xs text-slate-400 mt-0.5">
-          Guarda tus listas para no perderlas al reiniciar o expórtalas en JSON para llevarlas a otro dispositivo.
+          Guarda configuraciones de 1 a 6 ruletas con sus pesos, compártelas por enlace directo o expórtalas en JSON.
         </p>
       </div>
 
@@ -961,7 +837,7 @@
           id="preset-name-input"
           type="text"
           maxlength="40"
-          placeholder="Nombre (ej. Alumnos 3°A, Exposición SO)..."
+          placeholder="Nombre (ej. Torneo 4 Equipos, Clase SO)..."
           autocomplete="off"
           class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700/80 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/25 outline-none text-base sm:text-sm text-white placeholder:text-slate-500 transition"
         />
@@ -973,7 +849,7 @@
         </button>
       </form>
 
-      <div class="flex-1 overflow-y-auto custom-scroll pr-0.5 space-y-2 min-h-[120px] max-h-[42dvh]">
+      <div class="flex-1 overflow-y-auto custom-scroll pr-0.5 space-y-2 min-h-[120px] max-h-[38dvh]">
         <div id="presets-list" class="space-y-2"></div>
         <div id="presets-empty" class="py-8 px-4 text-center rounded-2xl border border-dashed border-slate-700/70 bg-slate-950/40">
           <p class="text-2xl mb-1.5">📂</p>
@@ -983,7 +859,14 @@
       </div>
 
       <div class="mt-4 pt-3.5 border-t border-slate-800/80 space-y-2">
-        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Respaldo en archivo JSON</p>
+        <button
+          id="preset-share-link-btn"
+          type="button"
+          class="w-full py-2.5 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 font-bold text-xs sm:text-sm transition active:scale-[0.98] flex items-center justify-center gap-1.5"
+        >
+          <span>🔗</span>
+          <span>Copiar enlace directo para compartir (#rdev=...)</span>
+        </button>
         <div class="grid grid-cols-2 gap-2">
           <button
             id="export-json-btn"
@@ -1007,7 +890,9 @@
     </div>
   </div>
 
-  <!-- MODAL 4: VERIFICACIÓN DE AUTO-ELIMINAR ANTES DEL PRIMER GIRO -->
+  <!-- =========================================================================
+       MODAL 4: VERIFICACIÓN DE AUTO-ELIMINAR ANTES DEL PRIMER GIRO
+       ========================================================================= -->
   <div
     id="pre-spin-modal"
     class="fixed inset-0 z-40 hidden items-center justify-center p-3 sm:p-4 bg-slate-950/85 backdrop-blur-md"
@@ -1038,45 +923,11 @@
           Verifica "Auto-eliminar al salir"
         </h2>
         <p class="text-xs text-slate-400 mt-1">
-          Asegúrate de cómo quieres que se comporte cada ruleta en este sorteo. Puedes cambiarlo aquí mismo:
+          Revisa cómo se comportará cada ruleta activa en este sorteo:
         </p>
       </div>
 
-      <div class="space-y-3 mb-5">
-        <label class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-900/90 border border-indigo-500/30 cursor-pointer hover:border-indigo-400/60 transition select-none">
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-2 mb-0.5">
-              <span class="w-2.5 h-2.5 rounded-full bg-indigo-400 shrink-0"></span>
-              <span id="pre-spin-r1-name" class="text-sm font-extrabold text-white truncate">Ruleta 1</span>
-              <span id="pre-spin-r1-pill" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 shrink-0">ACTIVADO</span>
-            </div>
-            <p id="pre-spin-r1-desc" class="text-[11px] text-slate-400 leading-snug">
-              Retirará la opción ganadora al salir para no repetir.
-            </p>
-          </div>
-          <div class="relative inline-flex items-center shrink-0">
-            <input type="checkbox" id="pre-spin-r1-toggle" class="sr-only peer" checked />
-            <div class="w-11 h-6 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-500"></div>
-          </div>
-        </label>
-
-        <label id="pre-spin-r2-row" class="hidden flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-900/90 border border-cyan-500/30 cursor-pointer hover:border-cyan-400/60 transition select-none">
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-2 mb-0.5">
-              <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 shrink-0"></span>
-              <span id="pre-spin-r2-name" class="text-sm font-extrabold text-white truncate">Ruleta 2</span>
-              <span id="pre-spin-r2-pill" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 shrink-0">ACTIVADO</span>
-            </div>
-            <p id="pre-spin-r2-desc" class="text-[11px] text-slate-400 leading-snug">
-              Retirará la opción ganadora al salir para no repetir.
-            </p>
-          </div>
-          <div class="relative inline-flex items-center shrink-0">
-            <input type="checkbox" id="pre-spin-r2-toggle" class="sr-only peer" checked />
-            <div class="w-11 h-6 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-500"></div>
-          </div>
-        </label>
-      </div>
+      <div id="pre-spin-list" class="space-y-2.5 mb-5 overflow-y-auto custom-scroll max-h-[45dvh] pr-0.5"></div>
 
       <div class="flex flex-col gap-2">
         <button
@@ -1100,7 +951,7 @@
 
   <!-- Pie de página -->
   <footer class="w-full text-center py-4 px-3 text-xs text-slate-500 border-t border-slate-900/80">
-    Ruleta Universal · <span class="text-cyan-400/90 font-semibold">v3.1 Edición Estudio</span> · 1 o 2 Ruletas · Web Audio API · JSON &amp; Excel
+    Ruleta Universal · <span class="text-cyan-400/90 font-semibold">v3.2 Edición Estudio</span> · 1 a 6 Ruletas · Pesos · Link Directo · JSON &amp; Excel
   </footer>
 
   <!-- Botón flotante de regreso al portal -->

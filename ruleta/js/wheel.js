@@ -1,36 +1,38 @@
 /**
  * =========================================================================
- * RULETA UNIVERSAL v3.1 · CANVAS HD, FÍSICA DE PIVOTES Y CONFETI (window.RULETA_WHEEL)
- * - Renderizado Canvas HD de 1 ruleta o 2 ruletas concéntricas
- * - Colisión polígono ↔ pivotes en tiempo real en ambas flechas (exterior e interior)
- * - Parpadeo luminoso ganador (1.7s) y motor de confeti en pantalla completa
+ * RULETA UNIVERSAL v3.2 · MOTOR GRÁFICO CANVAS HD, FÍSICA Y CONFETI
+ * (window.RULETA_WHEEL)
+ * - Modos 1 y 2 ruletas: Escenario concéntrico clásico (1 rueda completa o 2 anillos)
+ * - Modos 3 a 6 ruletas: Cuadrícula de ruletas individuales lado a lado en HD
+ * - Rebanadas proporcionales por peso (×1..×20) y selección aleatoria ponderada exacta
+ * - Física en tiempo real polígono ↔ pivotes en cada flecha + confeti pantalla completa
  * =========================================================================
  */
 (function () {
   'use strict';
 
-  const PALETTE_R1 = [
-    '#6366f1', // Indigo
-    '#ec4899', // Pink
-    '#f59e0b', // Amber
-    '#8b5cf6', // Violet
-    '#f43f5e', // Rose
-    '#f97316', // Orange
-    '#a855f7', // Purple
-    '#e11d48', // Crimson
-    '#3b82f6', // Blue
-    '#d946ef', // Fuchsia
+  const PALETTES = [
+    // R1: Índigo / Rosa / Ámbar / Violeta
+    ['#6366f1', '#ec4899', '#f59e0b', '#8b5cf6', '#f43f5e', '#f97316', '#a855f7', '#e11d48', '#3b82f6', '#d946ef'],
+    // R2: Cian / Esmeralda / Azul / Turquesa
+    ['#06b6d4', '#10b981', '#3b82f6', '#14b8a6', '#0284c7', '#059669', '#0ea5e9', '#22c55e'],
+    // R3: Ámbar / Naranja / Coral / Dorado
+    ['#f59e0b', '#f97316', '#eab308', '#ef4444', '#fb923c', '#d97706', '#f43f5e', '#fbbf24'],
+    // R4: Esmeralda / Lima / Jade / Cian
+    ['#10b981', '#22c55e', '#14b8a6', '#84cc16', '#059669', '#06b6d4', '#16a34a', '#2dd4bf'],
+    // R5: Fucsia / Violeta / Rosa / Púrpura
+    ['#ec4899', '#a855f7', '#d946ef', '#f43f5e', '#8b5cf6', '#e11d48', '#c026d3', '#fb7185'],
+    // R6: Cielo / Azul Real / Índigo / Turquesa
+    ['#38bdf8', '#3b82f6', '#6366f1', '#06b6d4', '#0284c7', '#818cf8', '#0ea5e9', '#2dd4bf'],
   ];
 
-  const PALETTE_R2 = [
-    '#06b6d4', // Cyan
-    '#10b981', // Emerald
-    '#3b82f6', // Blue
-    '#14b8a6', // Teal
-    '#0284c7', // Sky Deep
-    '#059669', // Emerald Deep
-    '#0ea5e9', // Sky
-    '#22c55e', // Green
+  const WHEEL_ACCENTS = [
+    { hex: '#6366f1', text: '#a5b4fc', border: 'rgba(129, 140, 248, 0.45)', glow: 'rgba(250, 204, 21, 0.95)', dot: '#818cf8' },
+    { hex: '#06b6d4', text: '#67e8f9', border: 'rgba(34, 211, 238, 0.48)', glow: 'rgba(103, 232, 249, 0.95)', dot: '#22d3ee' },
+    { hex: '#f59e0b', text: '#fcd34d', border: 'rgba(251, 191, 36, 0.48)', glow: 'rgba(253, 224, 71, 0.95)', dot: '#fbbf24' },
+    { hex: '#10b981', text: '#6ee7b7', border: 'rgba(52, 211, 153, 0.48)', glow: 'rgba(110, 231, 183, 0.95)', dot: '#34d399' },
+    { hex: '#ec4899', text: '#f9a8d4', border: 'rgba(244, 114, 182, 0.48)', glow: 'rgba(249, 168, 212, 0.95)', dot: '#f472b6' },
+    { hex: '#38bdf8', text: '#bae6fd', border: 'rgba(125, 211, 252, 0.48)', glow: 'rgba(186, 230, 253, 0.95)', dot: '#38bdf8' },
   ];
 
   const OUTER_PTR_SHAPE = [
@@ -41,10 +43,16 @@
   const PTR_STEP_DEG = 0.5;
 
   let deps = null;
-  let ctx = null;
-  let canvasSize = 440;
-  let outerPtrGeom = null;
-  let pointerZoneCache = { size: 0, outer: null, inner: null };
+  let mainCtx = null;
+  let mainCanvasSize = 440;
+  let mainOuterPtrGeom = null;
+  let mainZoneCache = { size: 0, outer: null, inner: null };
+
+  // Slots individuales para modo 3..6 ruletas
+  // Cada slot: { index, wrapper, stage, canvas, ctx, pointerWrap, pointer, size, ptrGeom, zoneCache }
+  let multiSlots = [];
+  let resizeObservers = [];
+
   let idleRaf = null;
   let idleUntil = 0;
   let resizeRaf = null;
@@ -60,18 +68,24 @@
     return Math.random();
   }
 
-  function getR1Color(idx, total) {
-    if (total > 1 && idx === total - 1 && idx % PALETTE_R1.length === 0) return PALETTE_R1[2];
-    return PALETTE_R1[idx % PALETTE_R1.length];
+  function getWheelDirection(wheelIdx) {
+    return wheelIdx % 2 === 0 ? 1 : -1;
   }
 
-  function getR2Color(idx, total) {
-    if (total > 1 && idx === total - 1 && idx % PALETTE_R2.length === 0) return PALETTE_R2[2];
-    return PALETTE_R2[idx % PALETTE_R2.length];
+  function getWheelAccent(wheelIdx) {
+    return WHEEL_ACCENTS[wheelIdx % WHEEL_ACCENTS.length];
+  }
+
+  function getWheelColor(wheelIdx, itemIdx, total) {
+    const pal = PALETTES[wheelIdx % PALETTES.length];
+    if (total > 1 && itemIdx === total - 1 && itemIdx % pal.length === 0) {
+      return pal[2 % pal.length];
+    }
+    return pal[itemIdx % pal.length];
   }
 
   function shadeColor(hex, percent) {
-    const num = parseInt(hex.replace('#', ''), 16);
+    const num = parseInt(String(hex || '#6366f1').replace('#', ''), 16);
     const amt = Math.round(2.55 * percent);
     const R = Math.min(255, Math.max(0, (num >> 16) + amt));
     const G = Math.min(255, Math.max(0, ((num >> 8) & 0x00ff) + amt));
@@ -79,12 +93,53 @@
     return `rgb(${R}, ${G}, ${B})`;
   }
 
-  function getIndexAtTop(angle, count) {
-    if (count <= 0) return -1;
-    const sliceAngle = (2 * Math.PI) / count;
+  /**
+   * Calcula la geometría angular acumulada de cada opción según su peso.
+   */
+  function getSlices(items) {
+    if (!Array.isArray(items) || items.length === 0) return [];
+    let totalWeight = 0;
+    const weights = items.map((it) => {
+      const w = it && typeof it === 'object' ? Math.max(1, Number(it.weight) || 1) : 1;
+      totalWeight += w;
+      return w;
+    });
+    if (totalWeight <= 0) return [];
+
+    const twoPi = 2 * Math.PI;
+    const slices = [];
+    let cursor = 0;
+    for (let i = 0; i < items.length; i++) {
+      const span = (weights[i] / totalWeight) * twoPi;
+      const obj = items[i] && typeof items[i] === 'object' ? items[i] : { text: String(items[i]), weight: 1 };
+      slices.push({
+        index: i,
+        item: obj,
+        text: obj.text,
+        weight: weights[i],
+        totalWeight,
+        startOffset: cursor,
+        endOffset: i === items.length - 1 ? twoPi : cursor + span,
+        span,
+      });
+      cursor += span;
+    }
+    return slices;
+  }
+
+  function getIndexAtTop(angle, items) {
+    if (!Array.isArray(items) || items.length === 0) return -1;
+    if (items.length === 1) return 0;
+    const slices = getSlices(items);
+    if (!slices.length) return -1;
     const twoPi = 2 * Math.PI;
     const localAngle = (((-Math.PI / 2 - angle) % twoPi) + twoPi) % twoPi;
-    return Math.floor(localAngle / sliceAngle) % count;
+    for (let i = 0; i < slices.length; i++) {
+      if (localAngle >= slices[i].startOffset && localAngle < slices[i].endOffset) {
+        return i;
+      }
+    }
+    return slices.length - 1;
   }
 
   function truncateText(context, text, maxWidth) {
@@ -100,49 +155,66 @@
     return 1 - Math.pow(1 - t, 4.3);
   }
 
-  function positionOuterPointer() {
-    if (!deps) return;
-    const wrap = deps.pointerWrap;
-    const stage = deps.stage;
-    const pointer = deps.pointer;
-    if (!wrap || !pointer) return;
-
+  function computeSvgPointerPlacement(size, wrap, pointer, stage) {
+    if (!wrap || !pointer) return null;
     const cw = pointer.clientWidth || wrap.offsetWidth;
     const ch = pointer.clientHeight || wrap.offsetHeight;
-    if (!cw || !ch) return;
+    if (!cw || !ch) return null;
 
     const sc = Math.min(cw / 48, ch / 56);
     const offX = (cw - 48 * sc) / 2;
     const offY = (ch - 56 * sc) / 2;
 
-    const totalR = canvasSize / 2 - 8;
-    const tipY = canvasSize / 2 - totalR * 0.915;
+    const totalR = size / 2 - 8;
+    const tipY = size / 2 - totalR * 0.915;
     const top = tipY - (offY + 53 * sc);
     wrap.style.top = `${top.toFixed(1)}px`;
     if (stage) stage.style.marginTop = `${Math.max(4, Math.ceil(-top) + 4)}px`;
 
-    const pivotX = canvasSize / 2;
+    const pivotX = size / 2;
     const pivotY = top + ch * 0.18;
-    outerPtrGeom = {
+    return {
       px: pivotX,
       py: pivotY,
       pad: 1.5 * sc,
       poly: OUTER_PTR_SHAPE.map(([vx, vy]) => [offX + vx * sc - cw / 2, offY + vy * sc - ch * 0.18]),
+      pinOrbit: (totalR * 0.945 + totalR) / 2,
+      pinR: Math.max(2.3, totalR * 0.015),
     };
   }
 
   function resizeCanvas() {
-    if (!deps || !ctx) return;
-    const rect = deps.canvasWrapper.getBoundingClientRect();
-    const size = Math.max(190, Math.floor(Math.min(rect.width, rect.height)));
+    if (!deps) return;
+    const state = deps.state;
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
 
-    canvasSize = size;
-    deps.canvas.width = Math.floor(size * dpr);
-    deps.canvas.height = Math.floor(size * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (state.wheelCount <= 2) {
+      if (deps.canvasWrapper && mainCtx) {
+        const rect = deps.canvasWrapper.getBoundingClientRect();
+        if (rect.width > 20 && rect.height > 20) {
+          const size = Math.max(190, Math.floor(Math.min(rect.width, rect.height)));
+          mainCanvasSize = size;
+          deps.canvas.width = Math.floor(size * dpr);
+          deps.canvas.height = Math.floor(size * dpr);
+          mainCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          mainOuterPtrGeom = computeSvgPointerPlacement(size, deps.pointerWrap, deps.pointer, deps.stage);
+        }
+      }
+    } else {
+      for (let i = 0; i < state.wheelCount; i++) {
+        const slot = multiSlots[i];
+        if (!slot || !slot.wrapper || !slot.ctx) continue;
+        const rect = slot.wrapper.getBoundingClientRect();
+        if (rect.width <= 20 || rect.height <= 20) continue;
+        const size = Math.max(150, Math.floor(Math.min(rect.width, rect.height)));
+        slot.size = size;
+        slot.canvas.width = Math.floor(size * dpr);
+        slot.canvas.height = Math.floor(size * dpr);
+        slot.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        slot.ptrGeom = computeSvgPointerPlacement(size, slot.pointerWrap, slot.pointer, slot.stage);
+      }
+    }
 
-    positionOuterPointer();
     drawWheel();
     kickIdlePhysics();
   }
@@ -162,114 +234,139 @@
     return { t, tipY, pivotY, len: tipY - pivotY, halfW: t * 0.78 };
   }
 
-  function drawEmptySingleWheel(cx, cy, rOuter, rInner, size) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, rOuter, 0, Math.PI * 2);
-    ctx.fillStyle = '#0f172a';
-    ctx.fill();
+  // =========================================================================
+  // RENDERIZADO DE ANILLOS Y RUEDAS EN CANVAS HD
+  // =========================================================================
 
-    ctx.beginPath();
-    ctx.arc(cx, cy, rOuter - 14, 0, Math.PI * 2);
-    ctx.setLineDash([8, 8]);
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = 'rgba(129, 140, 248, 0.35)';
-    ctx.stroke();
-    ctx.setLineDash([]);
+  function drawEmptySingleWheel(c, cx, cy, rOuter, size, accentBorder, shortHint) {
+    c.save();
+    c.beginPath();
+    c.arc(cx, cy, rOuter, 0, Math.PI * 2);
+    c.fillStyle = '#0f172a';
+    c.fill();
 
-    ctx.fillStyle = '#e2e8f0';
-    ctx.font = `800 ${Math.max(12.5, size * 0.036)}px Inter, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('+ Agrega al menos 2 opciones', cx, cy - rOuter * 0.52);
+    c.beginPath();
+    c.arc(cx, cy, Math.max(20, rOuter - 12), 0, Math.PI * 2);
+    c.setLineDash([7, 7]);
+    c.lineWidth = 1.8;
+    c.strokeStyle = accentBorder || 'rgba(129, 140, 248, 0.35)';
+    c.stroke();
+    c.setLineDash([]);
 
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = `600 ${Math.max(11, size * 0.029)}px Inter, sans-serif`;
-    ctx.fillText('Agrega opciones en el panel →', cx, cy + rOuter * 0.52);
-    ctx.restore();
+    c.fillStyle = '#e2e8f0';
+    c.font = `800 ${Math.max(11, size * 0.042)}px Inter, sans-serif`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(shortHint ? '+ Mínimo 2 opciones' : '+ Agrega al menos 2 opciones', cx, cy - rOuter * 0.5);
+
+    c.fillStyle = '#94a3b8';
+    c.font = `600 ${Math.max(9.5, size * 0.033)}px Inter, sans-serif`;
+    c.fillText(shortHint ? 'Edita esta ruleta →' : 'Agrega opciones en el panel →', cx, cy + rOuter * 0.5);
+    c.restore();
   }
 
-  function drawEmptyRingBand(cx, cy, rInner, rOuter, label, strokeHex) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, rOuter, 0, Math.PI * 2);
-    ctx.arc(cx, cy, rInner, 0, Math.PI * 2, true);
-    ctx.fillStyle = '#0f172a';
-    ctx.fill();
+  function drawEmptyRingBand(c, cx, cy, rInner, rOuter, label, strokeHex) {
+    c.save();
+    c.beginPath();
+    c.arc(cx, cy, rOuter, 0, Math.PI * 2);
+    c.arc(cx, cy, rInner, 0, Math.PI * 2, true);
+    c.fillStyle = '#0f172a';
+    c.fill();
 
     const midR = (rInner + rOuter) / 2;
-    ctx.beginPath();
-    ctx.arc(cx, cy, midR, 0, Math.PI * 2);
-    ctx.setLineDash([6, 7]);
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = strokeHex;
-    ctx.globalAlpha = 0.35;
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-    ctx.setLineDash([]);
+    c.beginPath();
+    c.arc(cx, cy, midR, 0, Math.PI * 2);
+    c.setLineDash([6, 7]);
+    c.lineWidth = 1.6;
+    c.strokeStyle = strokeHex;
+    c.globalAlpha = 0.35;
+    c.stroke();
+    c.globalAlpha = 1;
+    c.setLineDash([]);
 
     const band = rOuter - rInner;
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = `700 ${Math.max(9.5, Math.min(13.5, band * 0.16))}px Inter, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(truncateText(ctx, label, rOuter * 1.15), cx, cy - midR);
-    ctx.restore();
+    c.fillStyle = '#94a3b8';
+    c.font = `700 ${Math.max(9.5, Math.min(13.5, band * 0.16))}px Inter, sans-serif`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(truncateText(c, label, rOuter * 1.15), cx, cy - midR);
+    c.restore();
   }
 
-  function drawFinishedCanvasState(cx, cy, outerR, hubR, size) {
-    ctx.save();
-    const grad = ctx.createRadialGradient(cx, cy, hubR, cx, cy, outerR);
+  function drawFinishedCanvasState(c, cx, cy, outerR, hubR, size, compact) {
+    c.save();
+    const grad = c.createRadialGradient(cx, cy, hubR, cx, cy, outerR);
     grad.addColorStop(0, '#0f172a');
     grad.addColorStop(0.55, '#0d262b');
     grad.addColorStop(1, '#0f1e36');
-    ctx.beginPath();
-    ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-    ctx.fillStyle = grad;
-    ctx.fill();
+    c.beginPath();
+    c.arc(cx, cy, outerR, 0, Math.PI * 2);
+    c.fillStyle = grad;
+    c.fill();
 
-    ctx.beginPath();
-    ctx.arc(cx, cy, outerR * 0.62, 0, Math.PI * 2);
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = 'rgba(52, 211, 153, 0.35)';
-    ctx.stroke();
+    c.beginPath();
+    c.arc(cx, cy, outerR * 0.62, 0, Math.PI * 2);
+    c.lineWidth = 1.5;
+    c.strokeStyle = 'rgba(52, 211, 153, 0.35)';
+    c.stroke();
 
-    ctx.fillStyle = '#34d399';
-    ctx.font = `900 ${Math.max(15, size * 0.048)}px Inter, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.shadowColor = 'rgba(16, 185, 129, 0.45)';
-    ctx.shadowBlur = 12;
-    ctx.fillText('¡Sorteo Terminado! ✓', cx, cy - outerR * 0.46);
+    c.fillStyle = '#34d399';
+    c.font = `900 ${Math.max(12.5, size * (compact ? 0.055 : 0.048))}px Inter, sans-serif`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.shadowColor = 'rgba(16, 185, 129, 0.45)';
+    c.shadowBlur = 10;
+    c.fillText(compact ? '¡Terminado! ✓' : '¡Sorteo Terminado! ✓', cx, cy - outerR * 0.48);
 
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = '#cbd5e1';
-    ctx.font = `600 ${Math.max(11, size * 0.03)}px Inter, sans-serif`;
-    ctx.fillText('Revisa el resumen o inicia uno nuevo', cx, cy + outerR * 0.46);
-    ctx.restore();
+    c.shadowBlur = 0;
+    c.fillStyle = '#cbd5e1';
+    c.font = `600 ${Math.max(9.5, size * 0.032)}px Inter, sans-serif`;
+    c.fillText(compact ? 'Ver resumen' : 'Revisa el resumen o inicia uno nuevo', cx, cy + outerR * 0.48);
+    c.restore();
   }
 
-  function drawRingPins(cx, cy, orbitR, count, angle, pinR, fillColor) {
-    if (count <= 1) return;
-    const sliceAngle = (2 * Math.PI) / count;
-    for (let i = 0; i < count; i++) {
-      const a = angle + i * sliceAngle;
+  function drawRingPins(c, cx, cy, orbitR, slices, angle, pinR, fillColor) {
+    if (!slices || slices.length <= 1) return;
+    for (let i = 0; i < slices.length; i++) {
+      const a = angle + slices[i].startOffset;
       const px = cx + Math.cos(a) * orbitR;
       const py = cy + Math.sin(a) * orbitR;
-      ctx.beginPath();
-      ctx.arc(px, py, pinR, 0, Math.PI * 2);
-      ctx.fillStyle = fillColor;
-      ctx.fill();
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = 'rgba(8, 13, 26, 0.8)';
-      ctx.stroke();
+      c.beginPath();
+      c.arc(px, py, pinR, 0, Math.PI * 2);
+      c.fillStyle = fillColor;
+      c.fill();
+      c.lineWidth = 1;
+      c.strokeStyle = 'rgba(8, 13, 26, 0.82)';
+      c.stroke();
     }
   }
 
-  function drawRingSegments({ cx, cy, rInner, rOuter, items, angle, colorFn, highlightIdx, isInner, isSingleMode }) {
+  function formatSliceLabel(itemObj) {
+    if (!itemObj) return '';
+    if (typeof itemObj === 'string') return itemObj;
+    return itemObj.weight > 1 ? `${itemObj.text} ×${itemObj.weight}` : itemObj.text;
+  }
+
+  function drawRingSegments({
+    c,
+    size,
+    cx,
+    cy,
+    rInner,
+    rOuter,
+    items,
+    slices,
+    angle,
+    wheelIdx,
+    highlightIdx,
+    isInner,
+    isSingleMode,
+    isCompact,
+  }) {
     const state = deps.state;
     const n = items.length;
     const bandThickness = rOuter - rInner;
+    const accent = getWheelAccent(wheelIdx);
 
     let blinkWave = 1;
     if (state.isCelebrating) {
@@ -278,373 +375,437 @@
     }
 
     if (n === 1) {
-      const baseColor = colorFn(0, 1);
+      const baseColor = getWheelColor(wheelIdx, 0, 1);
       const isHighlighted = !state.isSpinning && highlightIdx === 0;
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, rOuter, 0, Math.PI * 2);
-      ctx.arc(cx, cy, rInner, 0, Math.PI * 2, true);
-      const grad = ctx.createRadialGradient(cx, cy, rInner, cx, cy, rOuter);
+      c.save();
+      c.beginPath();
+      c.arc(cx, cy, rOuter, 0, Math.PI * 2);
+      c.arc(cx, cy, rInner, 0, Math.PI * 2, true);
+      const grad = c.createRadialGradient(cx, cy, rInner, cx, cy, rOuter);
       grad.addColorStop(0, isHighlighted ? shadeColor(baseColor, Math.round(14 + 14 * blinkWave)) : baseColor);
       grad.addColorStop(1, isHighlighted ? shadeColor(baseColor, Math.round(2 + 8 * blinkWave)) : shadeColor(baseColor, -14));
-      ctx.fillStyle = grad;
-      ctx.fill();
+      c.fillStyle = grad;
+      c.fill();
 
       if (isHighlighted) {
-        ctx.lineWidth = state.isCelebrating ? 3.2 + 2.4 * blinkWave : 3.2;
-        ctx.strokeStyle = state.isCelebrating
+        c.lineWidth = state.isCelebrating ? 3 + 2.2 * blinkWave : 3;
+        c.strokeStyle = state.isCelebrating
           ? `rgba(254, 240, 138, ${0.45 + 0.55 * blinkWave})`
           : '#fef08a';
-        ctx.shadowColor = isInner ? 'rgba(34, 211, 238, 0.95)' : 'rgba(250, 204, 21, 0.95)';
-        ctx.shadowBlur = state.isCelebrating ? 10 + 16 * blinkWave : 14;
-        ctx.stroke();
-        ctx.shadowBlur = 0;
+        c.shadowColor = accent.glow;
+        c.shadowBlur = state.isCelebrating ? 10 + 14 * blinkWave : 12;
+        c.stroke();
+        c.shadowBlur = 0;
       }
 
-      ctx.fillStyle = '#ffffff';
-      const fontSize = Math.max(10.5, Math.min(isSingleMode ? 20 : isInner ? 13 : 17, bandThickness * 0.22));
-      ctx.font = `800 ${fontSize}px Inter, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.shadowColor = 'rgba(0,0,0,0.55)';
-      ctx.shadowBlur = 4;
-      ctx.fillText(truncateText(ctx, items[0], rOuter * 1.15), cx, cy - (rInner + rOuter) / 2);
+      c.fillStyle = '#ffffff';
+      const fontSize = Math.max(10, Math.min(isCompact ? 14 : isSingleMode ? 20 : isInner ? 13 : 17, bandThickness * 0.22));
+      c.font = `800 ${fontSize}px Inter, sans-serif`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.shadowColor = 'rgba(0,0,0,0.55)';
+      c.shadowBlur = 4;
+      c.fillText(truncateText(c, formatSliceLabel(items[0]), rOuter * 1.15), cx, cy - (rInner + rOuter) / 2);
 
-      if (!deps.isAutoAssignReady() && !deps.isFinalSingleSpinDual()) {
-        const noticeText = isSingleMode
-          ? 'Agrega al menos 2 opciones (tienes 1)'
-          : isInner
-          ? 'Mín. 2 opciones (tienes 1)'
-          : 'Agrega al menos 2 opciones (tienes 1)';
-        const noticeFont = Math.max(9, Math.min(isSingleMode ? 12.5 : isInner ? 9.5 : 11.5, bandThickness * 0.14));
-        ctx.font = `700 ${noticeFont}px Inter, sans-serif`;
-        const textW = Math.min(ctx.measureText(noticeText).width + 18, rOuter * 1.65);
-        const pillH = noticeFont + 10;
+      if (!deps.isAutoAssignReady() && !deps.canSpinWithRemaining()) {
+        const noticeText = isCompact || isInner ? 'Mín. 2 opciones (hay 1)' : 'Agrega al menos 2 opciones (tienes 1)';
+        const noticeFont = Math.max(8.5, Math.min(isCompact ? 10 : isSingleMode ? 12.5 : isInner ? 9.5 : 11.5, bandThickness * 0.14));
+        c.font = `700 ${noticeFont}px Inter, sans-serif`;
+        const textW = Math.min(c.measureText(noticeText).width + 16, rOuter * 1.65);
+        const pillH = noticeFont + 9;
         const pillY = cy + (rInner + rOuter) / 2;
 
-        ctx.shadowBlur = 0;
-        ctx.fillStyle = 'rgba(8, 13, 26, 0.84)';
-        ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        if (typeof ctx.roundRect === 'function') {
-          ctx.roundRect(cx - textW / 2, pillY - pillH / 2, textW, pillH, pillH / 2);
+        c.shadowBlur = 0;
+        c.fillStyle = 'rgba(8, 13, 26, 0.86)';
+        c.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+        c.lineWidth = 1.3;
+        c.beginPath();
+        if (typeof c.roundRect === 'function') {
+          c.roundRect(cx - textW / 2, pillY - pillH / 2, textW, pillH, pillH / 2);
         } else {
-          ctx.rect(cx - textW / 2, pillY - pillH / 2, textW, pillH);
+          c.rect(cx - textW / 2, pillY - pillH / 2, textW, pillH);
         }
-        ctx.fill();
-        ctx.stroke();
+        c.fill();
+        c.stroke();
 
-        ctx.fillStyle = '#fde68a';
-        ctx.fillText(truncateText(ctx, noticeText, textW - 14), cx, pillY);
+        c.fillStyle = '#fde68a';
+        c.fillText(truncateText(c, noticeText, textW - 12), cx, pillY);
       }
 
-      ctx.restore();
+      c.restore();
       return;
     }
 
-    const sliceAngle = (2 * Math.PI) / n;
-
-    for (let i = 0; i < n; i++) {
-      const startA = angle + i * sliceAngle;
-      const endA = startA + sliceAngle;
-      const baseColor = colorFn(i, n);
+    for (let i = 0; i < slices.length; i++) {
+      const sl = slices[i];
+      const startA = angle + sl.startOffset;
+      const endA = angle + sl.endOffset;
+      const baseColor = getWheelColor(wheelIdx, i, n);
       const isHighlighted = !state.isSpinning && i === highlightIdx;
 
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, rOuter, startA, endA);
-      ctx.arc(cx, cy, rInner, endA, startA, true);
-      ctx.closePath();
+      c.save();
+      c.beginPath();
+      c.arc(cx, cy, rOuter, startA, endA);
+      c.arc(cx, cy, rInner, endA, startA, true);
+      c.closePath();
 
-      const grad = ctx.createRadialGradient(cx, cy, rInner, cx, cy, rOuter);
+      const grad = c.createRadialGradient(cx, cy, rInner, cx, cy, rOuter);
       grad.addColorStop(0, isHighlighted ? shadeColor(baseColor, Math.round(14 + 16 * blinkWave)) : baseColor);
       grad.addColorStop(1, isHighlighted ? shadeColor(baseColor, Math.round(2 + 10 * blinkWave)) : shadeColor(baseColor, -16));
-      ctx.fillStyle = grad;
-      ctx.fill();
+      c.fillStyle = grad;
+      c.fill();
 
       if (isHighlighted && state.isCelebrating) {
-        ctx.fillStyle = `rgba(255, 255, 255, ${(0.06 + 0.22 * blinkWave).toFixed(3)})`;
-        ctx.fill();
+        c.fillStyle = `rgba(255, 255, 255, ${(0.06 + 0.22 * blinkWave).toFixed(3)})`;
+        c.fill();
       }
 
-      ctx.lineWidth = isHighlighted
+      c.lineWidth = isHighlighted
         ? state.isCelebrating
-          ? 3.2 + 2.8 * blinkWave
-          : 3.2
-        : Math.max(1.2, canvasSize * 0.003);
-      ctx.strokeStyle = isHighlighted
+          ? 2.8 + 2.5 * blinkWave
+          : 2.8
+        : Math.max(1.1, size * 0.003);
+      c.strokeStyle = isHighlighted
         ? state.isCelebrating
           ? `rgba(254, 249, 195, ${0.42 + 0.58 * blinkWave})`
           : '#fef08a'
         : 'rgba(8, 13, 26, 0.65)';
       if (isHighlighted) {
-        ctx.shadowColor = state.isCelebrating
-          ? isInner
-            ? 'rgba(103, 232, 249, 0.98)'
-            : 'rgba(250, 204, 21, 0.98)'
-          : 'rgba(250, 204, 21, 0.85)';
-        ctx.shadowBlur = state.isCelebrating ? 12 + 18 * blinkWave : 14;
+        c.shadowColor = accent.glow;
+        c.shadowBlur = state.isCelebrating ? 10 + 16 * blinkWave : 12;
       }
-      ctx.stroke();
-      ctx.restore();
+      c.stroke();
+      c.restore();
 
-      ctx.save();
-      ctx.translate(cx, cy);
-      const midA = startA + sliceAngle / 2;
-      ctx.rotate(midA);
+      c.save();
+      c.translate(cx, cy);
+      const midA = startA + sl.span / 2;
+      c.rotate(midA);
 
       const midR = (rInner + rOuter) / 2;
-      const arcSpan = 2 * midR * Math.sin(Math.min(sliceAngle / 2, Math.PI / 5));
+      const arcSpan = 2 * midR * Math.sin(Math.min(sl.span / 2, Math.PI / 5));
 
-      const maxFont = isSingleMode
+      const maxFont = isCompact
+        ? Math.min(14.5, bandThickness * 0.16)
+        : isSingleMode
         ? Math.min(22, bandThickness * 0.14)
         : isInner
         ? Math.min(13.5, bandThickness * 0.2)
         : Math.min(18, bandThickness * 0.25);
 
-      let fontSize = Math.min(maxFont, arcSpan * 0.45);
-      fontSize = Math.max(isInner ? 8.5 : 10, fontSize);
+      const minFont = isCompact || isInner ? 8.2 : 9.6;
+      let fontSize = Math.max(minFont, Math.min(maxFont, arcSpan * 0.45));
 
-      const paddingOuter = Math.max(10, bandThickness * 0.1);
-      const paddingInner = Math.max(10, bandThickness * 0.12);
-      const maxTextW = Math.max(30, bandThickness - paddingOuter - paddingInner);
+      const paddingOuter = Math.max(8, bandThickness * 0.095);
+      const paddingInner = Math.max(8, bandThickness * 0.115);
+      const maxTextW = Math.max(24, bandThickness - paddingOuter - paddingInner);
 
-      const label = items[i];
-      ctx.font = `700 ${fontSize}px Inter, sans-serif`;
-      const measured = ctx.measureText(label).width;
+      const label = formatSliceLabel(sl.item);
+      c.font = `700 ${fontSize}px Inter, sans-serif`;
+      const measured = c.measureText(label).width;
 
-      if (measured > maxTextW && fontSize > (isInner ? 8.5 : 10)) {
+      if (measured > maxTextW && fontSize > minFont) {
         const scale = Math.max(0.72, maxTextW / measured);
-        fontSize = Math.max(isInner ? 8.2 : 9.8, fontSize * scale);
-        ctx.font = `700 ${fontSize}px Inter, sans-serif`;
+        fontSize = Math.max(minFont, fontSize * scale);
+        c.font = `700 ${fontSize}px Inter, sans-serif`;
       }
 
-      const displayText = truncateText(ctx, label, maxTextW);
+      const displayText = truncateText(c, label, maxTextW);
 
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#ffffff';
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
-      ctx.shadowBlur = 4;
-      ctx.shadowOffsetY = 1;
+      c.textAlign = 'right';
+      c.textBaseline = 'middle';
+      c.fillStyle = '#ffffff';
+      c.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      c.shadowBlur = 4;
+      c.shadowOffsetY = 1;
 
-      ctx.fillText(displayText, rOuter - paddingOuter, 0);
-      ctx.restore();
+      c.fillText(displayText, rOuter - paddingOuter, 0);
+      c.restore();
     }
   }
 
-  function drawWheel() {
-    if (!deps || !ctx) return;
+  function drawSingleFullWheelOnCanvas(c, size, wheelIdx, compact) {
     const state = deps.state;
-    const size = canvasSize;
+    const wheel = state.wheels[wheelIdx];
+    const accent = getWheelAccent(wheelIdx);
+    const cx = size / 2;
+    const cy = size / 2;
+    const totalR = size / 2 - 8;
+    const outerRimOuter = totalR;
+    const outerR = totalR * 0.945;
+    const hubR = totalR * (compact ? 0.235 : 0.215);
+
+    c.clearRect(0, 0, size, size);
+
+    c.save();
+    c.beginPath();
+    c.arc(cx, cy, outerRimOuter, 0, Math.PI * 2);
+    c.shadowColor = 'rgba(0, 0, 0, 0.55)';
+    c.shadowBlur = compact ? 16 : 24;
+    c.fillStyle = '#0f172a';
+    c.fill();
+    c.restore();
+
+    const rimGrad = c.createLinearGradient(0, 0, size, size);
+    rimGrad.addColorStop(0, '#334155');
+    rimGrad.addColorStop(0.5, '#1e293b');
+    rimGrad.addColorStop(1, '#0f172a');
+    c.beginPath();
+    c.arc(cx, cy, outerRimOuter, 0, Math.PI * 2);
+    c.fillStyle = rimGrad;
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = state.gameFinished ? 'rgba(52, 211, 153, 0.65)' : accent.border;
+    c.stroke();
+
+    if (state.gameFinished) {
+      drawFinishedCanvasState(c, cx, cy, outerR, hubR, size, compact);
+      return;
+    }
+
+    if (!wheel || wheel.items.length === 0) {
+      drawEmptySingleWheel(c, cx, cy, outerR, size, accent.border, compact);
+    } else {
+      const slices = getSlices(wheel.items);
+      drawRingSegments({
+        c,
+        size,
+        cx,
+        cy,
+        rInner: hubR,
+        rOuter: outerR,
+        items: wheel.items,
+        slices,
+        angle: state.angles[wheelIdx],
+        wheelIdx,
+        highlightIdx: state.highlights[wheelIdx],
+        isInner: false,
+        isSingleMode: true,
+        isCompact: compact,
+      });
+      drawRingPins(
+        c,
+        cx,
+        cy,
+        (outerR + outerRimOuter) / 2,
+        slices,
+        state.angles[wheelIdx],
+        Math.max(2.2, totalR * 0.015),
+        '#f8fafc'
+      );
+    }
+
+    c.save();
+    c.beginPath();
+    c.arc(cx, cy, hubR, 0, Math.PI * 2);
+    c.fillStyle = '#080d1a';
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = accent.border;
+    c.stroke();
+    c.restore();
+  }
+
+  function drawDualConcentricCanvas() {
+    const state = deps.state;
+    const c = mainCtx;
+    const size = mainCanvasSize;
     const cx = size / 2;
     const cy = size / 2;
     const totalR = size / 2 - 8;
 
     const outerRimOuter = totalR;
     const outerR = totalR * 0.945;
+    const outerInnerR = totalR * 0.60;
+    const innerOuterR = totalR * 0.565;
     const hubR = totalR * 0.215;
 
-    ctx.clearRect(0, 0, size, size);
+    c.clearRect(0, 0, size, size);
 
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, outerRimOuter, 0, Math.PI * 2);
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.58)';
-    ctx.shadowBlur = 24;
-    ctx.fillStyle = '#0f172a';
-    ctx.fill();
-    ctx.restore();
+    c.save();
+    c.beginPath();
+    c.arc(cx, cy, outerRimOuter, 0, Math.PI * 2);
+    c.shadowColor = 'rgba(0, 0, 0, 0.58)';
+    c.shadowBlur = 24;
+    c.fillStyle = '#0f172a';
+    c.fill();
+    c.restore();
 
-    const rimGrad = ctx.createLinearGradient(0, 0, size, size);
+    const rimGrad = c.createLinearGradient(0, 0, size, size);
     rimGrad.addColorStop(0, '#334155');
     rimGrad.addColorStop(0.5, '#1e293b');
     rimGrad.addColorStop(1, '#0f172a');
-    ctx.beginPath();
-    ctx.arc(cx, cy, outerRimOuter, 0, Math.PI * 2);
-    ctx.fillStyle = rimGrad;
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = state.gameFinished ? 'rgba(52, 211, 153, 0.65)' : 'rgba(129, 140, 248, 0.35)';
-    ctx.stroke();
+    c.beginPath();
+    c.arc(cx, cy, outerRimOuter, 0, Math.PI * 2);
+    c.fillStyle = rimGrad;
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = state.gameFinished ? 'rgba(52, 211, 153, 0.65)' : 'rgba(129, 140, 248, 0.35)';
+    c.stroke();
 
     if (state.gameFinished) {
-      drawFinishedCanvasState(cx, cy, outerR, hubR, size);
+      drawFinishedCanvasState(c, cx, cy, outerR, hubR, size, false);
       return;
     }
 
-    if (state.mode === 1) {
-      if (state.r1.items.length === 0) {
-        drawEmptySingleWheel(cx, cy, outerR, hubR, size);
-      } else {
-        drawRingSegments({
-          cx,
-          cy,
-          rInner: hubR,
-          rOuter: outerR,
-          items: state.r1.items,
-          angle: state.angle1,
-          colorFn: getR1Color,
-          highlightIdx: state.highlight1,
-          isInner: false,
-          isSingleMode: true,
-        });
-        drawRingPins(cx, cy, (outerR + outerRimOuter) / 2, state.r1.items.length, state.angle1, Math.max(2.6, totalR * 0.015), '#f8fafc');
-      }
+    const w0 = state.wheels[0];
+    const w1 = state.wheels[1];
 
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, hubR, 0, Math.PI * 2);
-      ctx.fillStyle = '#080d1a';
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = 'rgba(129, 140, 248, 0.45)';
-      ctx.stroke();
-      ctx.restore();
+    if (w0.items.length === 0) {
+      drawEmptyRingBand(c, cx, cy, outerInnerR, outerR, `Agrega al menos 2 en ${deps.getWheelName(0)}`, '#818cf8');
     } else {
-      const outerInnerR = totalR * 0.60;
-      const innerOuterR = totalR * 0.565;
+      const slices0 = getSlices(w0.items);
+      drawRingSegments({
+        c,
+        size,
+        cx,
+        cy,
+        rInner: outerInnerR,
+        rOuter: outerR,
+        items: w0.items,
+        slices: slices0,
+        angle: state.angles[0],
+        wheelIdx: 0,
+        highlightIdx: state.highlights[0],
+        isInner: false,
+        isSingleMode: false,
+        isCompact: false,
+      });
+      drawRingPins(c, cx, cy, (outerR + outerRimOuter) / 2, slices0, state.angles[0], Math.max(2.6, totalR * 0.015), '#f8fafc');
+    }
 
-      if (state.r1.items.length === 0) {
-        drawEmptyRingBand(cx, cy, outerInnerR, outerR, `Agrega al menos 2 en ${deps.getR1Name()}`, '#818cf8');
-      } else {
-        drawRingSegments({
-          cx,
-          cy,
-          rInner: outerInnerR,
-          rOuter: outerR,
-          items: state.r1.items,
-          angle: state.angle1,
-          colorFn: getR1Color,
-          highlightIdx: state.highlight1,
-          isInner: false,
-          isSingleMode: false,
-        });
-        drawRingPins(cx, cy, (outerR + outerRimOuter) / 2, state.r1.items.length, state.angle1, Math.max(2.6, totalR * 0.015), '#f8fafc');
+    c.save();
+    c.beginPath();
+    c.arc(cx, cy, outerInnerR, 0, Math.PI * 2);
+    c.arc(cx, cy, innerOuterR, 0, Math.PI * 2, true);
+    const sepGrad = c.createRadialGradient(cx, cy, innerOuterR, cx, cy, outerInnerR);
+    sepGrad.addColorStop(0, '#0f172a');
+    sepGrad.addColorStop(0.5, '#1e293b');
+    sepGrad.addColorStop(1, '#080d1a');
+    c.fillStyle = sepGrad;
+    c.fill();
+
+    c.beginPath();
+    c.arc(cx, cy, outerInnerR, 0, Math.PI * 2);
+    c.lineWidth = 1.6;
+    c.strokeStyle = 'rgba(129, 140, 248, 0.55)';
+    c.stroke();
+
+    c.beginPath();
+    c.arc(cx, cy, innerOuterR, 0, Math.PI * 2);
+    c.lineWidth = 1.8;
+    c.strokeStyle = 'rgba(34, 211, 238, 0.65)';
+    c.stroke();
+    c.restore();
+
+    if (w1.items.length === 0) {
+      drawEmptyRingBand(c, cx, cy, hubR, innerOuterR, `Mín. 2 en ${deps.getWheelName(1)}`, '#22d3ee');
+    } else {
+      const slices1 = getSlices(w1.items);
+      drawRingSegments({
+        c,
+        size,
+        cx,
+        cy,
+        rInner: hubR,
+        rOuter: innerOuterR,
+        items: w1.items,
+        slices: slices1,
+        angle: state.angles[1],
+        wheelIdx: 1,
+        highlightIdx: state.highlights[1],
+        isInner: true,
+        isSingleMode: false,
+        isCompact: false,
+      });
+      drawRingPins(c, cx, cy, (innerOuterR + outerInnerR) / 2, slices1, state.angles[1], Math.max(2.1, totalR * 0.0115), '#67e8f9');
+    }
+
+    c.save();
+    c.beginPath();
+    c.arc(cx, cy, hubR, 0, Math.PI * 2);
+    c.fillStyle = '#080d1a';
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = 'rgba(34, 211, 238, 0.45)';
+    c.stroke();
+    c.restore();
+
+    // Guía vertical + flecha física interior
+    c.save();
+    const beamGrad = c.createLinearGradient(cx, cy - outerR, cx, cy - hubR);
+    beamGrad.addColorStop(0, 'rgba(251, 191, 36, 0.85)');
+    beamGrad.addColorStop(0.5, 'rgba(34, 211, 238, 0.7)');
+    beamGrad.addColorStop(1, 'rgba(34, 211, 238, 0.2)');
+    c.beginPath();
+    c.moveTo(cx, cy - outerR - 2);
+    c.lineTo(cx, cy - hubR - 2);
+    c.strokeStyle = beamGrad;
+    c.lineWidth = 2;
+    c.setLineDash([4, 4]);
+    c.stroke();
+    c.setLineDash([]);
+
+    const ip = getInnerPointerDims(totalR, cy);
+    const triSize = ip.t;
+
+    c.save();
+    c.translate(cx, ip.pivotY);
+    c.rotate((state.pointers[1].angle * Math.PI) / 180);
+
+    c.beginPath();
+    c.moveTo(0, ip.len);
+    c.lineTo(-ip.halfW, 0);
+    c.lineTo(ip.halfW, 0);
+    c.closePath();
+    c.fillStyle = '#22d3ee';
+    c.shadowColor = 'rgba(34, 211, 238, 0.85)';
+    c.shadowBlur = 8;
+    c.fill();
+    c.lineWidth = 1.4;
+    c.strokeStyle = '#080d1a';
+    c.stroke();
+
+    c.beginPath();
+    c.arc(0, triSize * 0.22, Math.max(1.8, triSize * 0.22), 0, Math.PI * 2);
+    c.fillStyle = '#080d1a';
+    c.fill();
+    c.lineWidth = 1.1;
+    c.strokeStyle = '#f8fafc';
+    c.stroke();
+    c.restore();
+    c.restore();
+  }
+
+  function drawWheel() {
+    if (!deps) return;
+    const state = deps.state;
+    if (state.wheelCount === 1) {
+      if (mainCtx) drawSingleFullWheelOnCanvas(mainCtx, mainCanvasSize, 0, false);
+    } else if (state.wheelCount === 2) {
+      if (mainCtx) drawDualConcentricCanvas();
+    } else {
+      for (let i = 0; i < state.wheelCount; i++) {
+        const slot = multiSlots[i];
+        if (slot && slot.ctx) {
+          drawSingleFullWheelOnCanvas(slot.ctx, slot.size || 240, i, true);
+        }
       }
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, outerInnerR, 0, Math.PI * 2);
-      ctx.arc(cx, cy, innerOuterR, 0, Math.PI * 2, true);
-      const sepGrad = ctx.createRadialGradient(cx, cy, innerOuterR, cx, cy, outerInnerR);
-      sepGrad.addColorStop(0, '#0f172a');
-      sepGrad.addColorStop(0.5, '#1e293b');
-      sepGrad.addColorStop(1, '#080d1a');
-      ctx.fillStyle = sepGrad;
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.arc(cx, cy, outerInnerR, 0, Math.PI * 2);
-      ctx.lineWidth = 1.6;
-      ctx.strokeStyle = 'rgba(129, 140, 248, 0.55)';
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(cx, cy, innerOuterR, 0, Math.PI * 2);
-      ctx.lineWidth = 1.8;
-      ctx.strokeStyle = 'rgba(34, 211, 238, 0.65)';
-      ctx.stroke();
-      ctx.restore();
-
-      if (state.r2.items.length === 0) {
-        drawEmptyRingBand(cx, cy, hubR, innerOuterR, `Mín. 2 en ${deps.getR2Name()}`, '#22d3ee');
-      } else {
-        drawRingSegments({
-          cx,
-          cy,
-          rInner: hubR,
-          rOuter: innerOuterR,
-          items: state.r2.items,
-          angle: state.angle2,
-          colorFn: getR2Color,
-          highlightIdx: state.highlight2,
-          isInner: true,
-          isSingleMode: false,
-        });
-        drawRingPins(cx, cy, (innerOuterR + outerInnerR) / 2, state.r2.items.length, state.angle2, Math.max(2.1, totalR * 0.0115), '#67e8f9');
-      }
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, hubR, 0, Math.PI * 2);
-      ctx.fillStyle = '#080d1a';
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = 'rgba(34, 211, 238, 0.45)';
-      ctx.stroke();
-      ctx.restore();
-
-      ctx.save();
-      const beamGrad = ctx.createLinearGradient(cx, cy - outerR, cx, cy - hubR);
-      beamGrad.addColorStop(0, 'rgba(251, 191, 36, 0.85)');
-      beamGrad.addColorStop(0.5, 'rgba(34, 211, 238, 0.7)');
-      beamGrad.addColorStop(1, 'rgba(34, 211, 238, 0.2)');
-      ctx.beginPath();
-      ctx.moveTo(cx, cy - outerR - 2);
-      ctx.lineTo(cx, cy - hubR - 2);
-      ctx.strokeStyle = beamGrad;
-      ctx.lineWidth = 2;
-      ctx.setLineDash([4, 4]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      const ip = getInnerPointerDims(totalR, cy);
-      const triSize = ip.t;
-      const pivotY = ip.pivotY;
-
-      ctx.save();
-      ctx.translate(cx, pivotY);
-      ctx.rotate((state.pointerInner.angle * Math.PI) / 180);
-
-      ctx.beginPath();
-      ctx.moveTo(0, ip.len);
-      ctx.lineTo(-ip.halfW, 0);
-      ctx.lineTo(ip.halfW, 0);
-      ctx.closePath();
-      ctx.fillStyle = '#22d3ee';
-      ctx.shadowColor = 'rgba(34, 211, 238, 0.85)';
-      ctx.shadowBlur = 8;
-      ctx.fill();
-      ctx.lineWidth = 1.4;
-      ctx.strokeStyle = '#080d1a';
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(0, triSize * 0.22, Math.max(1.8, triSize * 0.22), 0, Math.PI * 2);
-      ctx.fillStyle = '#080d1a';
-      ctx.fill();
-      ctx.lineWidth = 1.1;
-      ctx.strokeStyle = '#f8fafc';
-      ctx.stroke();
-      ctx.restore();
-      ctx.restore();
     }
   }
 
   // =========================================================================
-  // FÍSICA DE COLISIÓN FLECHA ↔ PIVOTES
+  // FÍSICA DE COLISIÓN FLECHAS ↔ PIVOTES
   // =========================================================================
 
-  function getOuterPointerGeom() {
-    if (!outerPtrGeom) return null;
-    const totalR = canvasSize / 2 - 8;
-    return {
-      ...outerPtrGeom,
-      pinOrbit: (totalR * 0.945 + totalR) / 2,
-      pinR: Math.max(2.6, totalR * 0.015),
-    };
-  }
-
-  function getInnerPointerGeom() {
-    const totalR = canvasSize / 2 - 8;
-    const cy = canvasSize / 2;
+  function getMainInnerPointerGeom() {
+    const totalR = mainCanvasSize / 2 - 8;
+    const cy = mainCanvasSize / 2;
     const innerOuterR = totalR * 0.565;
     const outerInnerR = totalR * 0.6;
     const d = getInnerPointerDims(totalR, cy);
     return {
-      px: canvasSize / 2,
+      px: mainCanvasSize / 2,
       py: d.pivotY,
       pad: 0.7,
       poly: [[0, d.len], [-d.halfW, 0], [d.halfW, 0]],
@@ -653,13 +814,13 @@
     };
   }
 
-  function getNearPins(geom, wheelAngle, count) {
-    if (!geom || !deps || count <= 1 || deps.state.gameFinished) return [];
-    const c = canvasSize / 2;
-    const slice = (2 * Math.PI) / count;
+  function getNearPins(geom, size, wheelAngle, items) {
+    if (!geom || !deps || !items || items.length <= 1 || deps.state.gameFinished) return [];
+    const c = size / 2;
+    const slices = getSlices(items);
     const pins = [];
-    for (let i = 0; i < count; i++) {
-      const a = wheelAngle + i * slice;
+    for (let i = 0; i < slices.length; i++) {
+      const a = wheelAngle + slices[i].startOffset;
       let d = (a + Math.PI / 2) % (2 * Math.PI);
       if (d > Math.PI) d -= 2 * Math.PI;
       if (d < -Math.PI) d += 2 * Math.PI;
@@ -757,34 +918,73 @@
     }
   }
 
-  function applyOuterPointerTransform() {
-    if (deps && deps.pointer) {
-      deps.pointer.style.transform = `rotate(${deps.state.pointerOuter.angle.toFixed(2)}deg)`;
+  function applyPointerTransforms() {
+    if (!deps) return;
+    const state = deps.state;
+    if (state.wheelCount <= 2) {
+      if (deps.pointer) {
+        deps.pointer.style.transform = `rotate(${state.pointers[0].angle.toFixed(2)}deg)`;
+      }
+    } else {
+      for (let i = 0; i < state.wheelCount; i++) {
+        const slot = multiSlots[i];
+        if (slot && slot.pointer) {
+          slot.pointer.style.transform = `rotate(${state.pointers[i].angle.toFixed(2)}deg)`;
+        }
+      }
     }
   }
 
   function runPointerPhysics(dt) {
     if (!deps) return;
     const state = deps.state;
-    const gOut = getOuterPointerGeom();
-    stepPointer(state.pointerOuter, gOut, getNearPins(gOut, state.angle1, state.r1.items.length), -1, dt);
-    if (state.mode === 2) {
-      const gIn = getInnerPointerGeom();
-      stepPointer(state.pointerInner, gIn, getNearPins(gIn, state.angle2, state.r2.items.length), +1, dt);
+    if (state.wheelCount <= 2) {
+      stepPointer(
+        state.pointers[0],
+        mainOuterPtrGeom,
+        getNearPins(mainOuterPtrGeom, mainCanvasSize, state.angles[0], state.wheels[0].items),
+        -1,
+        dt
+      );
+      if (state.wheelCount === 2) {
+        const gIn = getMainInnerPointerGeom();
+        stepPointer(
+          state.pointers[1],
+          gIn,
+          getNearPins(gIn, mainCanvasSize, state.angles[1], state.wheels[1].items),
+          +1,
+          dt
+        );
+      } else {
+        state.pointers[1].angle = 0;
+        state.pointers[1].vel = 0;
+      }
     } else {
-      state.pointerInner.angle = 0;
-      state.pointerInner.vel = 0;
+      for (let i = 0; i < state.wheelCount; i++) {
+        const slot = multiSlots[i];
+        const dir = getWheelDirection(i);
+        const pushSign = dir > 0 ? -1 : 1;
+        const geom = slot ? slot.ptrGeom : null;
+        const sz = slot ? slot.size : 240;
+        stepPointer(
+          state.pointers[i],
+          geom,
+          getNearPins(geom, sz, state.angles[i], state.wheels[i].items),
+          pushSign,
+          dt
+        );
+      }
     }
-    applyOuterPointerTransform();
+    applyPointerTransforms();
   }
 
   function pointersAtRest() {
     if (!deps) return true;
     const state = deps.state;
-    return (
-      state.pointerOuter.angle === 0 && state.pointerOuter.vel === 0 &&
-      state.pointerInner.angle === 0 && state.pointerInner.vel === 0
-    );
+    for (let i = 0; i < state.wheelCount; i++) {
+      if (state.pointers[i].angle !== 0 || state.pointers[i].vel !== 0) return false;
+    }
+    return true;
   }
 
   function idleTick(now) {
@@ -811,20 +1011,27 @@
     }
   }
 
-  function triggerPointerSnap(ringType, speedFactor) {
+  function triggerPointerSnap(wheelIdx, speedFactor) {
     if (!deps) return;
     const state = deps.state;
-    const ptr = ringType === 'outer' ? state.pointerOuter : state.pointerInner;
-    const pushSign = ringType === 'outer' ? -1 : 1;
+    const ptr = state.pointers[wheelIdx];
+    if (!ptr) return;
+    const dir = getWheelDirection(wheelIdx);
+    const pushSign = dir > 0 ? -1 : 1;
     ptr.vel += pushSign * speedFactor * 240;
+
     if (window.RULETA_AUDIO) {
-      window.RULETA_AUDIO.playTick(ringType, speedFactor);
+      if (state.wheelCount <= 2) {
+        window.RULETA_AUDIO.playTick(wheelIdx === 0 ? 'outer' : 'inner', speedFactor);
+      } else {
+        window.RULETA_AUDIO.playTick(wheelIdx, speedFactor);
+      }
     }
   }
 
-  function measurePointerZone(geom, pushSign, travelSign) {
+  function measurePointerZone(geom, size, pushSign, travelSign) {
     if (!geom) return { reach: 0, slip: 0 };
-    const c = canvasSize / 2;
+    const c = size / 2;
     const pinAt = (d) => {
       const a = -Math.PI / 2 + travelSign * d;
       return [[c + Math.cos(a) * geom.pinOrbit, c + Math.sin(a) * geom.pinOrbit]];
@@ -832,7 +1039,7 @@
     let reach = null;
     let ang = 0;
     let touched = false;
-    for (let d = -0.5; d <= 0.9; d += 0.002) {
+    for (let d = -0.5; d <= 0.9; d += 0.0025) {
       const pins = pinAt(d);
       if (pointerOverlaps(geom, ang, pins)) {
         if (reach === null) reach = -d;
@@ -854,43 +1061,82 @@
     return { reach: Math.max(0, reach || 0), slip: 0.9 };
   }
 
-  function getPointerZones() {
-    if (pointerZoneCache.size !== canvasSize || !pointerZoneCache.outer) {
-      pointerZoneCache = {
-        size: canvasSize,
-        outer: measurePointerZone(getOuterPointerGeom(), -1, +1),
-        inner: measurePointerZone(getInnerPointerGeom(), +1, -1),
+  function getZoneForWheel(wheelIdx) {
+    const state = deps.state;
+    if (state.wheelCount <= 2) {
+      if (mainZoneCache.size !== mainCanvasSize || !mainZoneCache.outer) {
+        mainZoneCache = {
+          size: mainCanvasSize,
+          outer: measurePointerZone(mainOuterPtrGeom, mainCanvasSize, -1, +1),
+          inner: measurePointerZone(getMainInnerPointerGeom(), mainCanvasSize, +1, -1),
+        };
+      }
+      return wheelIdx === 0 ? mainZoneCache.outer : mainZoneCache.inner;
+    }
+
+    const slot = multiSlots[wheelIdx];
+    if (!slot || !slot.ptrGeom) return { reach: 0.04, slip: 0.04 };
+    const dir = getWheelDirection(wheelIdx);
+    const pushSign = dir > 0 ? -1 : 1;
+    if (!slot.zoneCache || slot.zoneCache.size !== slot.size) {
+      slot.zoneCache = {
+        size: slot.size,
+        zone: measurePointerZone(slot.ptrGeom, slot.size, pushSign, dir),
       };
     }
-    return pointerZoneCache;
+    return slot.zoneCache.zone;
   }
 
-  function computeTargetAngle(currentAngle, count, direction, minSpins, maxSpins, zone = null) {
-    if (count <= 1) return currentAngle;
-    const sliceAngle = (2 * Math.PI) / count;
-    const spins = minSpins + Math.floor(secureRandom() * (maxSpins - minSpins + 1));
-    const offset = secureRandom() * 2 * Math.PI;
-    let tentative = currentAngle + direction * (spins * 2 * Math.PI + offset);
+  /**
+   * Selecciona primero la opción ganadora con probabilidad exacta proporcional a su peso,
+   * y luego calcula el ángulo destino seguro dentro de su arco evitando colisión de pivotes.
+   */
+  function computeTargetAngle(currentAngle, items, direction, minSpins, maxSpins, zone = null) {
+    if (!Array.isArray(items) || items.length <= 1) return currentAngle;
+    const slices = getSlices(items);
+    if (slices.length <= 1) return currentAngle;
 
-    const twoPi = 2 * Math.PI;
-    const localAtEnd = (((-Math.PI / 2 - tentative) % twoPi) + twoPi) % twoPi;
-    const posInSlice = localAtEnd % sliceAngle;
+    const totalWeight = slices[0].totalWeight;
+    let r = secureRandom() * totalWeight;
+    let winIdx = slices.length - 1;
+    for (let i = 0; i < slices.length; i++) {
+      r -= slices[i].weight;
+      if (r <= 0) {
+        winIdx = i;
+        break;
+      }
+    }
 
-    const edge = sliceAngle * 0.08;
+    const winSlice = slices[winIdx];
+    const span = winSlice.span;
+    const edge = span * 0.08;
     const reach = (zone ? zone.reach : 0) + 0.012;
     const slip = (zone ? zone.slip : 0) + 0.012;
     let lo = Math.max(edge, direction > 0 ? reach : slip);
-    let hi = sliceAngle - Math.max(edge, direction > 0 ? slip : reach);
+    let hi = span - Math.max(edge, direction > 0 ? slip : reach);
     if (lo > hi) {
-      lo = hi = (lo + hi) / 2;
+      lo = hi = span / 2;
     }
-    const clamped = Math.max(lo, Math.min(hi, posInSlice));
-    tentative -= clamped - posInSlice;
-    return tentative;
+    const posInSlice = lo + secureRandom() * Math.max(0, hi - lo);
+    const desiredLocal = winSlice.startOffset + posInSlice;
+
+    const twoPi = 2 * Math.PI;
+    const desiredAngleMod = (((-Math.PI / 2 - desiredLocal) % twoPi) + twoPi) % twoPi;
+    const currMod = ((currentAngle % twoPi) + twoPi) % twoPi;
+    const spins = minSpins + Math.floor(secureRandom() * (maxSpins - minSpins + 1));
+
+    if (direction > 0) {
+      let forwardDelta = desiredAngleMod - currMod;
+      if (forwardDelta <= 0) forwardDelta += twoPi;
+      return currentAngle + spins * twoPi + forwardDelta;
+    }
+    let backwardDelta = currMod - desiredAngleMod;
+    if (backwardDelta <= 0) backwardDelta += twoPi;
+    return currentAngle - (spins * twoPi + backwardDelta);
   }
 
   // =========================================================================
-  // MOTOR DE CONFETI EN PANTALLA COMPLETA
+  // CONFETI EN PANTALLA COMPLETA
   // =========================================================================
 
   function launchConfetti(extraFestive = false) {
@@ -906,10 +1152,10 @@
 
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const colors = [...PALETTE_R1, ...PALETTE_R2, '#facc15', '#34d399'];
+    const colors = [...PALETTES[0], ...PALETTES[1], '#facc15', '#34d399'];
     confettiParticles = [];
 
-    const baseCount = extraFestive ? 175 : 110;
+    const baseCount = extraFestive ? 180 : 115;
     const count = Math.min(baseCount, Math.max(75, Math.floor(w / 8)));
     for (let i = 0; i < count; i++) {
       const fromLeft = i % 2 === 0;
@@ -967,14 +1213,45 @@
     confettiAnimId = requestAnimationFrame(tick);
   }
 
+  function registerMultiSlots(slotDefs) {
+    multiSlots = (slotDefs || []).map((s, idx) => ({
+      index: idx,
+      wrapper: s.wrapper,
+      stage: s.stage,
+      canvas: s.canvas,
+      ctx: s.canvas ? s.canvas.getContext('2d') : null,
+      pointerWrap: s.pointerWrap,
+      pointer: s.pointer,
+      size: 240,
+      ptrGeom: null,
+      zoneCache: null,
+    }));
+
+    if ('ResizeObserver' in window) {
+      multiSlots.forEach((slot) => {
+        if (slot.wrapper) {
+          const ro = new ResizeObserver(scheduleResize);
+          ro.observe(slot.wrapper);
+          resizeObservers.push(ro);
+        }
+      });
+    }
+  }
+
   function init(options) {
     deps = options;
-    ctx = deps.canvas.getContext('2d');
+    mainCtx = deps.canvas ? deps.canvas.getContext('2d') : null;
+
+    if (Array.isArray(deps.multiSlots)) {
+      registerMultiSlots(deps.multiSlots);
+    }
 
     window.addEventListener('resize', scheduleResize);
     window.addEventListener('orientationchange', scheduleResize);
     if ('ResizeObserver' in window && deps.canvasWrapper) {
-      new ResizeObserver(scheduleResize).observe(deps.canvasWrapper);
+      const ro = new ResizeObserver(scheduleResize);
+      ro.observe(deps.canvasWrapper);
+      resizeObservers.push(ro);
     }
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => drawWheel());
@@ -982,12 +1259,15 @@
   }
 
   window.RULETA_WHEEL = {
-    PALETTE_R1,
-    PALETTE_R2,
+    PALETTES,
+    WHEEL_ACCENTS,
     init,
+    registerMultiSlots,
     secureRandom,
-    getR1Color,
-    getR2Color,
+    getWheelDirection,
+    getWheelAccent,
+    getWheelColor,
+    getSlices,
     getIndexAtTop,
     easeOutQuart,
     resizeCanvas,
@@ -995,9 +1275,9 @@
     drawWheel,
     runPointerPhysics,
     kickIdlePhysics,
-    applyOuterPointerTransform,
+    applyPointerTransforms,
     triggerPointerSnap,
-    getPointerZones,
+    getZoneForWheel,
     computeTargetAngle,
     launchConfetti,
   };
