@@ -1,0 +1,206 @@
+/* =========================================================================
+   RULETA UNIVERSAL v3.1 · EDICIÓN ESTUDIO — ESTILOS PERSONALIZADOS
+   ========================================================================= */
+
+/* Tema oscuro moderno */
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background-color: #080d1a;
+  color: #f8fafc;
+  overflow-x: hidden;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+/* Evitar zoom por doble toque en botones y canvas en móviles */
+button, canvas, input, select {
+  touch-action: manipulation;
+}
+
+/* Fondo ambiental sutil con acentos neón */
+.ambient-bg {
+  background-image:
+    radial-gradient(circle at 14% 16%, rgba(99, 102, 241, 0.16), transparent 40%),
+    radial-gradient(circle at 86% 20%, rgba(6, 182, 212, 0.14), transparent 42%),
+    radial-gradient(circle at 50% 88%, rgba(16, 185, 129, 0.10), transparent 45%),
+    radial-gradient(circle at 80% 78%, rgba(236, 72, 153, 0.08), transparent 36%);
+}
+
+/* Tarjetas translúcidas */
+.glass-card {
+  background: rgba(15, 23, 42, 0.78);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+/* Scrollbar limpio */
+.custom-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.custom-scroll::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.45);
+  border-radius: 999px;
+}
+.custom-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 999px;
+}
+.custom-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.5);
+}
+
+/* Rebote físico del puntero superior (controlado por física en tiempo real sin transición CSS) */
+#wheel-pointer {
+  transform-origin: 50% 18%;
+  will-change: transform;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.65));
+}
+
+/* Botón central GIRAR */
+#center-spin-btn {
+  box-shadow:
+    0 0 0 4px rgba(8, 13, 26, 0.96),
+    0 0 0 6px rgba(34, 211, 238, 0.35),
+    0 0 28px rgba(99, 102, 241, 0.5),
+    inset 0 2px 6px rgba(255, 255, 255, 0.32);
+  transition: transform 0.18s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+#center-spin-btn:hover:not(:disabled) {
+  transform: translate(-50%, -50%) scale(1.07);
+  box-shadow:
+    0 0 0 4px rgba(8, 13, 26, 0.98),
+    0 0 0 6px rgba(52, 211, 153, 0.55),
+    0 0 36px rgba(6, 182, 212, 0.65),
+    inset 0 2px 8px rgba(255, 255, 255, 0.45);
+}
+#center-spin-btn:active:not(:disabled) {
+  transform: translate(-50%, -50%) scale(0.95);
+}
+
+/* Animación de modales */
+@keyframes popIn {
+  0% { opacity: 0; transform: scale(0.88) translateY(14px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+.animate-pop-in {
+  animation: popIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Resplandor pulsante al girar */
+@keyframes pulseGlow {
+  0%, 100% { opacity: 0.45; transform: scale(1); }
+  50% { opacity: 0.92; transform: scale(1.03); }
+}
+.wheel-spinning-glow {
+  animation: pulseGlow 1s ease-in-out infinite;
+}
+
+/* Slider de volumen */
+input[type='range'].volume-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(51, 65, 85, 0.9);
+  outline: none;
+}
+input[type='range'].volume-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  background: #22d3ee;
+  border: 2px solid #f8fafc;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  transition: transform 0.15s ease;
+}
+input[type='range'].volume-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+input[type='range'].volume-slider::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  background: #22d3ee;
+  border: 2px solid #f8fafc;
+  cursor: pointer;
+}
+
+/* =========================================================================
+   ADAPTACIÓN ESPECIAL PARA TELÉFONO EN HORIZONTAL (LANDSCAPE) Y PANTALLAS BAJAS
+   ========================================================================= */
+@media (orientation: landscape) and (max-height: 560px) {
+  .header-bar {
+    position: static !important;
+  }
+  .header-inner {
+    padding-top: 0.4rem !important;
+    padding-bottom: 0.4rem !important;
+  }
+  .main-container {
+    padding-top: 0.6rem !important;
+    padding-bottom: 0.75rem !important;
+  }
+  .main-layout-grid {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr) !important;
+    gap: 0.75rem !important;
+    align-items: start !important;
+  }
+  .wheel-card,
+  .panel-card {
+    padding: 0.75rem !important;
+    border-radius: 1.25rem !important;
+  }
+  .wheel-stage {
+    max-width: min(100%, calc(100svh - 145px), 340px) !important;
+    min-width: 190px;
+  }
+  .list-scroll {
+    max-height: 145px !important;
+  }
+  .landscape-compact-hide {
+    display: none !important;
+  }
+}
+
+/* Pantallas muy angostas (ej. 320px - 360px en portrait) */
+@media (max-width: 360px) {
+  .wheel-card,
+  .panel-card {
+    padding: 0.75rem !important;
+  }
+}
+
+/* =========================================================================
+   BOTÓN FLOTANTE DE REGRESO AL PORTAL (RDev × Gemini • Hub)
+   ========================================================================= */
+.rdev-hub-back {
+  position: fixed;
+  bottom: 14px;
+  left: 14px;
+  z-index: 9999;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(7, 11, 20, 0.86);
+  color: #a5f3fc;
+  border: 1px solid rgba(34, 211, 238, 0.38);
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.rdev-hub-back:hover {
+  transform: translateY(-2px);
+  border-color: rgba(34, 211, 238, 0.85);
+}
