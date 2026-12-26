@@ -80,7 +80,7 @@
       if (p.id === 'proj_ruleta' && (!p.version || p.version === 'v3.1')) {
         return { ...p, version: def.version, url: def.url, description: def.description, tags: def.tags, tasks: def.tasks };
       }
-      if (p.id === 'proj_brackets' && (!p.version || p.version === 'v0.1' || p.version === 'v1.0' || p.version === 'v1.1' || p.status === 'pending')) {
+      if (p.id === 'proj_brackets' && (!p.version || p.version === 'v0.1' || p.version === 'v1.0' || p.version === 'v1.1' || p.version === 'v1.2' || p.status === 'pending')) {
         return { ...p, emoji: def.emoji, title: def.title, version: def.version, status: def.status, progress: def.progress, url: def.url, description: def.description, tags: def.tags, tasks: def.tasks };
       }
       return p;

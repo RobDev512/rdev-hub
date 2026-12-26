@@ -50,6 +50,9 @@
               <span class="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse"></span>
               <span>EN VIVO</span>
             </span>
+            <span id="live-room-badge" class="hidden inline-flex items-center px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-200 text-[10px] font-extrabold tracking-wider shrink-0">
+              Sala: —
+            </span>
           </div>
           <p class="text-[11px] text-slate-400 hidden sm:block truncate">
             Marcador y seguimiento de rondas en tiempo real · RDev × Gemini • Hub
@@ -89,6 +92,16 @@
         </a>
 
         <button
+          id="live-org-btn"
+          type="button"
+          class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/40 text-indigo-200 text-xs font-bold transition active:scale-95 shrink-0"
+          title="Iniciar sesión como Organizador para arbitrar tu sala"
+        >
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span class="hidden sm:inline">Organizador</span>
+        </button>
+
+        <button
           id="rdev-auth-btn"
           type="button"
           class="rdev-auth-pill"
@@ -117,9 +130,9 @@
 
     <!-- Estado vacío -->
     <div id="live-empty" class="hidden glass-card rounded-3xl p-10 text-center space-y-2 border border-slate-800">
-      <p class="text-base font-black text-white">Aún no hay un torneo publicado en vivo</p>
-      <p class="text-xs text-slate-400">
-        El organizador debe iniciar sesión como Admin en <strong>Torneo &amp; Equipos</strong>, sortear las llaves y esperar a que se sincronicen con Google Sheets.
+      <p id="live-empty-title" class="text-base font-black text-white">Aún no hay un torneo publicado en vivo</p>
+      <p id="live-empty-desc" class="text-xs text-slate-400">
+        El organizador debe iniciar sesión en <strong>Torneo &amp; Equipos</strong>, sortear las llaves y pulsar <strong>Vista en Vivo</strong> para publicar su sala.
       </p>
     </div>
 
@@ -199,7 +212,7 @@
   </main>
 
   <footer class="w-full text-center py-4 px-3 text-xs text-slate-500 border-t border-slate-900/80">
-    <strong>Torneo en Vivo</strong> · <span class="text-cyan-400/90 font-semibold">v1.2</span> · RDev × Gemini • Hub · Seguimiento en Tiempo Real
+    <strong>Torneo en Vivo</strong> · <span class="text-cyan-400/90 font-semibold">v1.3</span> · RDev × Gemini • Hub · Seguimiento Multi-Sala en Tiempo Real
   </footer>
 
   <a href="../../" id="rdev-hub-back" class="rdev-hub-back" title="Volver a RDev × Gemini • Hub">← RDev Hub</a>
@@ -208,6 +221,7 @@
   <script src="../../js/rdev-cloud.js"></script>
   <script src="./js/audio.js"></script>
   <script src="./js/storage.js"></script>
+  <script src="./js/rooms.js"></script>
   <script src="./js/live.js"></script>
 </body>
 </html>

@@ -1,10 +1,11 @@
 /**
  * =========================================================================
- * TORNEO & EQUIPOS v1.1 · LÓGICA PRINCIPAL (RDev × Gemini • Hub)
- * - Modo 1: Equipos Aleatorios (vista previa en vivo, balance por nivel, capitán)
+ * TORNEO & EQUIPOS v1.3 · LÓGICA PRINCIPAL (RDev × Gemini • Hub)
+ * - Modo 1: Equipos Aleatorios + Constructor Dinámico (chips, pool 1-clic, Drag & Drop)
  * - Modo 2: Llaves de Eliminación Directa (2 a 32 competidores, BYEs automáticos,
  *   líneas conectoras SVG, Llave de Perdedores / Consolación de R1, 3er lugar,
  *   marcadores, simular ronda, confeti y podio)
+ * - Salas en vivo multi-organizador (?room=CODIGO) vía window.BRACKETS_ROOMS
  * - Botón global "Limpiar todo" con Deshacer
  * - Guardado local + Presets + JSON + WhatsApp + Excel (.xlsx/CSV) + Auto-Sync Sheets
  * =========================================================================
@@ -14,8 +15,12 @@
 
   const AUDIO = window.BRACKETS_AUDIO;
   const STORAGE = window.BRACKETS_STORAGE;
+  const ROOMS = window.BRACKETS_ROOMS;
   const MAX_PARTICIPANTS = 64;
   const MAX_BRACKET_PARTICIPANTS = 32;
+  let manualDraftMembers = [];
+  let roomAutoSaveTimer = null;
+  let draggedMemberInfo = null;
 
   const TEAM_COLORS = [
     { border: 'rgba(99, 102, 241, 0.45)', dot: '#818cf8', bg: 'rgba(99, 102, 241, 0.14)', text: '#c7d2fe' },
@@ -92,7 +97,13 @@
     teamsLivePreview: document.getElementById('teams-live-preview'),
     manualTeamForm: document.getElementById('manual-team-form'),
     manualTeamName: document.getElementById('manual-team-name'),
-    manualTeamMembers: document.getElementById('manual-team-members'),
+    manualMemberInput: document.getElementById('manual-member-input'),
+    manualMemberAddBtn: document.getElementById('manual-member-add-btn'),
+    manualTeamCreateBtn: document.getElementById('manual-team-create-btn'),
+    manualDraftWrap: document.getElementById('manual-draft-wrap'),
+    manualDraftChips: document.getElementById('manual-draft-chips'),
+    manualPoolWrap: document.getElementById('manual-pool-wrap'),
+    manualPoolChips: document.getElementById('manual-pool-chips'),
     bulkTeamsToggleBtn: document.getElementById('bulk-teams-toggle-btn'),
     bulkTeamsBox: document.getElementById('bulk-teams-box'),
     bulkTeamsTextarea: document.getElementById('bulk-teams-textarea'),
@@ -111,6 +122,7 @@
     resetBracketBtn: document.getElementById('reset-bracket-btn'),
     copyBracketBtn: document.getElementById('copy-bracket-btn'),
     exportBracketExcelBtn: document.getElementById('export-bracket-excel-btn'),
+    roomStatusBtn: document.getElementById('room-status-btn'),
     openLiveBtn: document.getElementById('open-live-btn'),
     copyLiveLinkBtn: document.getElementById('copy-live-link-btn'),
     thirdPlaceToggle: document.getElementById('third-place-toggle'),
@@ -235,6 +247,7 @@
   function saveState() {
     STORAGE.saveState(state);
     triggerCloudAutoSave();
+    triggerRoomAutoSave();
   }
 
   // =========================================================================
@@ -407,6 +420,7 @@
     });
     el.participantsList.appendChild(frag);
     updateModeCopyAndPreview();
+    renderManualBuilderChips();
   }
 
   function clearEverything() {
@@ -425,6 +439,7 @@
     state.participants = [];
     state.teams = [];
     state.bracket = null;
+    manualDraftMembers = [];
     closeChampionModal();
     saveState();
     renderParticipants();
@@ -511,6 +526,48 @@
     showToast(numTeams + ' equipos generados.');
   }
 
+  function renderManualBuilderChips() {
+    if (el.manualDraftWrap && el.manualDraftChips) {
+      el.manualDraftWrap.classList.toggle('hidden', manualDraftMembers.length === 0);
+      el.manualDraftChips.innerHTML = manualDraftMembers.map(function (m) {
+        return (
+          '<span class="draft-chip">' +
+            '<span>' + escapeHtml(m.name) + '</span>' +
+            '<button type="button" data-remove-draft="' + escapeHtml(m.id) + '" aria-label="Quitar ' + escapeHtml(m.name) + '">' +
+              '<svg class="w-2.5 h-2.5 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
+            '</button>' +
+          '</span>'
+        );
+      }).join('');
+    }
+
+    if (el.manualPoolWrap && el.manualPoolChips) {
+      const usedNames = {};
+      manualDraftMembers.forEach(function (m) {
+        if (m && m.name) usedNames[m.name.trim().toLowerCase()] = true;
+      });
+      state.teams.forEach(function (t) {
+        if (!Array.isArray(t.members)) return;
+        t.members.forEach(function (m) {
+          if (m && m.name) usedNames[m.name.trim().toLowerCase()] = true;
+        });
+      });
+
+      const available = state.participants.filter(function (p) {
+        return p && p.name && !usedNames[p.name.trim().toLowerCase()];
+      });
+
+      el.manualPoolWrap.classList.toggle('hidden', available.length === 0);
+      el.manualPoolChips.innerHTML = available.map(function (p) {
+        return (
+          '<button type="button" class="pool-chip" data-pool-add="' + escapeHtml(p.id) + '" title="Añadir ' + escapeHtml(p.name) + ' al equipo">' +
+            '<span>+</span><span>' + escapeHtml(p.name) + '</span>' +
+          '</button>'
+        );
+      }).join('');
+    }
+  }
+
   function renderTeams() {
     const hasTeams = state.teams.length > 0;
     el.teamsEmpty.classList.toggle('hidden', hasTeams);
@@ -525,6 +582,7 @@
     el.teamBalanceToggle.checked = Boolean(state.teamSettings.balance);
     el.teamCaptainToggle.checked = Boolean(state.teamSettings.captain);
     updateModeCopyAndPreview();
+    renderManualBuilderChips();
 
     if (!hasTeams) {
       el.teamsGrid.innerHTML = '';
@@ -540,9 +598,10 @@
       const membersHtml = team.members.map(function (m, mIdx) {
         const isCap = team.captainId && team.captainId === m.id;
         return (
-          '<li class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-950/70 border border-slate-800/80">' +
+          '<li class="team-member-draggable flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-950/70 border border-slate-800/80 hover:border-cyan-500/40" draggable="true" data-drag-team="' + idx + '" data-drag-member="' + escapeHtml(m.id) + '" title="Arrastra para mover a otro equipo">' +
             '<div class="flex items-center gap-2 min-w-0">' +
-              '<span class="text-[10px] font-bold text-slate-500 w-4">' + (mIdx + 1) + '.</span>' +
+              '<svg class="w-3 h-3 text-slate-600 shrink-0 pointer-events-none" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>' +
+              '<span class="text-[10px] font-bold text-slate-500 w-3.5">' + (mIdx + 1) + '.</span>' +
               '<span class="text-xs sm:text-sm font-semibold text-slate-100 truncate">' + escapeHtml(m.name) + '</span>' +
               (isCap ? '<span class="px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[9px] font-extrabold uppercase shrink-0">Cap</span>' : '') +
             '</div>' +
@@ -559,7 +618,7 @@
       }).join('');
 
       return (
-        '<article class="rounded-2xl p-3.5 bg-slate-900/90 border flex flex-col gap-2.5" style="border-color:' + c.border + ';">' +
+        '<article class="team-card rounded-2xl p-3.5 bg-slate-900/90 border flex flex-col gap-2.5" data-team-card="' + idx + '" style="border-color:' + c.border + ';">' +
           '<div class="flex items-center justify-between gap-2">' +
             '<div class="flex items-center gap-2 min-w-0 flex-1">' +
               '<span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:' + c.dot + ';"></span>' +
@@ -576,7 +635,7 @@
           '</div>' +
           (membersHtml
             ? '<ul class="space-y-1.5">' + membersHtml + '</ul>'
-            : '<p class="text-[11px] text-slate-500 italic px-1">Sin integrantes todavía.</p>') +
+            : '<p class="text-[11px] text-slate-500 italic px-1 py-2 rounded-xl border border-dashed border-slate-800 text-center">Arrastra integrantes aquí o añádelos abajo.</p>') +
           '<form data-add-member-team="' + idx + '" class="flex gap-1.5 pt-1">' +
             '<input type="text" maxlength="32" placeholder="+ Añadir integrante..." class="flex-1 min-w-0 px-2.5 py-1 rounded-lg bg-slate-950/80 border border-slate-800 focus:border-cyan-400 outline-none text-[11px] text-white placeholder:text-slate-500" />' +
             '<button type="submit" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-cyan-500/20 border border-slate-700 text-cyan-200 text-[11px] font-bold transition">+</button>' +
@@ -1363,20 +1422,69 @@
     el.bracketsCloudStatus.textContent = text;
   }
 
+  function buildActiveStateSnapshot() {
+    return {
+      title: state.title,
+      mode: state.mode,
+      participants: state.participants,
+      teamSettings: state.teamSettings,
+      teams: state.teams,
+      thirdPlaceEnabled: state.thirdPlaceEnabled,
+      consolationEnabled: state.consolationEnabled,
+      bracket: state.bracket,
+    };
+  }
+
   function buildCloudPayload() {
     return {
       presets: state.presets,
-      activeState: {
-        title: state.title,
-        mode: state.mode,
-        participants: state.participants,
-        teamSettings: state.teamSettings,
-        teams: state.teams,
-        thirdPlaceEnabled: state.thirdPlaceEnabled,
-        consolationEnabled: state.consolationEnabled,
-        bracket: state.bracket,
-      },
+      activeState: buildActiveStateSnapshot(),
     };
+  }
+
+  function updateRoomStatusUI() {
+    if (!el.roomStatusBtn || !ROOMS) return;
+    const activeRoom = ROOMS.getActiveRoom();
+    const org = ROOMS.getOrgUser();
+    const isMaster = isAdminMode();
+    if (activeRoom && (org || isMaster)) {
+      el.roomStatusBtn.className = 'px-3 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/45 text-cyan-200 font-bold text-xs transition active:scale-95 flex items-center gap-1.5';
+      el.roomStatusBtn.querySelector('span').textContent = 'Sala: ' + activeRoom;
+    } else if (org) {
+      el.roomStatusBtn.className = 'px-3 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 font-bold text-xs transition active:scale-95 flex items-center gap-1.5';
+      el.roomStatusBtn.querySelector('span').textContent = '@' + org.username;
+    } else if (isMaster) {
+      el.roomStatusBtn.className = 'px-3 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 font-bold text-xs transition active:scale-95 flex items-center gap-1.5';
+      el.roomStatusBtn.querySelector('span').textContent = 'Nueva Sala (Admin)';
+    } else {
+      el.roomStatusBtn.className = 'px-3 py-2.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/40 text-indigo-200 font-bold text-xs transition active:scale-95 flex items-center gap-1.5';
+      el.roomStatusBtn.querySelector('span').textContent = 'Cuenta Organizador';
+    }
+  }
+
+  function triggerRoomAutoSave() {
+    if (!ROOMS || !ROOMS.hasEditorSession()) return;
+    const code = ROOMS.getActiveRoom();
+    if (!code) return;
+    clearTimeout(roomAutoSaveTimer);
+    roomAutoSaveTimer = setTimeout(function () {
+      ROOMS.publishRoom(code, buildActiveStateSnapshot()).catch(function () {});
+    }, 2200);
+  }
+
+  async function ensureAndPublishRoom() {
+    if (!ROOMS) return null;
+    if (!ROOMS.hasEditorSession()) return null;
+    const code = ROOMS.getActiveRoom() || ROOMS.generateRoomCode();
+    ROOMS.setActiveRoom(code);
+    updateRoomStatusUI();
+    const res = await ROOMS.publishRoom(code, buildActiveStateSnapshot());
+    updateRoomStatusUI();
+    if (res && res.ok) {
+      return res.roomCode || code;
+    }
+    showToast((res && res.error) || 'No se pudo publicar la sala en Google Sheets.');
+    return code;
   }
 
   function triggerCloudAutoSave() {
@@ -1675,31 +1783,112 @@
         });
     }
 
+    // Constructor dinámico manual de equipos (chips + pool 1-clic + sin comas)
+    function addDraftMemberFromValue(rawVal) {
+      const m = STORAGE.normalizeParticipant(rawVal);
+      if (!m) return;
+      const dup = manualDraftMembers.some(function (x) {
+        return x.name.trim().toLowerCase() === m.name.trim().toLowerCase();
+      });
+      if (dup) {
+        showToast(m.name + ' ya está en este equipo.');
+        return;
+      }
+      manualDraftMembers.push(m);
+      if (el.manualMemberInput) el.manualMemberInput.value = '';
+      renderManualBuilderChips();
+      AUDIO.playAdd();
+    }
+
+    function commitManualTeam() {
+      const tName = el.manualTeamName ? el.manualTeamName.value.trim().slice(0, 28) : '';
+      if (!tName) {
+        showToast('Escribe un nombre para el equipo.');
+        if (el.manualTeamName) el.manualTeamName.focus();
+        return;
+      }
+      // Si el usuario dejó un nombre escrito en el input de integrante sin pulsar +, lo incluimos automáticamente
+      if (el.manualMemberInput && el.manualMemberInput.value.trim()) {
+        const pending = STORAGE.normalizeParticipant(el.manualMemberInput.value);
+        if (pending && !manualDraftMembers.some(function (x) { return x.name.trim().toLowerCase() === pending.name.trim().toLowerCase(); })) {
+          manualDraftMembers.push(pending);
+        }
+        el.manualMemberInput.value = '';
+      }
+      const members = manualDraftMembers.slice();
+      state.teams.push({
+        id: 'mteam_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        name: tName,
+        members: members,
+        captainId: state.teamSettings.captain && members[0] ? members[0].id : null,
+      });
+      manualDraftMembers = [];
+      if (el.manualTeamName) {
+        el.manualTeamName.value = '';
+        el.manualTeamName.focus();
+      }
+      saveState();
+      renderTeams();
+      AUDIO.playAdd();
+      showToast('Equipo creado: ' + tName + (members.length ? ' (' + members.length + ')' : ''));
+    }
+
     if (el.manualTeamForm) {
       el.manualTeamForm.addEventListener('submit', function (e) {
         e.preventDefault();
-        const tName = el.manualTeamName.value.trim().slice(0, 28);
-        const members = el.manualTeamMembers.value.split(/[,;]+/).map(function (m) {
-          return STORAGE.normalizeParticipant(m);
-        }).filter(Boolean);
-        if (!tName) {
-          showToast('Escribe un nombre para el equipo.');
-          el.manualTeamName.focus();
-          return;
+      });
+    }
+    if (el.manualTeamName) {
+      el.manualTeamName.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (manualDraftMembers.length > 0) commitManualTeam();
+          else if (el.manualMemberInput) el.manualMemberInput.focus();
         }
-        state.teams.push({
-          id: 'mteam_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-          name: tName,
-          members: members,
-          captainId: state.teamSettings.captain && members[0] ? members[0].id : null,
+      });
+    }
+    if (el.manualMemberInput) {
+      el.manualMemberInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addDraftMemberFromValue(el.manualMemberInput.value);
+        }
+      });
+    }
+    if (el.manualMemberAddBtn) {
+      el.manualMemberAddBtn.addEventListener('click', function () {
+        if (!el.manualMemberInput) return;
+        addDraftMemberFromValue(el.manualMemberInput.value);
+        el.manualMemberInput.focus();
+      });
+    }
+    if (el.manualTeamCreateBtn) {
+      el.manualTeamCreateBtn.addEventListener('click', commitManualTeam);
+    }
+    if (el.manualDraftChips) {
+      el.manualDraftChips.addEventListener('click', function (e) {
+        const rm = e.target.closest('[data-remove-draft]');
+        if (!rm) return;
+        const id = rm.getAttribute('data-remove-draft');
+        manualDraftMembers = manualDraftMembers.filter(function (m) { return m.id !== id; });
+        renderManualBuilderChips();
+        AUDIO.playRemove();
+      });
+    }
+    if (el.manualPoolChips) {
+      el.manualPoolChips.addEventListener('click', function (e) {
+        const addBtn = e.target.closest('[data-pool-add]');
+        if (!addBtn) return;
+        const pId = addBtn.getAttribute('data-pool-add');
+        const found = state.participants.find(function (p) { return p.id === pId; });
+        if (!found) return;
+        manualDraftMembers.push({
+          id: found.id,
+          name: found.name,
+          level: found.level || 3,
         });
-        el.manualTeamName.value = '';
-        el.manualTeamMembers.value = '';
-        el.manualTeamName.focus();
-        saveState();
-        renderTeams();
+        renderManualBuilderChips();
         AUDIO.playAdd();
-        showToast('Equipo creado: ' + tName);
       });
     }
 
@@ -1792,6 +1981,67 @@
       AUDIO.playAdd();
     });
 
+    // Drag & Drop de integrantes entre tarjetas de equipo
+    el.teamsGrid.addEventListener('dragstart', function (e) {
+      const item = e.target.closest('[data-drag-member]');
+      if (!item) return;
+      const fromTeam = parseInt(item.getAttribute('data-drag-team'), 10);
+      const memberId = item.getAttribute('data-drag-member');
+      draggedMemberInfo = { fromTeam: fromTeam, memberId: memberId };
+      item.classList.add('is-dragging');
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        try { e.dataTransfer.setData('text/plain', memberId); } catch (_) {}
+      }
+    });
+    el.teamsGrid.addEventListener('dragend', function () {
+      draggedMemberInfo = null;
+      el.teamsGrid.querySelectorAll('.is-dragging').forEach(function (n) { n.classList.remove('is-dragging'); });
+      el.teamsGrid.querySelectorAll('.is-drop-target').forEach(function (n) { n.classList.remove('is-drop-target'); });
+    });
+    el.teamsGrid.addEventListener('dragover', function (e) {
+      if (!draggedMemberInfo) return;
+      const card = e.target.closest('[data-team-card]');
+      if (!card) return;
+      const targetIdx = parseInt(card.getAttribute('data-team-card'), 10);
+      if (targetIdx === draggedMemberInfo.fromTeam) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+      el.teamsGrid.querySelectorAll('.is-drop-target').forEach(function (n) {
+        if (n !== card) n.classList.remove('is-drop-target');
+      });
+      card.classList.add('is-drop-target');
+    });
+    el.teamsGrid.addEventListener('dragleave', function (e) {
+      const card = e.target.closest('[data-team-card]');
+      if (!card) return;
+      if (!card.contains(e.relatedTarget)) card.classList.remove('is-drop-target');
+    });
+    el.teamsGrid.addEventListener('drop', function (e) {
+      if (!draggedMemberInfo) return;
+      const card = e.target.closest('[data-team-card]');
+      if (!card) return;
+      e.preventDefault();
+      card.classList.remove('is-drop-target');
+      const toTeam = parseInt(card.getAttribute('data-team-card'), 10);
+      const fromTeam = draggedMemberInfo.fromTeam;
+      const memberId = draggedMemberInfo.memberId;
+      draggedMemberInfo = null;
+      if (toTeam === fromTeam || !state.teams[fromTeam] || !state.teams[toTeam]) return;
+      const src = state.teams[fromTeam];
+      const dst = state.teams[toTeam];
+      const idx = src.members.findIndex(function (m) { return m.id === memberId; });
+      if (idx === -1) return;
+      const moved = src.members.splice(idx, 1)[0];
+      if (src.captainId === moved.id) src.captainId = src.members[0] ? src.members[0].id : null;
+      dst.members.push(moved);
+      if (!dst.captainId && state.teamSettings.captain) dst.captainId = moved.id;
+      saveState();
+      renderTeams();
+      AUDIO.playClick();
+      showToast(moved.name + ' movido a ' + dst.name);
+    });
+
     el.copyTeamsBtn.addEventListener('click', function () {
       if (!state.teams.length) return;
       STORAGE.copyTextReliable(STORAGE.formatTeamsWhatsApp(state)).then(function (ok) {
@@ -1881,22 +2131,70 @@
     el.copyBracketBtn.addEventListener('click', copyBracket);
     el.exportBracketExcelBtn.addEventListener('click', exportBracket);
 
+    if (el.roomStatusBtn && ROOMS) {
+      el.roomStatusBtn.addEventListener('click', function () {
+        ROOMS.openOrgModal(function () {
+          updateRoomStatusUI();
+        }, {
+          onNewRoom: async function (newCode) {
+            const published = await ROOMS.publishRoom(newCode, buildActiveStateSnapshot());
+            updateRoomStatusUI();
+            if (published && published.ok) {
+              AUDIO.playAdd();
+              showToast('Nueva sala creada: ' + newCode);
+            }
+          },
+          onSelectRoom: function (code) {
+            updateRoomStatusUI();
+            showToast('Sala activa: ' + code);
+          },
+        });
+      });
+    }
+
     if (el.openLiveBtn) {
-      el.openLiveBtn.addEventListener('click', function () {
+      el.openLiveBtn.addEventListener('click', async function () {
+        if (!ROOMS || !ROOMS.hasEditorSession()) {
+          if (ROOMS) {
+            ROOMS.openOrgModal(async function (org) {
+              updateRoomStatusUI();
+              if (org) {
+                const code = await ensureAndPublishRoom();
+                if (code) {
+                  showToast('Sala publicada: ' + code);
+                  window.open('./live.html?room=' + encodeURIComponent(code), '_blank', 'noopener,noreferrer');
+                }
+              }
+            }, { tab: 'register' });
+          } else {
+            window.open('./live.html', '_blank', 'noopener,noreferrer');
+          }
+          return;
+        }
+        const code = await ensureAndPublishRoom();
         if (isAdminMode() && window.RDEV_CLOUD && window.RDEV_CLOUD.isConfigured()) {
           window.RDEV_CLOUD.saveApp('brackets', buildCloudPayload()).catch(function () {});
         }
-        window.open('./live.html', '_blank', 'noopener,noreferrer');
+        const target = code ? ('./live.html?room=' + encodeURIComponent(code)) : './live.html';
+        window.open(target, '_blank', 'noopener,noreferrer');
       });
     }
 
     if (el.copyLiveLinkBtn) {
-      el.copyLiveLinkBtn.addEventListener('click', function () {
-        const liveUrl = new URL('./live.html', window.location.href).href;
+      el.copyLiveLinkBtn.addEventListener('click', async function () {
+        if (!ROOMS || !ROOMS.hasEditorSession()) {
+          if (ROOMS) {
+            showToast('Inicia sesión o crea tu cuenta gratis para generar un link de sala propio.');
+            ROOMS.openOrgModal(function () { updateRoomStatusUI(); }, { tab: 'register' });
+          }
+          return;
+        }
+        const code = await ensureAndPublishRoom();
+        const liveUrl = new URL('./live.html' + (code ? ('?room=' + encodeURIComponent(code)) : ''), window.location.href).href;
         STORAGE.copyTextReliable(liveUrl).then(function (ok) {
           if (ok) {
             AUDIO.playAdd();
-            showToast('Enlace de Vista en Vivo copiado.');
+            showToast('Link en vivo copiado' + (code ? ' (Sala ' + code + ')' : '') + '.');
           }
         });
       });
@@ -2051,9 +2349,12 @@
     if (window.RDEV_CLOUD && typeof window.RDEV_CLOUD.bindAdminTrigger === 'function') {
       window.RDEV_CLOUD.bindAdminTrigger(el.rdevAuthBtn, function (isAdmin) {
         updateAdminUI();
+        updateRoomStatusUI();
         if (isAdmin) syncFromCloud(false);
       }, { variant: 'header' });
     }
+    window.addEventListener('brackets:org-changed', updateRoomStatusUI);
+    updateRoomStatusUI();
     if (isAdminMode()) {
       syncFromCloud(false);
     }

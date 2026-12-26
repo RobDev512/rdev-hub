@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Torneo &amp; Equipos v1.2 · RDev × Gemini • Hub</title>
+  <title>Torneo &amp; Equipos v1.3 · RDev × Gemini • Hub</title>
 
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <script src="https://cdn.tailwindcss.com"></script>
@@ -54,7 +54,7 @@
               class="text-sm sm:text-lg font-black tracking-tight text-white truncate outline-none focus:ring-1 focus:ring-cyan-400/60 rounded px-1 -ml-1 max-w-[165px] sm:max-w-[260px]"
             >Torneo &amp; Equipos</h1>
             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-cyan-200 text-[10px] font-extrabold tracking-wide shrink-0">
-              <span>v1.2</span>
+              <span>v1.3</span>
               <span class="hidden sm:inline text-slate-300 font-semibold">· Estudio</span>
             </span>
           </div>
@@ -266,34 +266,60 @@
               </button>
             </div>
 
-            <form id="manual-team-form" class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-              <input
-                id="manual-team-name"
-                name="brackets-manual-team-name"
-                type="text"
-                maxlength="28"
-                placeholder="Nombre del equipo (ej. Team Alpha)"
-                autocomplete="off"
-                data-lpignore="true"
-                data-1p-ignore="true"
-                class="sm:col-span-4 px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 outline-none text-xs text-white placeholder:text-slate-500"
-              />
-              <input
-                id="manual-team-members"
-                name="brackets-manual-team-members"
-                type="text"
-                placeholder="Integrantes separados por coma (ej. Ana, Luis)"
-                autocomplete="off"
-                data-lpignore="true"
-                data-1p-ignore="true"
-                class="sm:col-span-5 px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 outline-none text-xs text-white placeholder:text-slate-500"
-              />
-              <button
-                type="submit"
-                class="sm:col-span-3 px-3 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-black text-xs transition active:scale-95"
-              >
-                + Crear equipo
-              </button>
+            <form id="manual-team-form" class="space-y-2.5">
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <input
+                  id="manual-team-name"
+                  name="brackets-manual-team-name"
+                  type="text"
+                  maxlength="28"
+                  placeholder="Nombre del equipo (ej. Team Alpha)"
+                  autocomplete="off"
+                  data-lpignore="true"
+                  data-1p-ignore="true"
+                  class="sm:col-span-4 px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 outline-none text-xs text-white placeholder:text-slate-500"
+                />
+                <div class="sm:col-span-5 flex gap-1.5">
+                  <input
+                    id="manual-member-input"
+                    name="brackets-manual-member-input"
+                    type="text"
+                    maxlength="36"
+                    placeholder="Agregar integrante y pulsar Enter..."
+                    autocomplete="off"
+                    data-lpignore="true"
+                    data-1p-ignore="true"
+                    class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 outline-none text-xs text-white placeholder:text-slate-500"
+                  />
+                  <button
+                    id="manual-member-add-btn"
+                    type="button"
+                    class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-cyan-500/25 border border-slate-700 hover:border-cyan-400/50 text-cyan-200 font-black text-xs transition shrink-0"
+                    title="Añadir integrante a este equipo"
+                  >+</button>
+                </div>
+                <button
+                  id="manual-team-create-btn"
+                  type="button"
+                  class="sm:col-span-3 px-3 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-black text-xs transition active:scale-95"
+                >
+                  Crear equipo
+                </button>
+              </div>
+
+              <!-- Integrantes agregados al equipo en borrador -->
+              <div id="manual-draft-wrap" class="hidden flex flex-wrap items-center gap-1.5 p-2 rounded-xl bg-slate-950/65 border border-indigo-400/25">
+                <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-300 mr-1">En el equipo:</span>
+                <div id="manual-draft-chips" class="flex flex-wrap gap-1.5"></div>
+              </div>
+
+              <!-- Pool clicable de jugadores sin equipo de la columna izquierda -->
+              <div id="manual-pool-wrap" class="hidden space-y-1.5">
+                <p class="text-[10px] font-bold text-slate-400">
+                  Clic rápido para añadir jugadores disponibles (también puedes <strong>arrastrar y soltar</strong> integrantes entre tarjetas de equipo):
+                </p>
+                <div id="manual-pool-chips" class="flex flex-wrap gap-1.5"></div>
+              </div>
             </form>
 
             <div id="bulk-teams-box" class="hidden space-y-2 pt-1">
@@ -449,10 +475,20 @@
             </button>
 
             <button
+              id="room-status-btn"
+              type="button"
+              class="px-3 py-2.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/40 text-indigo-200 font-bold text-xs transition active:scale-95 flex items-center gap-1.5"
+              title="Cuenta de Organizador y gestión de salas en vivo"
+            >
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span>Cuenta Organizador</span>
+            </button>
+
+            <button
               id="open-live-btn"
               type="button"
               class="px-3 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold text-xs transition active:scale-95 flex items-center gap-1.5"
-              title="Abrir vista en vivo para árbitros y espectadores"
+              title="Publicar y abrir vista en vivo para árbitros y espectadores"
             >
               <span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span>
               <span>Vista en Vivo</span>
@@ -629,7 +665,7 @@
 
   <!-- Pie de página unificado -->
   <footer class="w-full text-center py-4 px-3 text-xs text-slate-500 border-t border-slate-900/80">
-    <strong>Torneo &amp; Equipos</strong> · <span class="text-cyan-400/90 font-semibold">v1.2 Edición Estudio</span> · RDev × Gemini • Hub · Equipos Fijos, Llaves y En Vivo
+    <strong>Torneo &amp; Equipos</strong> · <span class="text-cyan-400/90 font-semibold">v1.3 Edición Estudio</span> · RDev × Gemini • Hub · Equipos Dinámicos, Salas Multi-Organizador y En Vivo
   </footer>
 
   <!-- Botón flotante de regreso al portal -->
@@ -640,6 +676,7 @@
   <script src="../../js/rdev-cloud.js"></script>
   <script src="./js/audio.js"></script>
   <script src="./js/storage.js"></script>
+  <script src="./js/rooms.js"></script>
   <script src="./js/app.js"></script>
 </body>
 </html>

@@ -333,3 +333,86 @@ textarea {
   transform: translateY(-2px);
   border-color: rgba(34, 211, 238, 0.85);
 }
+
+/* =========================================================================
+   v1.3 · CONSTRUCTOR DINÁMICO (CHIPS + POOL + DRAG & DROP ENTRE EQUIPOS)
+   ========================================================================= */
+.team-card {
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease, background-color 0.16s ease;
+}
+
+.team-card.is-drop-target {
+  border-style: dashed !important;
+  border-color: #22d3ee !important;
+  background-color: rgba(6, 182, 212, 0.12) !important;
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.25), 0 12px 28px -12px rgba(34, 211, 238, 0.35);
+}
+
+.team-member-draggable {
+  cursor: grab;
+  transition: background-color 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+}
+
+.team-member-draggable:active {
+  cursor: grabbing;
+}
+
+.team-member-draggable.is-dragging {
+  opacity: 0.45;
+  border-color: rgba(34, 211, 238, 0.65);
+}
+
+.draft-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px 4px 10px;
+  border-radius: 999px;
+  background: rgba(99, 102, 241, 0.22);
+  border: 1px solid rgba(129, 140, 248, 0.48);
+  color: #e0e7ff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.draft-chip button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(15, 23, 42, 0.55);
+  color: #c7d2fe;
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.draft-chip button:hover {
+  background: rgba(244, 63, 94, 0.4);
+  color: #fff;
+}
+
+.pool-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #bae6fd;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+.pool-chip:hover {
+  background: rgba(6, 182, 212, 0.2);
+  border-color: rgba(34, 211, 238, 0.72);
+  color: #fff;
+  transform: translateY(-1px);
+}

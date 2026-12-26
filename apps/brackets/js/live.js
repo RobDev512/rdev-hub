@@ -1,10 +1,9 @@
 /**
  * =========================================================================
- * TORNEO EN VIVO v1.2 · PÁGINA HERMANA (ESPECTADORES + MODO ÁRBITRO)
- * - Visitantes: ven el marcador, próximos partidos, llaves y equipos en vivo
- *   (auto-actualización cada 12s desde Google Sheets · App_brackets)
- * - Admin (Árbitro): inicia sesión con el mismo botón de arriba a la derecha
- *   y puede marcar ganadores y marcadores directo desde aquí con guardado vivo.
+ * TORNEO EN VIVO v1.3 · PÁGINA HERMANA (ESPECTADORES + MULTI-SALA + ÁRBITRO)
+ * - Con ?room=CODIGO: consulta la sala Room_<CODIGO> cada 12s y permite arbitrar
+ *   al Organizador dueño de la sala (o al Admin Maestro del Hub).
+ * - Sin ?room=: conserva la compatibilidad con el torneo por defecto (App_brackets).
  * =========================================================================
  */
 (function () {
@@ -12,10 +11,15 @@
 
   const AUDIO = window.BRACKETS_AUDIO;
   const STORAGE = window.BRACKETS_STORAGE;
+  const ROOMS = window.BRACKETS_ROOMS;
   const REFRESH_INTERVAL_MS = 12000;
+  const roomCodeParam = ROOMS
+    ? ROOMS.sanitizeRoomCode(new URLSearchParams(window.location.search).get('room') || '')
+    : '';
 
   let fullCloudData = null; // { presets, activeState }
   let active = null;        // activeState object
+  let roomOwner = '';
   let lastUpdatedAt = '';
   let isSaving = false;
   let scoreSaveTimer = null;
@@ -27,9 +31,11 @@
   const el = {
     liveTitle: document.getElementById('live-title'),
     liveStatusPill: document.getElementById('live-status-pill'),
+    liveRoomBadge: document.getElementById('live-room-badge'),
     liveRefreshBtn: document.getElementById('live-refresh-btn'),
     liveCopyLinkBtn: document.getElementById('live-copy-link-btn'),
     liveEditorLink: document.getElementById('live-editor-link'),
+    liveOrgBtn: document.getElementById('live-org-btn'),
     rdevAuthBtn: document.getElementById('rdev-auth-btn'),
 
     liveRoleBanner: document.getElementById('live-role-banner'),
@@ -38,6 +44,8 @@
     liveUpdatedAt: document.getElementById('live-updated-at'),
 
     liveEmpty: document.getElementById('live-empty'),
+    liveEmptyTitle: document.getElementById('live-empty-title'),
+    liveEmptyDesc: document.getElementById('live-empty-desc'),
     liveChampionBanner: document.getElementById('live-champion-banner'),
     liveChampionName: document.getElementById('live-champion-name'),
     liveChampionMembers: document.getElementById('live-champion-members'),
@@ -81,6 +89,13 @@
 
   function isAdminMode() {
     return Boolean(window.RDEV_CLOUD && typeof window.RDEV_CLOUD.isAdmin === 'function' && window.RDEV_CLOUD.isAdmin());
+  }
+
+  function canReferee() {
+    if (roomCodeParam) {
+      return Boolean(ROOMS && ROOMS.canEditRoom(roomOwner));
+    }
+    return isAdminMode();
   }
 
   function showToast(msg) {
@@ -260,19 +275,24 @@
   }
 
   async function pushLiveUpdate() {
-    if (!isAdminMode() || !active || !window.RDEV_CLOUD || !window.RDEV_CLOUD.isConfigured()) return;
+    if (!canReferee() || !active) return;
     isSaving = true;
     el.liveUpdatedAt.textContent = 'Guardando en vivo...';
     try {
-      const payload = {
-        presets: (fullCloudData && Array.isArray(fullCloudData.presets)) ? fullCloudData.presets : STORAGE.loadPresets(),
-        activeState: active,
-      };
-      const resp = await window.RDEV_CLOUD.saveApp('brackets', payload);
+      let resp = null;
+      if (roomCodeParam && ROOMS) {
+        resp = await ROOMS.publishRoom(roomCodeParam, active);
+      } else if (window.RDEV_CLOUD && window.RDEV_CLOUD.isConfigured()) {
+        const payload = {
+          presets: (fullCloudData && Array.isArray(fullCloudData.presets)) ? fullCloudData.presets : STORAGE.loadPresets(),
+          activeState: active,
+        };
+        resp = await window.RDEV_CLOUD.saveApp('brackets', payload);
+      }
       if (resp && resp.ok) {
         lastUpdatedAt = resp.updatedAt || new Date().toISOString();
         el.liveUpdatedAt.textContent = formatTimeLabel(lastUpdatedAt) + ' · Guardado';
-        STORAGE.saveState(active);
+        if (!roomCodeParam) STORAGE.saveState(active);
       } else {
         el.liveUpdatedAt.textContent = 'Error al guardar';
         showToast((resp && resp.error) || 'No se pudo guardar en Sheets.');
@@ -286,7 +306,7 @@
   }
 
   function handlePickWinner(tree, roundIdx, matchIdx, side) {
-    if (!isAdminMode() || !active || !active.bracket) return;
+    if (!canReferee() || !active || !active.bracket) return;
     const b = active.bracket;
     const isThird = tree === 'third';
     const isCons = tree === 'cons';
@@ -327,25 +347,36 @@
   // =========================================================================
 
   function updateRoleUI() {
-    const admin = isAdminMode();
+    const admin = canReferee();
+    const org = ROOMS ? ROOMS.getOrgUser() : null;
+    if (el.liveRoomBadge) {
+      el.liveRoomBadge.classList.toggle('hidden', !roomCodeParam);
+      if (roomCodeParam) el.liveRoomBadge.textContent = 'Sala: ' + roomCodeParam;
+    }
+    if (el.liveOrgBtn) {
+      const span = el.liveOrgBtn.querySelector('span');
+      if (span) span.textContent = org ? ('@' + org.username) : 'Organizador';
+    }
+
     el.liveEditorLink.classList.toggle('hidden', !admin);
     el.liveEditorLink.classList.toggle('flex', admin);
 
+    const roomTag = roomCodeParam ? (' · Sala ' + roomCodeParam) : '';
     if (admin) {
       el.liveRoleBanner.className = 'px-4 py-2.5 rounded-2xl bg-emerald-500/12 border border-emerald-400/40 flex flex-wrap items-center justify-between gap-2 text-xs';
       el.liveRoleDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
-      el.liveRoleText.innerHTML = '<strong>Modo Árbitro / Organizador activo</strong> · Toca al ganador o edita marcadores para actualizar a todos en vivo.';
+      el.liveRoleText.innerHTML = '<strong>Modo Árbitro / Organizador activo' + escapeHtml(roomTag) + '</strong> · Toca al ganador o edita marcadores para actualizar a todos en vivo.';
       el.liveModeHint.textContent = 'Toca el nombre ganador en cada partido · Se guarda solo en Google Sheets';
     } else {
       el.liveRoleBanner.className = 'px-4 py-2.5 rounded-2xl bg-cyan-500/10 border border-cyan-400/30 flex flex-wrap items-center justify-between gap-2 text-xs';
       el.liveRoleDot.className = 'w-2 h-2 rounded-full bg-cyan-400';
-      el.liveRoleText.innerHTML = '<strong>Modo Espectador</strong> (solo lectura · se actualiza automáticamente cada 12s).';
+      el.liveRoleText.innerHTML = '<strong>Modo Espectador' + escapeHtml(roomTag) + '</strong> (solo lectura · se actualiza automáticamente cada 12s).';
       el.liveModeHint.textContent = 'Desliza horizontalmente para ver todas las rondas';
     }
   }
 
   function buildMatchCardHtml(match, tree, roundKey, matchIdx, isFinal, isConsolation) {
-    const admin = isAdminMode();
+    const admin = canReferee();
     const ready = Boolean(match.a && match.b && !match.a.bye && !match.b.bye);
     const aWon = Boolean(match.winner && match.a && match.winner.id === match.a.id);
     const bWon = Boolean(match.winner && match.b && match.winner.id === match.b.id);
@@ -594,6 +625,33 @@
       return;
     }
 
+    if (roomCodeParam && ROOMS) {
+      try {
+        const resp = await ROOMS.fetchRoom(roomCodeParam);
+        if (resp && resp.ok && !resp.empty && resp.data) {
+          roomOwner = resp.owner || '';
+          active = resp.data;
+          lastUpdatedAt = resp.updatedAt || '';
+          el.liveUpdatedAt.textContent = formatTimeLabel(lastUpdatedAt);
+          renderAll();
+          if (manual) showToast('Marcador actualizado.');
+          return;
+        }
+        roomOwner = (resp && resp.owner) || '';
+        active = null;
+        if (el.liveEmptyTitle) el.liveEmptyTitle.textContent = 'Sala ' + roomCodeParam + ' sin torneo publicado';
+        if (el.liveEmptyDesc) el.liveEmptyDesc.innerHTML = 'Esta sala aún no tiene llaves sorteadas. El organizador debe entrar en <strong>Torneo &amp; Equipos</strong>, sortear las llaves y pulsar <strong>Vista en Vivo</strong>.';
+        el.liveUpdatedAt.textContent = 'Sala vacía';
+        renderAll();
+        if (manual) showToast('Esta sala aún no tiene llaves publicadas.');
+        return;
+      } catch (_) {
+        el.liveUpdatedAt.textContent = 'Sin conexión';
+        if (manual) showToast('No se pudo conectar a Google Sheets.');
+        return;
+      }
+    }
+
     const cloud = window.RDEV_CLOUD;
     if (cloud && cloud.isConfigured()) {
       try {
@@ -640,8 +698,16 @@
       });
     });
 
+    if (el.liveOrgBtn && ROOMS) {
+      el.liveOrgBtn.addEventListener('click', function () {
+        ROOMS.openOrgModal(function () {
+          renderAll();
+        });
+      });
+    }
+
     function onPick(e) {
-      if (!isAdminMode()) return;
+      if (!canReferee()) return;
       const btn = e.target.closest('[data-pick-tree]');
       if (!btn || btn.disabled) return;
       handlePickWinner(
@@ -653,7 +719,7 @@
     }
 
     function onScore(e) {
-      if (!isAdminMode() || !active || !active.bracket) return;
+      if (!canReferee() || !active || !active.bracket) return;
       const inp = e.target.closest('[data-score-tree]');
       if (!inp) return;
       const tree = inp.getAttribute('data-score-tree');
@@ -684,6 +750,7 @@
         renderAll();
       }, { variant: 'header' });
     }
+    window.addEventListener('brackets:org-changed', renderAll);
     fetchLiveData(false);
     refreshTimer = setInterval(function () { fetchLiveData(false); }, REFRESH_INTERVAL_MS);
   }
