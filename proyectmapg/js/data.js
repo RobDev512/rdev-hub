@@ -93,7 +93,7 @@ window.PMG_DATA = {
     {
       id: 'proj_proyectmapg',
       emoji: '🗺️',
-      title: 'ProyectMapG · Hub robdev × G',
+      title: 'ProyectMapG · Hub RDev × Gemini',
       version: 'v1.2',
       status: 'published',
       category: 'Hub / IA',
@@ -106,7 +106,7 @@ window.PMG_DATA = {
       tasks: [
         { id: 'pm1', text: 'Vistas Kanban, Roadmap y Tarjetas interactivas', done: true },
         { id: 'pm2', text: 'Separar código en múltiples archivos (HTML/CSS/JS)', done: true },
-        { id: 'pm3', text: 'Publicar repositorio RDev-Hub en GitHub Pages', done: true },
+        { id: 'pm3', text: 'Publicar repositorio rdevxgemini-hub en GitHub Pages', done: true },
         { id: 'pm4', text: 'Integrar IAtlas v1.2 y Ruleta Universal v3.2 en el Hub', done: true },
       ],
     },
