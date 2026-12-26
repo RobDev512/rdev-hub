@@ -269,7 +269,31 @@
     try { sessionStorage.setItem(STORAGE_KEY, serialized); } catch (_) {}
 
     updateStorageStatusUI();
-    if (markUnsaved) setUnsavedIndicator(true);
+    if (markUnsaved) {
+      setUnsavedIndicator(true);
+      if (window.RDEV_CLOUD && typeof window.RDEV_CLOUD.scheduleAutoSave === 'function' && window.RDEV_CLOUD.isAdmin()) {
+        window.RDEV_CLOUD.scheduleAutoSave(
+          'proyectmapg',
+          () => ({ hubTitle: state.hubTitle, projects: state.projects }),
+          {
+            onStart: () => {
+              if (el.btnSaveLabel) el.btnSaveLabel.textContent = '☁️ Sync...';
+            },
+            onSuccess: () => {
+              setUnsavedIndicator(false);
+              if (el.btnSaveLabel) {
+                el.btnSaveLabel.textContent = '☁️ Guardado';
+                setTimeout(() => { el.btnSaveLabel.textContent = 'Guardar'; }, 1800);
+              }
+            },
+            onError: () => {
+              if (el.btnSaveLabel) el.btnSaveLabel.textContent = 'Guardar';
+            },
+          },
+          2400
+        );
+      }
+    }
     return savedLocal;
   }
 

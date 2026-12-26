@@ -147,7 +147,7 @@ body.presentation-mode .wheel-stage {
   max-width: min(88vw, calc(100dvh - 245px), 680px) !important;
 }
 body.presentation-mode .multi-wheel-stage {
-  max-width: min(82vw, 330px) !important;
+  max-width: min(85vw, 440px) !important;
 }
 body.presentation-mode .rdev-hub-back {
   opacity: 0.35;

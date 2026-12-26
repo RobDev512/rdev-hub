@@ -117,11 +117,9 @@
     finishedBanner: document.getElementById('finished-banner'),
     bannerNewGameBtn: document.getElementById('banner-new-game-btn'),
 
-    // Escenario A: Concéntrico (1 o 2)
+    // Escenario A: Concéntrico (1, 2 o 3 anillos en 1 rueda)
     concentricStageWrap: document.getElementById('concentric-stage-wrap'),
-    dualLegend: document.getElementById('dual-legend'),
-    legendR1Name: document.getElementById('legend-r1-name'),
-    legendR2Name: document.getElementById('legend-r2-name'),
+    concentricLegend: document.getElementById('concentric-legend'),
     wheelStage: document.getElementById('wheel-stage'),
     pointerWrap: document.getElementById('wheel-pointer-wrap'),
     canvasWrapper: document.getElementById('wheel-canvas-wrapper'),
@@ -131,26 +129,18 @@
     centerSpinBtn: document.getElementById('center-spin-btn'),
     centerSpinLabel: document.getElementById('center-spin-label'),
     liveTickersGrid: document.getElementById('live-tickers-grid'),
-    liveR1Dot: document.getElementById('live-r1-dot'),
-    liveR1Label: document.getElementById('live-r1-label'),
-    liveR1Value: document.getElementById('live-r1-value'),
-    liveR2Card: document.getElementById('live-r2-card'),
-    liveR2Dot: document.getElementById('live-r2-dot'),
-    liveR2Label: document.getElementById('live-r2-label'),
-    liveR2Value: document.getElementById('live-r2-value'),
 
-    // Escenario B: Cuadrícula 3..6 ruletas separadas
+    // Escenario B: Máx. 2 ruedas concéntricas (4=3+1, 5=3+2, 6=3+3)
     multiWheelsGrid: document.getElementById('multi-wheels-grid'),
 
-    // Botones de giro
+    // Botones de giro y utilidades
     mainSpinBtn: document.getElementById('main-spin-btn'),
     mainSpinIcon: document.getElementById('main-spin-icon'),
     mainSpinText: document.getElementById('main-spin-text'),
-    dualSpinControls: document.getElementById('dual-spin-controls'),
-    spinR1OnlyBtn: document.getElementById('spin-r1-only-btn'),
-    spinR2OnlyBtn: document.getElementById('spin-r2-only-btn'),
-    newGameDualBtn: document.getElementById('new-game-dual-btn'),
-    newGameSingleBtn: document.getElementById('new-game-single-btn'),
+    quickSpinControls: document.getElementById('quick-spin-controls'),
+    stageUtilityBar: document.getElementById('stage-utility-bar'),
+    newGameBtn: document.getElementById('new-game-btn'),
+    stageClearAllBtn: document.getElementById('stage-clear-all-btn'),
 
     // Panel derecho
     tabBtnWheels: document.getElementById('tab-btn-wheels'),
@@ -167,6 +157,7 @@
     wheelNameDot: document.getElementById('wheel-name-dot'),
     wheelNameInput: document.getElementById('wheel-name-input'),
     wheelIndexTag: document.getElementById('wheel-index-tag'),
+    wheelClearSingleBtn: document.getElementById('wheel-clear-single-btn'),
     wheelAddForm: document.getElementById('wheel-add-form'),
     wheelItemInput: document.getElementById('wheel-item-input'),
     wheelAddSubmit: document.getElementById('wheel-add-submit'),
@@ -185,7 +176,8 @@
     wheelShuffleBtn: document.getElementById('wheel-shuffle-btn'),
     wheelSortBtn: document.getElementById('wheel-sort-btn'),
     wheelResetWeightsBtn: document.getElementById('wheel-reset-weights-btn'),
-    wheelClearBtn: document.getElementById('wheel-clear-btn'),
+    clearAllWheelsBtn: document.getElementById('clear-all-wheels-btn'),
+    clearAllWheelsLabel: document.getElementById('clear-all-wheels-label'),
     wheelWeightsSection: document.getElementById('wheel-weights-section'),
     wheelWeightsToggle: document.getElementById('wheel-weights-toggle'),
     wheelWeightsBadge: document.getElementById('wheel-weights-badge'),
@@ -239,9 +231,11 @@
     presetNameInput: document.getElementById('preset-name-input'),
     presetsList: document.getElementById('presets-list'),
     presetsEmpty: document.getElementById('presets-empty'),
+    ruletaCloudBox: document.getElementById('ruleta-cloud-box'),
     ruletaCloudStatus: document.getElementById('ruleta-cloud-status'),
     ruletaCloudSaveBtn: document.getElementById('ruleta-cloud-save-btn'),
     ruletaCloudLoadBtn: document.getElementById('ruleta-cloud-load-btn'),
+    rdevAdminTrigger: document.getElementById('rdev-admin-trigger'),
     presetShareLinkBtn: document.getElementById('preset-share-link-btn'),
     exportJsonBtn: document.getElementById('export-json-btn'),
     importJsonBtn: document.getElementById('import-json-btn'),
@@ -257,15 +251,47 @@
     toastContainer: document.getElementById('toast-container'),
   };
 
-  // Referencias a las 6 tarjetas persistentes del escenario separado (3..6 ruletas)
+  // Referencias a las 2 tarjetas concéntricas del escenario B (4..6 ruletas)
   let multiCardDom = [];
+  let lastLayoutSig = '';
+
+  const TRASH_SVG =
+    '<svg class="w-3.5 h-3.5 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<polyline points="3 6 5 6 21 6"></polyline>' +
+    '<path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>' +
+    '<path d="M10 11v6"></path><path d="M14 11v6"></path>' +
+    '</svg>';
 
   // =========================================================================
   // 1. UTILIDADES Y CONSULTAS DE ESTADO
   // =========================================================================
 
+  function getGroups() {
+    return WHEEL.getWheelGroups(state.wheelCount);
+  }
+
+  function isAdminMode() {
+    return Boolean(window.RDEV_CLOUD && typeof window.RDEV_CLOUD.isAdmin === 'function' && window.RDEV_CLOUD.isAdmin());
+  }
+
+  function targetIncludes(target, i) {
+    return target === 'all' || target === i || (Array.isArray(target) && target.includes(i));
+  }
+
+  function ringLabel(pos, count) {
+    if (count <= 1) return '';
+    if (pos === 0) return 'Exterior';
+    if (count === 3 && pos === 1) return 'Medio';
+    return 'Interior';
+  }
+
+  function ringDirSymbol(pos) {
+    return pos % 2 === 0 ? '↻' : '↺';
+  }
+
   function saveState() {
     STORAGE.saveState(state);
+    triggerRuletaAutoSave();
   }
 
   function getWheelName(idx) {
@@ -373,7 +399,7 @@
   }
 
   // =========================================================================
-  // 2. CONSTRUCCIÓN DE LAS 6 TARJETAS DEL ESCENARIO SEPARADO (3..6 RULETAS)
+  // 2. CONSTRUCCIÓN DE LAS 2 TARJETAS CONCÉNTRICAS (ESCENARIO B: 4..6 RULETAS)
   // =========================================================================
 
   function buildMultiWheelCardsDOM() {
@@ -381,53 +407,52 @@
     multiCardDom = [];
     const slotDefs = [];
 
-    for (let i = 0; i < MAX_WHEELS; i++) {
-      const accent = WHEEL.getWheelAccent(i);
-      const dirSymbol = WHEEL.getWheelDirection(i) > 0 ? '↻' : '↺';
-      const gradId = `ptrGradMulti_${i}`;
-
+    for (let g = 0; g < 2; g++) {
+      const gradId = `ptrGradGroup_${g}`;
       const card = document.createElement('div');
       card.className =
-        'hidden flex-col items-center p-3 sm:p-3.5 rounded-2xl bg-slate-950/65 border border-slate-800/90 relative shadow-lg transition';
-      card.style.borderColor = accent.border;
+        'hidden flex-col items-center p-3 sm:p-4 rounded-2xl bg-slate-950/65 border border-slate-800/90 relative shadow-lg transition';
 
       card.innerHTML = `
-        <div class="w-full flex items-center justify-between gap-1.5 mb-1.5 z-10">
-          <button
-            type="button"
-            data-focus-wheel="${i}"
-            class="flex items-center gap-1.5 min-w-0 text-left group"
-            title="Seleccionar esta ruleta en el editor"
-          >
-            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${accent.dot}"></span>
-            <span data-mw-title="${i}" class="text-xs sm:text-sm font-extrabold text-white truncate group-hover:text-cyan-200 transition">Ruleta ${i + 1}</span>
-            <span class="text-[10px] text-slate-400 shrink-0">${dirSymbol}</span>
-            <span data-mw-count="${i}" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-slate-200 shrink-0">0</span>
-          </button>
-          <button
-            type="button"
-            data-spin-wheel="${i}"
-            class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/90 text-[11px] font-bold text-cyan-200 transition active:scale-95 shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
-            title="Girar solo esta ruleta"
-          >
-            🎯 Girar
-          </button>
+        <div class="w-full flex items-center justify-between gap-2 mb-1.5 z-10">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span data-mwg-title="${g}" class="text-xs sm:text-sm font-extrabold text-white truncate">Rueda ${g === 0 ? 'A' : 'B'}</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              data-mwg-spin="${g}"
+              class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/90 text-[11px] font-bold text-cyan-200 transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+              title="Girar los anillos de esta rueda"
+            >
+              🎯 Girar
+            </button>
+            <button
+              type="button"
+              data-clear-group="${g}"
+              class="w-7 h-7 rounded-lg bg-rose-500/10 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 flex items-center justify-center transition active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed"
+              title="Limpiar esta rueda"
+              aria-label="Limpiar esta rueda"
+            >
+              ${TRASH_SVG}
+            </button>
+          </div>
         </div>
 
-        <div data-mw-stage="${i}" class="multi-wheel-stage relative w-full max-w-[240px] sm:max-w-[255px] aspect-square flex items-center justify-center my-0.5">
+        <div data-mwg-stage="${g}" class="multi-wheel-stage relative w-full max-w-[330px] aspect-square flex items-center justify-center my-1">
           <div
-            data-mw-glow="${i}"
+            data-mwg-glow="${g}"
             class="absolute inset-3 rounded-full blur-xl pointer-events-none transition-opacity duration-500 opacity-35"
-            style="background: radial-gradient(circle, ${accent.hex}55 0%, transparent 70%);"
+            style="background: radial-gradient(circle, rgba(99,102,241,0.35) 0%, transparent 70%);"
           ></div>
 
-          <div data-mw-ptr-wrap="${i}" class="absolute -top-2 left-1/2 -translate-x-1/2 z-20 pointer-events-none flex flex-col items-center">
-            <svg data-mw-ptr="${i}" class="multi-wheel-pointer w-7 h-8 sm:w-8 sm:h-9" viewBox="0 0 48 56" fill="none">
+          <div data-mwg-ptr-wrap="${g}" class="absolute -top-2 left-1/2 -translate-x-1/2 z-20 pointer-events-none flex flex-col items-center">
+            <svg data-mwg-ptr="${g}" class="multi-wheel-pointer w-8 h-9 sm:w-9 sm:h-10" viewBox="0 0 48 56" fill="none">
               <defs>
                 <linearGradient id="${gradId}" x1="24" y1="2" x2="24" y2="54" gradientUnits="userSpaceOnUse">
                   <stop offset="0%" stop-color="#f8fafc" />
-                  <stop offset="45%" stop-color="${accent.dot}" />
-                  <stop offset="100%" stop-color="${accent.hex}" />
+                  <stop offset="45%" stop-color="#f59e0b" />
+                  <stop offset="100%" stop-color="#ef4444" />
                 </linearGradient>
               </defs>
               <path d="M24 53L6 16C4 11.5 7 6 12 6H36C41 6 44 11.5 42 16L24 53Z" fill="url(#${gradId})" stroke="#080d1a" stroke-width="3" stroke-linejoin="round"/>
@@ -435,50 +460,60 @@
             </svg>
           </div>
 
-          <div data-mw-canvas-wrap="${i}" class="relative w-full h-full">
-            <canvas data-mw-canvas="${i}" class="w-full h-full block cursor-pointer select-none"></canvas>
+          <div data-mwg-canvas-wrap="${g}" class="relative w-full h-full">
+            <canvas data-mwg-canvas="${g}" class="w-full h-full block cursor-pointer select-none"></canvas>
           </div>
 
           <button
             type="button"
-            data-mw-center-btn="${i}"
-            class="mini-center-spin-btn absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-[23%] h-[23%] min-w-[40px] min-h-[40px] max-w-[68px] max-h-[68px] rounded-full bg-gradient-to-br from-indigo-500 via-cyan-500 to-emerald-500 text-white font-black text-[8px] sm:text-[9px] tracking-wider uppercase flex items-center justify-center cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed text-center leading-tight px-0.5"
-            title="Girar esta ruleta"
+            data-mwg-center="${g}"
+            class="mini-center-spin-btn absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-[19%] h-[19%] min-w-[40px] min-h-[40px] max-w-[74px] max-h-[74px] rounded-full bg-gradient-to-br from-indigo-500 via-cyan-500 to-emerald-500 text-white font-black text-[8px] sm:text-[9px] tracking-wider uppercase flex items-center justify-center cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed text-center leading-tight px-0.5"
+            title="Girar esta rueda"
           >
-            <span data-mw-center-lbl="${i}">VACÍA</span>
+            <span data-mwg-center-lbl="${g}">VACÍA</span>
           </button>
         </div>
 
-        <div class="mt-2 w-full px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800/90 flex items-center gap-2 min-w-0">
-          <span data-mw-live-dot="${i}" class="w-2 h-2 rounded-full bg-slate-600 shrink-0"></span>
-          <p data-mw-live-val="${i}" class="text-xs font-bold text-slate-300 truncate flex-1">—</p>
-        </div>
+        <div data-mwg-tickers="${g}" class="mt-2 w-full space-y-1.5"></div>
       `;
 
       el.multiWheelsGrid.appendChild(card);
 
       const refs = {
         card,
-        title: card.querySelector(`[data-mw-title="${i}"]`),
-        count: card.querySelector(`[data-mw-count="${i}"]`),
-        spinBtn: card.querySelector(`[data-spin-wheel="${i}"]`),
-        stage: card.querySelector(`[data-mw-stage="${i}"]`),
-        glow: card.querySelector(`[data-mw-glow="${i}"]`),
-        pointerWrap: card.querySelector(`[data-mw-ptr-wrap="${i}"]`),
-        pointer: card.querySelector(`[data-mw-ptr="${i}"]`),
-        wrapper: card.querySelector(`[data-mw-canvas-wrap="${i}"]`),
-        canvas: card.querySelector(`[data-mw-canvas="${i}"]`),
-        centerBtn: card.querySelector(`[data-mw-center-btn="${i}"]`),
-        centerLbl: card.querySelector(`[data-mw-center-lbl="${i}"]`),
-        liveDot: card.querySelector(`[data-mw-live-dot="${i}"]`),
-        liveVal: card.querySelector(`[data-mw-live-val="${i}"]`),
+        title: card.querySelector(`[data-mwg-title="${g}"]`),
+        spinBtn: card.querySelector(`[data-mwg-spin="${g}"]`),
+        clearBtn: card.querySelector(`[data-clear-group="${g}"]`),
+        stage: card.querySelector(`[data-mwg-stage="${g}"]`),
+        glow: card.querySelector(`[data-mwg-glow="${g}"]`),
+        pointerWrap: card.querySelector(`[data-mwg-ptr-wrap="${g}"]`),
+        pointer: card.querySelector(`[data-mwg-ptr="${g}"]`),
+        wrapper: card.querySelector(`[data-mwg-canvas-wrap="${g}"]`),
+        canvas: card.querySelector(`[data-mwg-canvas="${g}"]`),
+        centerBtn: card.querySelector(`[data-mwg-center="${g}"]`),
+        centerLbl: card.querySelector(`[data-mwg-center-lbl="${g}"]`),
+        tickers: card.querySelector(`[data-mwg-tickers="${g}"]`),
       };
 
       refs.canvas.addEventListener('click', () => startSpin('all'));
-      refs.centerBtn.addEventListener('click', () => startSpin(i));
-      refs.spinBtn.addEventListener('click', () => startSpin(i));
-      card.querySelector(`[data-focus-wheel="${i}"]`).addEventListener('click', () => {
-        selectEditingWheel(i, true);
+      const spinThisGroup = () => {
+        const grp = getGroups()[g];
+        startSpin(grp ? grp.slice() : 'all');
+      };
+      refs.centerBtn.addEventListener('click', spinThisGroup);
+      refs.spinBtn.addEventListener('click', spinThisGroup);
+      refs.clearBtn.addEventListener('click', () => clearWheelGroup(g));
+      refs.tickers.addEventListener('click', (e) => {
+        const clearBtn = e.target.closest('[data-clear-wheel]');
+        if (clearBtn) {
+          clearWheel(parseInt(clearBtn.getAttribute('data-clear-wheel'), 10));
+          return;
+        }
+        const focusBtn = e.target.closest('[data-focus-wheel]');
+        if (focusBtn) {
+          if (state.presentationMode) togglePresentationMode(false);
+          selectEditingWheel(parseInt(focusBtn.getAttribute('data-focus-wheel'), 10), true);
+        }
       });
 
       multiCardDom.push(refs);
@@ -492,6 +527,43 @@
     }
 
     return slotDefs;
+  }
+
+  function renderTickerRows(container, wheelIndices) {
+    if (!container) return;
+    container.innerHTML = '';
+    const count = wheelIndices.length;
+    wheelIndices.forEach((idx, pos) => {
+      const acc = WHEEL.getWheelAccent(idx);
+      const rLbl = ringLabel(pos, count);
+      const labelText = rLbl ? `${rLbl} · ${getWheelName(idx)}` : getWheelName(idx);
+
+      const row = document.createElement('div');
+      row.className = 'px-3 py-2 rounded-xl bg-slate-900/90 border flex items-center gap-2 min-w-0';
+      row.style.borderColor = acc.border;
+      row.innerHTML = `
+        <span data-live-dot="${idx}" class="w-2.5 h-2.5 rounded-full bg-slate-600 shrink-0"></span>
+        <button
+          type="button"
+          data-focus-wheel="${idx}"
+          class="min-w-0 flex-1 text-left group"
+          title="Editar ${escapeHtml(getWheelName(idx))}"
+        >
+          <p class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold leading-none mb-0.5 truncate group-hover:text-cyan-200 transition">${escapeHtml(labelText)}</p>
+          <p data-live-val="${idx}" class="text-xs sm:text-sm font-bold text-slate-300 truncate">—</p>
+        </button>
+        <button
+          type="button"
+          data-clear-wheel="${idx}"
+          class="w-7 h-7 rounded-lg bg-rose-500/10 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 flex items-center justify-center shrink-0 transition active:scale-95"
+          title="Limpiar solo ${escapeHtml(getWheelName(idx))}"
+          aria-label="Limpiar solo ${escapeHtml(getWheelName(idx))}"
+        >
+          ${TRASH_SVG}
+        </button>
+      `;
+      container.appendChild(row);
+    });
   }
 
   // =========================================================================
@@ -638,6 +710,7 @@
   function openPresetsModal() {
     if (state.isSpinning || state.isCelebrating) return;
     AUDIO.unlock();
+    updateAdminUI();
     renderPresetsList();
     el.presetNameInput.value = '';
     el.presetsModal.classList.remove('hidden');
@@ -670,6 +743,7 @@
     state.presets.unshift(snap);
     if (state.presets.length > 40) state.presets.length = 40;
     STORAGE.savePresets(state.presets);
+    triggerRuletaAutoSave();
     renderPresetsList();
     el.presetNameInput.value = '';
     AUDIO.playAdd();
@@ -681,6 +755,7 @@
     if (idx === -1) return;
     const [removed] = state.presets.splice(idx, 1);
     STORAGE.savePresets(state.presets);
+    triggerRuletaAutoSave();
     renderPresetsList();
     AUDIO.playRemove();
     showToast(`"${removed.presetName}" eliminada.`, {
@@ -689,6 +764,7 @@
       onAction: () => {
         state.presets.splice(Math.min(idx, state.presets.length), 0, removed);
         STORAGE.savePresets(state.presets);
+        triggerRuletaAutoSave();
         renderPresetsList();
       },
     });
@@ -815,7 +891,7 @@
   }
 
   /**
-   * Inicia el giro de todas las ruletas ('all') o de una ruleta específica (0..5).
+   * Inicia el giro de todas las ruletas ('all'), una específica (0..5) o un grupo ([0,1,2]).
    */
   function startSpin(requestedTarget = 'all', bypassPreCheck = false) {
     AUDIO.unlock();
@@ -826,8 +902,19 @@
       return;
     }
 
-    const spinTarget = state.wheelCount === 1 ? 0 : requestedTarget;
-    const isAll = spinTarget === 'all' || (state.wheelCount === 1 && spinTarget === 0);
+    let spinTarget = state.wheelCount === 1 ? 0 : requestedTarget;
+    if (Array.isArray(spinTarget)) {
+      const valid = spinTarget.filter((i) => i >= 0 && i < state.wheelCount);
+      if (valid.length === 1) {
+        spinTarget = valid[0];
+      } else if (valid.length >= state.wheelCount) {
+        spinTarget = 'all';
+      } else {
+        spinTarget = valid;
+      }
+    }
+
+    const isAll = spinTarget === 'all';
 
     if (isAll && isAutoAssignReady()) {
       triggerAutoAssignLast();
@@ -850,6 +937,14 @@
         showToast(msg);
         if (state.presentationMode) togglePresentationMode(false);
         selectEditingWheel(spinTarget, true);
+        return;
+      }
+    } else if (Array.isArray(spinTarget)) {
+      const readyInGroup = spinTarget.filter((i) => state.wheels[i] && state.wheels[i].items.length >= 2);
+      if (readyInGroup.length === 0) {
+        showToast('Agrega al menos 2 opciones en esta rueda para girar.');
+        if (state.presentationMode) togglePresentationMode(false);
+        if (spinTarget.length > 0) selectEditingWheel(spinTarget[0], true);
         return;
       }
     } else if (!allowPartialRemaining) {
@@ -886,7 +981,7 @@
     for (let i = 0; i < MAX_WHEELS; i++) {
       const shouldSpin =
         i < state.wheelCount &&
-        (spinTarget === 'all' || spinTarget === i) &&
+        targetIncludes(spinTarget, i) &&
         state.wheels[i].items.length >= 2;
 
       if (shouldSpin) {
@@ -995,7 +1090,7 @@
     const target = state.spinTarget;
 
     for (let i = 0; i < state.wheelCount; i++) {
-      const included = target === 'all' || target === i;
+      const included = targetIncludes(target, i);
       if (!included) continue;
       const w = state.wheels[i];
       if (!w || w.items.length === 0) continue;
@@ -1464,6 +1559,107 @@
     });
   }
 
+  function clearWheelGroup(groupIdx) {
+    if (state.isSpinning || state.isCelebrating) return;
+    const indices = getGroups()[groupIdx] || [];
+    const hasAny = indices.some((i) => state.wheels[i] && (state.wheels[i].items.length > 0 || state.wheels[i].removed.length > 0));
+    if (!hasAny) return;
+
+    const backup = indices.map((i) => ({
+      idx: i,
+      items: [...state.wheels[i].items],
+      removed: [...state.wheels[i].removed],
+    }));
+
+    indices.forEach((i) => {
+      state.wheels[i].items = [];
+      state.wheels[i].removed = [];
+      state.highlights[i] = -1;
+    });
+    state.gameFinished = false;
+    state.hasConfirmedStart = false;
+
+    saveState();
+    renderEditor();
+    WHEEL.drawWheel();
+    updateUI();
+    AUDIO.playRemove();
+
+    showToast(`Rueda ${groupIdx === 0 ? 'A' : 'B'} vaciada.`, {
+      actionLabel: 'Deshacer',
+      duration: 5000,
+      onAction: () => {
+        backup.forEach((b) => {
+          state.wheels[b.idx].items = b.items;
+          state.wheels[b.idx].removed = b.removed;
+        });
+        saveState();
+        renderEditor();
+        WHEEL.drawWheel();
+        updateUI();
+      },
+    });
+  }
+
+  function clearAllWheels() {
+    if (state.isSpinning || state.isCelebrating) return;
+    const active = getActiveWheels();
+    const anyContent = active.some((w) => w.items.length > 0 || w.removed.length > 0) || state.results.length > 0;
+    if (!anyContent) return;
+
+    const backup = {
+      wheels: Array.from({ length: state.wheelCount }, (_, i) => ({
+        items: state.wheels[i].items.map((it) => ({ ...it })),
+        removed: state.wheels[i].removed.map((it) => ({ ...it })),
+      })),
+      results: [...state.results],
+      lastAutoResult: state.lastAutoResult,
+      gameFinished: state.gameFinished,
+      hasConfirmedStart: state.hasConfirmedStart,
+    };
+
+    for (let i = 0; i < state.wheelCount; i++) {
+      state.wheels[i].items = [];
+      state.wheels[i].removed = [];
+    }
+    state.results = [];
+    state.lastAutoResult = null;
+    state.gameFinished = false;
+    state.hasConfirmedStart = false;
+    state.highlights.fill(-1);
+
+    closeResultModal();
+    closeCompleteModal();
+    closePreSpinModal();
+
+    saveState();
+    renderEditor();
+    renderResults();
+    WHEEL.drawWheel();
+    updateUI();
+    AUDIO.playRemove();
+
+    showToast('🗑️ Se limpiaron todas las ruletas.', {
+      actionLabel: 'Deshacer',
+      duration: 6000,
+      onAction: () => {
+        backup.wheels.forEach((bw, idx) => {
+          state.wheels[idx].items = bw.items;
+          state.wheels[idx].removed = bw.removed;
+        });
+        state.results = backup.results;
+        state.lastAutoResult = backup.lastAutoResult;
+        state.gameFinished = backup.gameFinished;
+        state.hasConfirmedStart = backup.hasConfirmedStart;
+        saveState();
+        renderEditor();
+        renderResults();
+        WHEEL.drawWheel();
+        updateUI();
+      },
+    });
+  }
+
   function restoreRemoved(wheelIdx) {
     if (state.isSpinning || state.isCelebrating) return;
     const wheel = state.wheels[wheelIdx];
@@ -1917,57 +2113,30 @@
   }
 
   function updateLiveTickers() {
-    if (state.wheelCount <= 2) {
-      const w0 = state.wheels[0];
+    for (let i = 0; i < state.wheelCount; i++) {
+      const w = state.wheels[i];
+      if (!w) continue;
+      let text = '—';
+      let color = '#475569';
       if (state.gameFinished) {
-        el.liveR1Value.textContent = 'Sorteo finalizado ✓';
-        el.liveR1Dot.style.backgroundColor = '#34d399';
-      } else if (w0.items.length === 0) {
-        el.liveR1Value.textContent = 'Agrega opciones...';
-        el.liveR1Dot.style.backgroundColor = '#475569';
+        text = 'Terminado ✓';
+        color = '#34d399';
+      } else if (w.items.length === 0) {
+        text = 'Agrega opciones...';
+        color = '#475569';
       } else {
-        const idx1 = WHEEL.getIndexAtTop(state.angles[0], w0.items);
-        if (idx1 !== -1 && w0.items[idx1]) {
-          el.liveR1Value.textContent = w0.items[idx1].text;
-          el.liveR1Dot.style.backgroundColor = WHEEL.getWheelColor(0, idx1, w0.items.length);
+        const idx = WHEEL.getIndexAtTop(state.angles[i], w.items);
+        if (idx !== -1 && w.items[idx]) {
+          text = w.items[idx].text;
+          color = WHEEL.getWheelColor(i, idx, w.items.length);
         }
       }
-
-      if (state.wheelCount === 2) {
-        const w1 = state.wheels[1];
-        if (state.gameFinished) {
-          el.liveR2Value.textContent = 'Sorteo finalizado ✓';
-          el.liveR2Dot.style.backgroundColor = '#34d399';
-        } else if (w1.items.length === 0) {
-          el.liveR2Value.textContent = 'Agrega opciones...';
-          el.liveR2Dot.style.backgroundColor = '#475569';
-        } else {
-          const idx2 = WHEEL.getIndexAtTop(state.angles[1], w1.items);
-          if (idx2 !== -1 && w1.items[idx2]) {
-            el.liveR2Value.textContent = w1.items[idx2].text;
-            el.liveR2Dot.style.backgroundColor = WHEEL.getWheelColor(1, idx2, w1.items.length);
-          }
-        }
-      }
-    } else {
-      for (let i = 0; i < state.wheelCount; i++) {
-        const dom = multiCardDom[i];
-        const w = state.wheels[i];
-        if (!dom || !w) continue;
-        if (state.gameFinished) {
-          dom.liveVal.textContent = 'Terminado ✓';
-          dom.liveDot.style.backgroundColor = '#34d399';
-        } else if (w.items.length === 0) {
-          dom.liveVal.textContent = 'Sin opciones...';
-          dom.liveDot.style.backgroundColor = '#475569';
-        } else {
-          const idx = WHEEL.getIndexAtTop(state.angles[i], w.items);
-          if (idx !== -1 && w.items[idx]) {
-            dom.liveVal.textContent = w.items[idx].text;
-            dom.liveDot.style.backgroundColor = WHEEL.getWheelColor(i, idx, w.items.length);
-          }
-        }
-      }
+      document.querySelectorAll(`[data-live-val="${i}"]`).forEach((node) => {
+        node.textContent = text;
+      });
+      document.querySelectorAll(`[data-live-dot="${i}"]`).forEach((node) => {
+        node.style.backgroundColor = color;
+      });
     }
   }
 
@@ -1996,8 +2165,8 @@
     checkIfGameFinished();
 
     const nWheels = state.wheelCount;
-    const isConcentric = nWheels <= 2;
-    const isDual = nWheels === 2;
+    const groups = getGroups();
+    const isSingleStage = groups.length === 1;
     const busy = state.isSpinning || state.isCelebrating;
 
     // Botones selector 1..6 en header
@@ -2012,55 +2181,92 @@
     el.speedSelect.value = state.spinSpeed;
     renderWheelsBadgesRow();
 
-    // Escenario A (1-2) vs Escenario B (3-6)
-    el.concentricStageWrap.classList.toggle('hidden', !isConcentric);
-    el.multiWheelsGrid.classList.toggle('hidden', isConcentric);
+    // Escenario A (1..3 anillos en 1 rueda) vs Escenario B (4..6 en 2 ruedas concéntricas)
+    el.concentricStageWrap.classList.toggle('hidden', !isSingleStage);
+    el.multiWheelsGrid.classList.toggle('hidden', isSingleStage);
 
-    if (isConcentric) {
-      el.dualLegend.classList.toggle('hidden', !isDual);
-      el.dualLegend.classList.toggle('flex', isDual);
-      el.liveR2Card.classList.toggle('hidden', !isDual);
-      el.liveTickersGrid.className = isDual
-        ? 'mt-2 mb-4 w-full max-w-lg grid grid-cols-1 sm:grid-cols-2 gap-2.5'
-        : 'mt-2 mb-4 w-full max-w-md grid grid-cols-1 gap-2.5';
+    const layoutSig = nWheels + '|' + getActiveWheelNames().join('|');
+    const layoutChanged = layoutSig !== lastLayoutSig;
+    if (layoutChanged) lastLayoutSig = layoutSig;
 
-      el.legendR1Name.textContent = getWheelName(0);
-      el.legendR2Name.textContent = getWheelName(1);
-      el.liveR1Label.textContent = getWheelName(0);
-      el.liveR2Label.textContent = getWheelName(1);
+    if (isSingleStage) {
+      const ringIndices = groups[0];
+      const showLegend = ringIndices.length >= 2;
+      el.concentricLegend.classList.toggle('hidden', !showLegend);
+      el.concentricLegend.classList.toggle('flex', showLegend);
+      if (showLegend && layoutChanged) {
+        el.concentricLegend.innerHTML = ringIndices
+          .map((idx, pos) => {
+            const acc = WHEEL.getWheelAccent(idx);
+            return `<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${acc.dot}"></span>${escapeHtml(ringLabel(pos, ringIndices.length))}: <strong class="text-slate-200">${escapeHtml(getWheelName(idx))}</strong> ${ringDirSymbol(pos)}</span>`;
+          })
+          .join('');
+      }
+
+      const centerPct = ringIndices.length >= 3 ? '17%' : '21%';
+      el.centerSpinBtn.style.width = centerPct;
+      el.centerSpinBtn.style.height = centerPct;
+
+      if (layoutChanged) {
+        el.liveTickersGrid.className =
+          ringIndices.length === 1
+            ? 'mt-2 mb-4 w-full max-w-md grid grid-cols-1 gap-2'
+            : ringIndices.length === 2
+            ? 'mt-2 mb-4 w-full max-w-xl grid grid-cols-1 sm:grid-cols-2 gap-2'
+            : 'mt-2 mb-4 w-full max-w-2xl grid grid-cols-1 sm:grid-cols-3 gap-2';
+        renderTickerRows(el.liveTickersGrid, ringIndices);
+      }
     } else {
-      // Ajustar columnas óptimas según 3, 4, 5 o 6 ruletas
-      const gridCols =
-        nWheels === 4
-          ? state.presentationMode
-            ? 'w-full grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4 mb-4'
-            : 'w-full grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4 mb-4'
-          : 'w-full grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4 mb-4';
-      el.multiWheelsGrid.className = gridCols;
-
-      for (let i = 0; i < MAX_WHEELS; i++) {
-        const dom = multiCardDom[i];
-        if (!dom) continue;
-        const visible = i < nWheels;
+      el.multiWheelsGrid.className = 'w-full grid grid-cols-1 md:grid-cols-2 gap-4 mb-4';
+      for (let g = 0; g < multiCardDom.length; g++) {
+        const dom = multiCardDom[g];
+        const grp = groups[g];
+        const visible = Boolean(grp);
         dom.card.classList.toggle('hidden', !visible);
         dom.card.classList.toggle('flex', visible);
-        if (visible) {
-          const w = state.wheels[i];
-          dom.title.textContent = getWheelName(i);
-          dom.count.textContent = w.items.length;
-          const canSpinOne = !busy && !state.gameFinished && w.items.length >= 2;
-          dom.spinBtn.disabled = !canSpinOne;
-          dom.centerBtn.disabled = !canSpinOne;
-          dom.centerLbl.textContent = state.isSpinning && state.anims[i].active && !state.anims[i].done
-            ? '...'
-            : state.gameFinished
-            ? 'FIN'
-            : w.items.length < 2
-            ? w.items.length === 1 ? 'FIJA' : 'VACÍA'
-            : 'GIRAR';
-          dom.glow.classList.toggle('wheel-spinning-glow', state.isSpinning && state.anims[i].active && !state.anims[i].done);
+        if (!visible) continue;
+
+        const firstAcc = WHEEL.getWheelAccent(grp[0]);
+        dom.card.style.borderColor = firstAcc.border;
+        dom.title.textContent = `Rueda ${g === 0 ? 'A' : 'B'} · ${grp.length} ${grp.length === 1 ? 'anillo' : 'anillos'}`;
+
+        const grpReady = grp.some((i) => state.wheels[i].items.length >= 2);
+        const grpSpinning = state.isSpinning && grp.some((i) => state.anims[i].active && !state.anims[i].done);
+        const grpHasContent = grp.some((i) => state.wheels[i].items.length > 0 || state.wheels[i].removed.length > 0);
+        const canSpinGrp = !busy && !state.gameFinished && grpReady;
+
+        dom.spinBtn.disabled = !canSpinGrp;
+        dom.centerBtn.disabled = !canSpinGrp;
+        dom.clearBtn.disabled = busy || !grpHasContent;
+        dom.centerLbl.textContent = grpSpinning ? '...' : state.gameFinished ? 'FIN' : grpReady ? 'GIRAR' : 'VACÍA';
+        const cPct = grp.length >= 3 ? '19%' : '23%';
+        dom.centerBtn.style.width = cPct;
+        dom.centerBtn.style.height = cPct;
+        dom.glow.classList.toggle('wheel-spinning-glow', grpSpinning);
+
+        if (layoutChanged) {
+          renderTickerRows(dom.tickers, grp);
         }
       }
+    }
+
+    // Botones rápidos individuales (solo en 2 o 3 anillos de 1 rueda)
+    const showQuickSpin = isSingleStage && groups[0].length >= 2;
+    el.quickSpinControls.classList.toggle('hidden', !showQuickSpin);
+    el.quickSpinControls.classList.toggle('flex', showQuickSpin);
+    if (showQuickSpin) {
+      if (layoutChanged || el.quickSpinControls.children.length !== groups[0].length) {
+        el.quickSpinControls.innerHTML = groups[0]
+          .map((idx) => {
+            const acc = WHEEL.getWheelAccent(idx);
+            return `<button type="button" data-quick-spin="${idx}" class="flex-1 min-w-[110px] py-2.5 px-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border text-xs sm:text-sm font-bold transition active:scale-[0.98] truncate disabled:opacity-40 disabled:cursor-not-allowed" style="border-color:${acc.border};color:${acc.text}">Solo ${escapeHtml(getWheelName(idx))}</button>`;
+          })
+          .join('');
+      }
+      el.quickSpinControls.querySelectorAll('[data-quick-spin]').forEach((btn) => {
+        const idx = parseInt(btn.getAttribute('data-quick-spin'), 10);
+        btn.disabled = busy || state.gameFinished || !state.wheels[idx] || state.wheels[idx].items.length < 2;
+      });
     }
 
     // Pestaña Ruletas badge
@@ -2074,20 +2280,26 @@
     const badWheelIdx = findFirstUnderfilledWheel();
     const canSpinMain = !busy && !state.gameFinished && (autoReady || partialReady || badWheelIdx === -1);
     const anyRemovedOrResults = hasAnyRemoved() || state.results.length > 0;
+    const anyContent = getActiveWheels().some((w) => w.items.length > 0 || w.removed.length > 0) || state.results.length > 0;
 
     el.finishedBanner.classList.toggle('hidden', !(state.gameFinished && !busy));
 
-    el.dualSpinControls.classList.toggle('hidden', !isDual);
-    if (isDual) {
-      el.spinR1OnlyBtn.textContent = `Solo ${getWheelName(0)}`;
-      el.spinR2OnlyBtn.textContent = `Solo ${getWheelName(1)}`;
-      el.spinR1OnlyBtn.disabled = busy || state.gameFinished || state.wheels[0].items.length < 2;
-      el.spinR2OnlyBtn.disabled = busy || state.gameFinished || state.wheels[1].items.length < 2;
-      el.newGameDualBtn.disabled = busy || !anyRemovedOrResults;
-    }
+    // Barra general de utilidades: Nuevo sorteo + Limpiar todo
+    el.stageUtilityBar.classList.toggle('hidden', !anyContent);
+    el.stageUtilityBar.classList.toggle('grid', anyContent);
+    el.newGameBtn.disabled = busy || !anyRemovedOrResults;
+    el.stageClearAllBtn.disabled = busy || !anyContent;
 
-    el.newGameSingleBtn.classList.toggle('hidden', isDual || !anyRemovedOrResults || state.gameFinished);
-    el.newGameSingleBtn.disabled = busy;
+    if (el.clearAllWheelsBtn) {
+      el.clearAllWheelsBtn.disabled = busy || !anyContent;
+    }
+    if (el.clearAllWheelsLabel) {
+      el.clearAllWheelsLabel.textContent = nWheels > 1 ? `Limpiar las ${nWheels} ruletas` : 'Limpiar ruleta';
+    }
+    if (el.wheelClearSingleBtn) {
+      const ew = state.wheels[state.editingWheelIdx];
+      el.wheelClearSingleBtn.disabled = busy || !ew || (ew.items.length === 0 && ew.removed.length === 0);
+    }
 
     el.centerSpinBtn.disabled = !canSpinMain && !state.gameFinished;
     el.mainSpinBtn.disabled = !canSpinMain && !state.gameFinished;
@@ -2144,9 +2356,9 @@
       el.statusText.textContent =
         nWheels === 1
           ? 'Lista para girar'
-          : nWheels === 2
-          ? '2 ruletas concéntricas listas para girar'
-          : `${nWheels} ruletas sincronizadas listas para girar`;
+          : nWheels <= 3
+          ? `${nWheels} ruletas concéntricas listas para girar`
+          : `${nWheels} ruletas en 2 ruedas listas para girar`;
       el.centerSpinLabel.textContent = 'GIRAR';
       el.mainSpinIcon.textContent = '🎡';
       el.mainSpinText.textContent =
@@ -2204,6 +2416,29 @@
   // =========================================================================
   // 9B. NUBE RDEV (GOOGLE SHEETS · HOJA 'Ruleta')
   // =========================================================================
+
+  function updateAdminUI() {
+    if (el.ruletaCloudBox) {
+      el.ruletaCloudBox.classList.toggle('hidden', !isAdminMode());
+    }
+  }
+
+  function triggerRuletaAutoSave() {
+    if (!isAdminMode() || !window.RDEV_CLOUD || typeof window.RDEV_CLOUD.scheduleAutoSave !== 'function') return;
+    window.RDEV_CLOUD.scheduleAutoSave(
+      'ruleta',
+      () => ({
+        presets: state.presets,
+        activeConfig: STORAGE.buildConfigSnapshot(state, state.appTitle),
+      }),
+      {
+        onStart: () => setCloudStatus('syncing', '☁️ Auto-Sync...'),
+        onSuccess: () => setCloudStatus('online', '☁️ Auto-Sync ✓'),
+        onError: () => setCloudStatus('warn', '⚠️ Error de Sync'),
+      },
+      2200
+    );
+  }
 
   function setCloudStatus(kind, text) {
     if (!el.ruletaCloudStatus) return;
@@ -2301,7 +2536,7 @@
       return;
     }
 
-    const pin = cloud.ensurePin('🔐 Ingresa tu PIN de administrador para guardar Ruleta en Sheets:');
+    const pin = cloud.getSavedPin() || cloud.ensurePin('🔐 Ingresa tu PIN de administrador para guardar Ruleta en Sheets:');
     if (!pin) return;
 
     setCloudStatus('syncing', '☁️ Guardando...');
@@ -2487,14 +2722,35 @@
       AUDIO.playTestPreview();
     });
 
-    // Botones de giro y nuevo sorteo
+    // Botones de giro y utilidades
     el.centerSpinBtn.addEventListener('click', () => startSpin('all'));
     el.mainSpinBtn.addEventListener('click', () => startSpin('all'));
     el.canvas.addEventListener('click', () => startSpin('all'));
-    el.spinR1OnlyBtn.addEventListener('click', () => startSpin(0));
-    el.spinR2OnlyBtn.addEventListener('click', () => startSpin(1));
-    el.newGameDualBtn.addEventListener('click', startNewDraw);
-    el.newGameSingleBtn.addEventListener('click', startNewDraw);
+    if (el.quickSpinControls) {
+      el.quickSpinControls.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-quick-spin]');
+        if (!btn) return;
+        startSpin(parseInt(btn.getAttribute('data-quick-spin'), 10));
+      });
+    }
+    if (el.liveTickersGrid) {
+      el.liveTickersGrid.addEventListener('click', (e) => {
+        const clearBtn = e.target.closest('[data-clear-wheel]');
+        if (clearBtn) {
+          clearWheel(parseInt(clearBtn.getAttribute('data-clear-wheel'), 10));
+          return;
+        }
+        const focusBtn = e.target.closest('[data-focus-wheel]');
+        if (focusBtn) {
+          if (state.presentationMode) togglePresentationMode(false);
+          selectEditingWheel(parseInt(focusBtn.getAttribute('data-focus-wheel'), 10), true);
+        }
+      });
+    }
+    if (el.newGameBtn) el.newGameBtn.addEventListener('click', startNewDraw);
+    if (el.stageClearAllBtn) el.stageClearAllBtn.addEventListener('click', clearAllWheels);
+    if (el.wheelClearSingleBtn) el.wheelClearSingleBtn.addEventListener('click', () => clearWheel(state.editingWheelIdx));
+    if (el.clearAllWheelsBtn) el.clearAllWheelsBtn.addEventListener('click', clearAllWheels);
     el.bannerNewGameBtn.addEventListener('click', startNewDraw);
     el.resultsNewGameBtn.addEventListener('click', startNewDraw);
 
@@ -2620,7 +2876,6 @@
     el.wheelShuffleBtn.addEventListener('click', () => shuffleWheel(state.editingWheelIdx));
     el.wheelSortBtn.addEventListener('click', () => sortWheelAZ(state.editingWheelIdx));
     el.wheelResetWeightsBtn.addEventListener('click', () => resetWheelWeights(state.editingWheelIdx));
-    el.wheelClearBtn.addEventListener('click', () => clearWheel(state.editingWheelIdx));
 
     el.wheelItemsList.addEventListener('click', (e) => {
       const openWeightsBtn = e.target.closest('[data-open-weights]');
@@ -2788,7 +3043,16 @@
       setTimeout(() => showToast('🔗 ¡Ruleta compartida cargada desde el enlace!'), 250);
     }
 
-    syncRuletaFromCloud(false, !sharedCfg);
+    updateAdminUI();
+    if (isAdminMode()) {
+      syncRuletaFromCloud(false, !sharedCfg);
+    }
+    if (window.RDEV_CLOUD && typeof window.RDEV_CLOUD.bindAdminTrigger === 'function') {
+      window.RDEV_CLOUD.bindAdminTrigger(el.rdevAdminTrigger, (isAdmin) => {
+        updateAdminUI();
+        if (isAdmin) syncRuletaFromCloud(false, false);
+      });
+    }
   }
 
   init();

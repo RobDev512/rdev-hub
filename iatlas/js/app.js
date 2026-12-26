@@ -367,9 +367,11 @@
     importJsonFile: document.getElementById('import-json-file'),
     restoreSnapshotBtn: document.getElementById('restore-snapshot-btn'),
     iatlasCloudSaveBtn: document.getElementById('iatlas-cloud-save-btn'),
+    iatlasCloudBox: document.getElementById('iatlas-cloud-box'),
     iatlasCloudStatus: document.getElementById('iatlas-cloud-status'),
     iatlasModalCloudSave: document.getElementById('iatlas-modal-cloud-save'),
     iatlasModalCloudLoad: document.getElementById('iatlas-modal-cloud-load'),
+    rdevAdminTrigger: document.getElementById('rdev-admin-trigger'),
     toast: document.getElementById('toast')
   };
 
@@ -1596,6 +1598,7 @@
           aaApiKey: el.aaKeyInput.value.trim()
         };
         safeWriteJson(SOURCES_CONFIG_KEY, state.sourcesCfg);
+        triggerIAtlasCloudAutoSave();
         el.sourcesModal.classList.add('hidden');
         runLiveSync(true);
       });
@@ -1640,6 +1643,7 @@
             state.ownedIds = sanitizeOwnedIds(state.ownedIds);
             safeWriteJson(OWNED_KEY, state.ownedIds);
             renderAll();
+            triggerIAtlasCloudAutoSave();
             try { window.dispatchEvent(new CustomEvent('iatlas:updated', { detail: { count: platforms.length } })); } catch (_) {}
             el.sourcesModal.classList.add('hidden');
             showToast('Catálogo importado (' + platforms.length + ' plataformas).');
@@ -1663,6 +1667,7 @@
         state.ownedIds = sanitizeOwnedIds(state.ownedIds);
         safeWriteJson(OWNED_KEY, state.ownedIds);
         renderAll();
+        triggerIAtlasCloudAutoSave();
         try { window.dispatchEvent(new CustomEvent('iatlas:updated', { detail: { count: 0 } })); } catch (_) {}
         el.sourcesModal.classList.add('hidden');
         showToast('Snapshot base (' + DATA_SNAPSHOT_LABEL + ') restaurado.');
@@ -1808,6 +1813,7 @@
         else state.ownedIds.push(id);
         safeWriteJson(OWNED_KEY, state.ownedIds);
         renderAll();
+        triggerIAtlasCloudAutoSave();
         if (ownedBtn.dataset.refreshDetail) openDetailModal(ownedBtn.dataset.refreshDetail);
         return;
       }
@@ -1843,6 +1849,40 @@
         openDetailModal(cardEl.dataset.cardId);
       }
     });
+  }
+
+  function isIAtlasAdmin() {
+    return Boolean(window.RDEV_CLOUD && typeof window.RDEV_CLOUD.isAdmin === 'function' && window.RDEV_CLOUD.isAdmin());
+  }
+
+  function updateIAtlasAdminUI() {
+    const admin = isIAtlasAdmin();
+    if (el.iatlasCloudSaveBtn) el.iatlasCloudSaveBtn.classList.toggle('hidden', !admin);
+    if (el.iatlasCloudBox) el.iatlasCloudBox.classList.toggle('hidden', !admin);
+  }
+
+  function buildIAtlasCloudPayload() {
+    // Nunca enviar state.sourcesCfg.aaApiKey a Google Sheets
+    const customCatalog = safeReadJson(CUSTOM_CATALOG_KEY);
+    return {
+      ownedIds: state.ownedIds.slice(),
+      feedUrl: state.sourcesCfg.feedUrl || '',
+      customCatalog: Array.isArray(customCatalog) && customCatalog.length > 0 ? customCatalog : null
+    };
+  }
+
+  function triggerIAtlasCloudAutoSave() {
+    if (!isIAtlasAdmin() || !window.RDEV_CLOUD || typeof window.RDEV_CLOUD.scheduleAutoSave !== 'function') return;
+    window.RDEV_CLOUD.scheduleAutoSave(
+      'iatlas',
+      buildIAtlasCloudPayload,
+      {
+        onStart: function () { setIAtlasCloudStatus('loading', '☁️ Auto-Sync...'); },
+        onSuccess: function () { setIAtlasCloudStatus('live', '☁️ Auto-Sync ✓'); },
+        onError: function () { setIAtlasCloudStatus('local', '⚠️ Error de Sync'); }
+      },
+      2200
+    );
   }
 
   function setIAtlasCloudStatus(kind, text) {
@@ -1927,7 +1967,7 @@
       return;
     }
 
-    const pin = cloud.ensurePin('🔐 Ingresa tu PIN de administrador para guardar IAtlas en Sheets:');
+    const pin = cloud.getSavedPin() || cloud.ensurePin('🔐 Ingresa tu PIN de administrador para guardar IAtlas en Sheets:');
     if (!pin) return;
 
     setIAtlasCloudStatus('loading', '☁️ Guardando...');
@@ -1935,13 +1975,7 @@
     if (el.iatlasModalCloudSave) el.iatlasModalCloudSave.disabled = true;
 
     try {
-      // Nunca enviar state.sourcesCfg.aaApiKey a Google Sheets
-      const customCatalog = safeReadJson(CUSTOM_CATALOG_KEY);
-      const payload = {
-        ownedIds: state.ownedIds.slice(),
-        feedUrl: state.sourcesCfg.feedUrl || '',
-        customCatalog: Array.isArray(customCatalog) && customCatalog.length > 0 ? customCatalog : null
-      };
+      const payload = buildIAtlasCloudPayload();
       const resp = await cloud.saveApp('iatlas', payload, pin);
 
       if (resp && resp.legacyBackend) {
@@ -1970,8 +2004,17 @@
   function initApp() {
     bindEvents();
     renderAll();
+    updateIAtlasAdminUI();
     runLiveSync(false);
-    syncIAtlasFromCloud(false);
+    if (isIAtlasAdmin()) {
+      syncIAtlasFromCloud(false);
+    }
+    if (window.RDEV_CLOUD && typeof window.RDEV_CLOUD.bindAdminTrigger === 'function') {
+      window.RDEV_CLOUD.bindAdminTrigger(el.rdevAdminTrigger, function (isAdmin) {
+        updateIAtlasAdminUI();
+        if (isAdmin) syncIAtlasFromCloud(false);
+      });
+    }
   }
 
   if (document.readyState === 'loading') {

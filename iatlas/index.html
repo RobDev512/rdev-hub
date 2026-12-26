@@ -114,7 +114,7 @@
             🆕 Radar de Lanzamientos (0) ▾
           </button>
           <button type="button" id="sync-now-btn" class="btn-sync">🔄 Sincronizar</button>
-          <button type="button" id="iatlas-cloud-save-btn" class="btn-sync btn-cloud" title="Guardar tu colección de IAs en Google Sheets (Hoja IAtlas)">☁️ Guardar en Sheets</button>
+          <button type="button" id="iatlas-cloud-save-btn" class="btn-sync btn-cloud hidden" title="Guardar tu colección de IAs en Google Sheets (Hoja IAtlas)">☁️ Guardar en Sheets</button>
           <button type="button" id="sources-open-btn" class="btn-sync">⚙️ Fuentes / JSON</button>
         </div>
       </div>
@@ -355,6 +355,9 @@
     <footer id="app-footer" class="app-footer">
       <strong>IAtlas v1.2 · Constelación Viva</strong> · RDev × Gemini · 25 IAs + 10 Herramientas
     </footer>
+    <div class="admin-trigger-row">
+      <button type="button" id="rdev-admin-trigger" class="admin-trigger-btn" title="Acceso Admin">🔒</button>
+    </div>
   </main>
 
   <!-- BARRA FLOTANTE DE COMPARACIÓN -->
@@ -424,7 +427,7 @@
           <button type="button" id="clear-sources-btn" class="btn-secondary">🧹 Limpiar claves / Feed</button>
         </div>
 
-        <div class="note-box">
+        <div id="iatlas-cloud-box" class="note-box hidden">
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
             <h4 style="margin:0;">☁️ Nube RDev (Google Sheets · Hoja IAtlas)</h4>
             <span id="iatlas-cloud-status" class="sync-badge local">☁️ Verificando nube...</span>

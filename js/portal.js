@@ -285,6 +285,10 @@
     renderAll();
     syncCloud();
 
+    if (window.RDEV_CLOUD && typeof window.RDEV_CLOUD.bindAdminTrigger === 'function') {
+      window.RDEV_CLOUD.bindAdminTrigger(document.getElementById('rdev-admin-trigger'));
+    }
+
     if (el.searchInput) {
       el.searchInput.addEventListener('input', (e) => {
         searchQuery = e.target.value.trim().toLowerCase();

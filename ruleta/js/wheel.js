@@ -1,11 +1,16 @@
 /**
  * =========================================================================
- * RULETA UNIVERSAL v3.2 · MOTOR GRÁFICO CANVAS HD, FÍSICA Y CONFETI
+ * RULETA UNIVERSAL v3.2 · MOTOR GRÁFICO CANVAS HD, ANILLOS CONCÉNTRICOS Y FÍSICA
  * (window.RULETA_WHEEL)
- * - Modos 1 y 2 ruletas: Escenario concéntrico clásico (1 rueda completa o 2 anillos)
- * - Modos 3 a 6 ruletas: Cuadrícula de ruletas individuales lado a lado en HD
- * - Rebanadas proporcionales por peso (×1..×20) y selección aleatoria ponderada exacta
- * - Física en tiempo real polígono ↔ pivotes en cada flecha + confeti pantalla completa
+ * - Agrupación inteligente de 1 a 6 ruletas en máximo 2 ruedas concéntricas:
+ *   • 1 -> [[0]]               (1 rueda, 1 anillo)
+ *   • 2 -> [[0, 1]]            (1 rueda, 2 anillos concéntricos)
+ *   • 3 -> [[0, 1, 2]]         (1 rueda, 3 anillos concéntricos)
+ *   • 4 -> [[0, 1, 2], [3]]    (2 ruedas: 3 anillos + 1 anillo)
+ *   • 5 -> [[0, 1, 2], [3, 4]] (2 ruedas: 3 anillos + 2 anillos)
+ *   • 6 -> [[0, 1, 2], [3,4,5]](2 ruedas: 3 anillos + 3 anillos)
+ * - Rebanadas proporcionales por peso (×1..×20) y selección ponderada exacta
+ * - Física polígono ↔ pivotes en tiempo real en cada anillo (exterior e interiores)
  * =========================================================================
  */
 (function () {
@@ -46,10 +51,9 @@
   let mainCtx = null;
   let mainCanvasSize = 440;
   let mainOuterPtrGeom = null;
-  let mainZoneCache = { size: 0, outer: null, inner: null };
+  let mainZoneCache = { key: '', zones: {} };
 
-  // Slots individuales para modo 3..6 ruletas
-  // Cada slot: { index, wrapper, stage, canvas, ctx, pointerWrap, pointer, size, ptrGeom, zoneCache }
+  // Hasta 2 slots para modo 4..6 ruletas (Rueda A y Rueda B concéntricas)
   let multiSlots = [];
   let resizeObservers = [];
 
@@ -68,8 +72,39 @@
     return Math.random();
   }
 
+  /**
+   * Agrupa 1..6 ruletas en máximo 2 ruedas concéntricas (hasta 3 anillos por rueda).
+   */
+  function getWheelGroups(wheelCount) {
+    const n = Math.max(1, Math.min(6, Math.round(Number(wheelCount) || 1)));
+    if (n === 1) return [[0]];
+    if (n === 2) return [[0, 1]];
+    if (n === 3) return [[0, 1, 2]];
+    if (n === 4) return [[0, 1, 2], [3]];
+    if (n === 5) return [[0, 1, 2], [3, 4]];
+    return [[0, 1, 2], [3, 4, 5]];
+  }
+
+  function findWheelPlacement(wheelIdx) {
+    const groups = getWheelGroups(deps ? deps.state.wheelCount : 1);
+    for (let g = 0; g < groups.length; g++) {
+      const ringPos = groups[g].indexOf(wheelIdx);
+      if (ringPos !== -1) {
+        return {
+          groupIdx: g,
+          ringPos,
+          ringCount: groups[g].length,
+          groupCount: groups.length,
+        };
+      }
+    }
+    return { groupIdx: 0, ringPos: 0, ringCount: 1, groupCount: 1 };
+  }
+
   function getWheelDirection(wheelIdx) {
-    return wheelIdx % 2 === 0 ? 1 : -1;
+    const placement = findWheelPlacement(wheelIdx);
+    // Alterna dirección entre anillos dentro de la misma rueda: Exterior ↻, Medio ↺, Interior ↻
+    return placement.ringPos % 2 === 0 ? 1 : -1;
   }
 
   function getWheelAccent(wheelIdx) {
@@ -91,6 +126,112 @@
     const G = Math.min(255, Math.max(0, ((num >> 8) & 0x00ff) + amt));
     const B = Math.min(255, Math.max(0, (num & 0x0000ff) + amt));
     return `rgb(${R}, ${G}, ${B})`;
+  }
+
+  /**
+   * Geometría radial exacta para 1, 2 o 3 anillos concéntricos dentro de un Canvas cuadrado.
+   */
+  function getConcentricLayout(size, ringCount) {
+    const cx = size / 2;
+    const cy = size / 2;
+    const totalR = size / 2 - 8;
+    const outerRimOuter = totalR;
+    const outerR = totalR * 0.945;
+
+    if (ringCount === 1) {
+      const hubR = totalR * 0.215;
+      return {
+        cx,
+        cy,
+        totalR,
+        outerRimOuter,
+        outerR,
+        hubR,
+        rings: [
+          {
+            rInner: hubR,
+            rOuter: outerR,
+            sepOuter: outerRimOuter,
+            pinOrbit: (outerR + outerRimOuter) / 2,
+            pinR: Math.max(2.4, totalR * 0.015),
+            isOuter: true,
+          },
+        ],
+      };
+    }
+
+    if (ringCount === 2) {
+      const hubR = totalR * 0.215;
+      const outerInnerR = totalR * 0.600;
+      const innerOuterR = totalR * 0.565;
+      return {
+        cx,
+        cy,
+        totalR,
+        outerRimOuter,
+        outerR,
+        hubR,
+        rings: [
+          {
+            rInner: outerInnerR,
+            rOuter: outerR,
+            sepOuter: outerRimOuter,
+            pinOrbit: (outerR + outerRimOuter) / 2,
+            pinR: Math.max(2.4, totalR * 0.015),
+            isOuter: true,
+          },
+          {
+            rInner: hubR,
+            rOuter: innerOuterR,
+            sepOuter: outerInnerR,
+            pinOrbit: (innerOuterR + outerInnerR) / 2,
+            pinR: Math.max(1.9, totalR * 0.0115),
+            isOuter: false,
+          },
+        ],
+      };
+    }
+
+    // 3 anillos concéntricos equilibrados
+    const hubR = totalR * 0.175;
+    const r0Inner = totalR * 0.710;
+    const r1Outer = totalR * 0.680;
+    const r1Inner = totalR * 0.445;
+    const r2Outer = totalR * 0.415;
+    return {
+      cx,
+      cy,
+      totalR,
+      outerRimOuter,
+      outerR,
+      hubR,
+      rings: [
+        {
+          rInner: r0Inner,
+          rOuter: outerR,
+          sepOuter: outerRimOuter,
+          pinOrbit: (outerR + outerRimOuter) / 2,
+          pinR: Math.max(2.3, totalR * 0.0145),
+          isOuter: true,
+        },
+        {
+          rInner: r1Inner,
+          rOuter: r1Outer,
+          sepOuter: r0Inner,
+          pinOrbit: (r1Outer + r0Inner) / 2,
+          pinR: Math.max(1.8, totalR * 0.011),
+          isOuter: false,
+        },
+        {
+          rInner: hubR,
+          rOuter: r2Outer,
+          sepOuter: r1Inner,
+          pinOrbit: (r2Outer + r1Inner) / 2,
+          pinR: Math.max(1.7, totalR * 0.010),
+          isOuter: false,
+        },
+      ],
+    };
   }
 
   /**
@@ -185,10 +326,10 @@
 
   function resizeCanvas() {
     if (!deps) return;
-    const state = deps.state;
+    const groups = getWheelGroups(deps.state.wheelCount);
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
 
-    if (state.wheelCount <= 2) {
+    if (groups.length === 1) {
       if (deps.canvasWrapper && mainCtx) {
         const rect = deps.canvasWrapper.getBoundingClientRect();
         if (rect.width > 20 && rect.height > 20) {
@@ -201,12 +342,12 @@
         }
       }
     } else {
-      for (let i = 0; i < state.wheelCount; i++) {
-        const slot = multiSlots[i];
+      for (let g = 0; g < groups.length; g++) {
+        const slot = multiSlots[g];
         if (!slot || !slot.wrapper || !slot.ctx) continue;
         const rect = slot.wrapper.getBoundingClientRect();
         if (rect.width <= 20 || rect.height <= 20) continue;
-        const size = Math.max(150, Math.floor(Math.min(rect.width, rect.height)));
+        const size = Math.max(180, Math.floor(Math.min(rect.width, rect.height)));
         slot.size = size;
         slot.canvas.width = Math.floor(size * dpr);
         slot.canvas.height = Math.floor(size * dpr);
@@ -227,11 +368,28 @@
     });
   }
 
-  function getInnerPointerDims(totalR, cy) {
-    const t = Math.max(5.5, totalR * 0.032);
-    const tipY = cy - totalR * 0.565 + t * 0.55;
-    const pivotY = cy - totalR * 0.628;
-    return { t, tipY, pivotY, len: tipY - pivotY, halfW: t * 0.78 };
+  function getInnerPointerGeom(size, ringSpec) {
+    const cx = size / 2;
+    const cy = size / 2;
+    const totalR = size / 2 - 8;
+    const t = Math.max(4.6, totalR * 0.029);
+    const tipY = cy - ringSpec.rOuter + t * 0.55;
+    const pivotY = cy - ringSpec.sepOuter - t * 0.68;
+    const len = tipY - pivotY;
+    const halfW = t * 0.78;
+    return {
+      t,
+      px: cx,
+      py: pivotY,
+      tipY,
+      pivotY,
+      len,
+      halfW,
+      pad: 0.7,
+      poly: [[0, len], [-halfW, 0], [halfW, 0]],
+      pinOrbit: ringSpec.pinOrbit,
+      pinR: ringSpec.pinR,
+    };
   }
 
   // =========================================================================
@@ -254,18 +412,18 @@
     c.setLineDash([]);
 
     c.fillStyle = '#e2e8f0';
-    c.font = `800 ${Math.max(11, size * 0.042)}px Inter, sans-serif`;
+    c.font = `800 ${Math.max(11, size * 0.04)}px Inter, sans-serif`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillText(shortHint ? '+ Mínimo 2 opciones' : '+ Agrega al menos 2 opciones', cx, cy - rOuter * 0.5);
 
     c.fillStyle = '#94a3b8';
-    c.font = `600 ${Math.max(9.5, size * 0.033)}px Inter, sans-serif`;
+    c.font = `600 ${Math.max(9.5, size * 0.031)}px Inter, sans-serif`;
     c.fillText(shortHint ? 'Edita esta ruleta →' : 'Agrega opciones en el panel →', cx, cy + rOuter * 0.5);
     c.restore();
   }
 
-  function drawEmptyRingBand(c, cx, cy, rInner, rOuter, label, strokeHex) {
+  function drawEmptyRingBand(c, cx, cy, rInner, rOuter, label, strokeHex, compact) {
     c.save();
     c.beginPath();
     c.arc(cx, cy, rOuter, 0, Math.PI * 2);
@@ -277,7 +435,7 @@
     c.beginPath();
     c.arc(cx, cy, midR, 0, Math.PI * 2);
     c.setLineDash([6, 7]);
-    c.lineWidth = 1.6;
+    c.lineWidth = 1.4;
     c.strokeStyle = strokeHex;
     c.globalAlpha = 0.35;
     c.stroke();
@@ -285,15 +443,17 @@
     c.setLineDash([]);
 
     const band = rOuter - rInner;
+    const fSize = Math.max(compact ? 7.8 : 8.5, Math.min(13, band * 0.17));
     c.fillStyle = '#94a3b8';
-    c.font = `700 ${Math.max(9.5, Math.min(13.5, band * 0.16))}px Inter, sans-serif`;
+    c.font = `700 ${fSize}px Inter, sans-serif`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.fillText(truncateText(c, label, rOuter * 1.15), cx, cy - midR);
+    c.fillText(truncateText(c, label, Math.max(40, rOuter * 1.15)), cx, cy - midR);
     c.restore();
   }
 
-  function drawFinishedCanvasState(c, cx, cy, outerR, hubR, size, compact) {
+  function drawFinishedCanvasState(c, layout, size, compact, ringCount) {
+    const { cx, cy, outerR, hubR, rings } = layout;
     c.save();
     const grad = c.createRadialGradient(cx, cy, hubR, cx, cy, outerR);
     grad.addColorStop(0, '#0f172a');
@@ -304,24 +464,31 @@
     c.fillStyle = grad;
     c.fill();
 
-    c.beginPath();
-    c.arc(cx, cy, outerR * 0.62, 0, Math.PI * 2);
-    c.lineWidth = 1.5;
-    c.strokeStyle = 'rgba(52, 211, 153, 0.35)';
-    c.stroke();
+    // Solo dibujar anillos separadores reales cuando la rueda tiene 2 o 3 anillos
+    if (ringCount >= 2) {
+      for (let r = 1; r < rings.length; r++) {
+        c.beginPath();
+        c.arc(cx, cy, rings[r].sepOuter, 0, Math.PI * 2);
+        c.lineWidth = 1.4;
+        c.strokeStyle = 'rgba(52, 211, 153, 0.28)';
+        c.stroke();
+      }
+    }
 
     c.fillStyle = '#34d399';
-    c.font = `900 ${Math.max(12.5, size * (compact ? 0.055 : 0.048))}px Inter, sans-serif`;
+    c.font = `900 ${Math.max(12, size * (compact ? 0.05 : 0.046))}px Inter, sans-serif`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.shadowColor = 'rgba(16, 185, 129, 0.45)';
     c.shadowBlur = 10;
-    c.fillText(compact ? '¡Terminado! ✓' : '¡Sorteo Terminado! ✓', cx, cy - outerR * 0.48);
+    const topY = ringCount >= 3 ? cy - outerR * 0.56 : cy - outerR * 0.48;
+    c.fillText(compact ? '¡Terminado! ✓' : '¡Sorteo Terminado! ✓', cx, topY);
 
     c.shadowBlur = 0;
     c.fillStyle = '#cbd5e1';
-    c.font = `600 ${Math.max(9.5, size * 0.032)}px Inter, sans-serif`;
-    c.fillText(compact ? 'Ver resumen' : 'Revisa el resumen o inicia uno nuevo', cx, cy + outerR * 0.48);
+    c.font = `600 ${Math.max(9.2, size * 0.03)}px Inter, sans-serif`;
+    const botY = ringCount >= 3 ? cy + outerR * 0.56 : cy + outerR * 0.48;
+    c.fillText(compact ? 'Ver resumen' : 'Revisa el resumen o inicia uno nuevo', cx, botY);
     c.restore();
   }
 
@@ -335,7 +502,7 @@
       c.arc(px, py, pinR, 0, Math.PI * 2);
       c.fillStyle = fillColor;
       c.fill();
-      c.lineWidth = 1;
+      c.lineWidth = 0.9;
       c.strokeStyle = 'rgba(8, 13, 26, 0.82)';
       c.stroke();
     }
@@ -359,14 +526,16 @@
     angle,
     wheelIdx,
     highlightIdx,
-    isInner,
-    isSingleMode,
+    ringPos,
+    ringCount,
     isCompact,
   }) {
     const state = deps.state;
     const n = items.length;
     const bandThickness = rOuter - rInner;
     const accent = getWheelAccent(wheelIdx);
+    const isSingleRing = ringCount === 1;
+    const isDeepInner = ringCount >= 3 && ringPos === 2;
 
     let blinkWave = 1;
     if (state.isCelebrating) {
@@ -388,7 +557,7 @@
       c.fill();
 
       if (isHighlighted) {
-        c.lineWidth = state.isCelebrating ? 3 + 2.2 * blinkWave : 3;
+        c.lineWidth = state.isCelebrating ? 2.8 + 2.2 * blinkWave : 2.8;
         c.strokeStyle = state.isCelebrating
           ? `rgba(254, 240, 138, ${0.45 + 0.55 * blinkWave})`
           : '#fef08a';
@@ -399,26 +568,26 @@
       }
 
       c.fillStyle = '#ffffff';
-      const fontSize = Math.max(10, Math.min(isCompact ? 14 : isSingleMode ? 20 : isInner ? 13 : 17, bandThickness * 0.22));
+      const fontSize = Math.max(8.5, Math.min(isSingleRing ? (isCompact ? 15 : 20) : isDeepInner ? 11.5 : 15, bandThickness * 0.22));
       c.font = `800 ${fontSize}px Inter, sans-serif`;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.shadowColor = 'rgba(0,0,0,0.55)';
       c.shadowBlur = 4;
-      c.fillText(truncateText(c, formatSliceLabel(items[0]), rOuter * 1.15), cx, cy - (rInner + rOuter) / 2);
+      c.fillText(truncateText(c, formatSliceLabel(items[0]), rOuter * 1.1), cx, cy - (rInner + rOuter) / 2);
 
       if (!deps.isAutoAssignReady() && !deps.canSpinWithRemaining()) {
-        const noticeText = isCompact || isInner ? 'Mín. 2 opciones (hay 1)' : 'Agrega al menos 2 opciones (tienes 1)';
-        const noticeFont = Math.max(8.5, Math.min(isCompact ? 10 : isSingleMode ? 12.5 : isInner ? 9.5 : 11.5, bandThickness * 0.14));
+        const noticeText = isSingleRing && !isCompact ? 'Agrega al menos 2 opciones (tienes 1)' : 'Mín. 2 opciones (1)';
+        const noticeFont = Math.max(7.8, Math.min(isSingleRing ? 11.5 : 9.2, bandThickness * 0.145));
         c.font = `700 ${noticeFont}px Inter, sans-serif`;
-        const textW = Math.min(c.measureText(noticeText).width + 16, rOuter * 1.65);
-        const pillH = noticeFont + 9;
+        const textW = Math.min(c.measureText(noticeText).width + 14, rOuter * 1.5);
+        const pillH = noticeFont + 8;
         const pillY = cy + (rInner + rOuter) / 2;
 
         c.shadowBlur = 0;
         c.fillStyle = 'rgba(8, 13, 26, 0.86)';
         c.strokeStyle = 'rgba(251, 191, 36, 0.75)';
-        c.lineWidth = 1.3;
+        c.lineWidth = 1.2;
         c.beginPath();
         if (typeof c.roundRect === 'function') {
           c.roundRect(cx - textW / 2, pillY - pillH / 2, textW, pillH, pillH / 2);
@@ -429,7 +598,7 @@
         c.stroke();
 
         c.fillStyle = '#fde68a';
-        c.fillText(truncateText(c, noticeText, textW - 12), cx, pillY);
+        c.fillText(truncateText(c, noticeText, textW - 10), cx, pillY);
       }
 
       c.restore();
@@ -462,9 +631,9 @@
 
       c.lineWidth = isHighlighted
         ? state.isCelebrating
-          ? 2.8 + 2.5 * blinkWave
-          : 2.8
-        : Math.max(1.1, size * 0.003);
+          ? 2.6 + 2.4 * blinkWave
+          : 2.6
+        : Math.max(1.0, size * 0.0028);
       c.strokeStyle = isHighlighted
         ? state.isCelebrating
           ? `rgba(254, 249, 195, ${0.42 + 0.58 * blinkWave})`
@@ -472,7 +641,7 @@
         : 'rgba(8, 13, 26, 0.65)';
       if (isHighlighted) {
         c.shadowColor = accent.glow;
-        c.shadowBlur = state.isCelebrating ? 10 + 16 * blinkWave : 12;
+        c.shadowBlur = state.isCelebrating ? 10 + 14 * blinkWave : 11;
       }
       c.stroke();
       c.restore();
@@ -485,27 +654,25 @@
       const midR = (rInner + rOuter) / 2;
       const arcSpan = 2 * midR * Math.sin(Math.min(sl.span / 2, Math.PI / 5));
 
-      const maxFont = isCompact
-        ? Math.min(14.5, bandThickness * 0.16)
-        : isSingleMode
-        ? Math.min(22, bandThickness * 0.14)
-        : isInner
-        ? Math.min(13.5, bandThickness * 0.2)
-        : Math.min(18, bandThickness * 0.25);
+      const maxFont = isSingleRing
+        ? Math.min(isCompact ? 16 : 22, bandThickness * 0.145)
+        : ringCount === 2
+        ? Math.min(ringPos === 0 ? 17.5 : 13.5, bandThickness * 0.24)
+        : Math.min(ringPos === 0 ? 13 : ringPos === 1 ? 11.8 : 10.5, bandThickness * 0.24);
 
-      const minFont = isCompact || isInner ? 8.2 : 9.6;
-      let fontSize = Math.max(minFont, Math.min(maxFont, arcSpan * 0.45));
+      const minFont = isDeepInner ? 7.2 : (ringCount >= 3 || isCompact) ? 7.8 : 9.2;
+      let fontSize = Math.max(minFont, Math.min(maxFont, arcSpan * 0.44));
 
-      const paddingOuter = Math.max(8, bandThickness * 0.095);
-      const paddingInner = Math.max(8, bandThickness * 0.115);
-      const maxTextW = Math.max(24, bandThickness - paddingOuter - paddingInner);
+      const paddingOuter = Math.max(6, bandThickness * 0.095);
+      const paddingInner = Math.max(6, bandThickness * 0.105);
+      const maxTextW = Math.max(20, bandThickness - paddingOuter - paddingInner);
 
       const label = formatSliceLabel(sl.item);
       c.font = `700 ${fontSize}px Inter, sans-serif`;
       const measured = c.measureText(label).width;
 
       if (measured > maxTextW && fontSize > minFont) {
-        const scale = Math.max(0.72, maxTextW / measured);
+        const scale = Math.max(0.7, maxTextW / measured);
         fontSize = Math.max(minFont, fontSize * scale);
         c.font = `700 ${fontSize}px Inter, sans-serif`;
       }
@@ -524,271 +691,201 @@
     }
   }
 
-  function drawSingleFullWheelOnCanvas(c, size, wheelIdx, compact) {
+  function drawInnerPointer(c, size, ringSpec, wheelIdx) {
     const state = deps.state;
-    const wheel = state.wheels[wheelIdx];
     const accent = getWheelAccent(wheelIdx);
-    const cx = size / 2;
-    const cy = size / 2;
-    const totalR = size / 2 - 8;
-    const outerRimOuter = totalR;
-    const outerR = totalR * 0.945;
-    const hubR = totalR * (compact ? 0.235 : 0.215);
-
-    c.clearRect(0, 0, size, size);
+    const ip = getInnerPointerGeom(size, ringSpec);
+    const ptrAngle = state.pointers[wheelIdx] ? state.pointers[wheelIdx].angle : 0;
 
     c.save();
-    c.beginPath();
-    c.arc(cx, cy, outerRimOuter, 0, Math.PI * 2);
-    c.shadowColor = 'rgba(0, 0, 0, 0.55)';
-    c.shadowBlur = compact ? 16 : 24;
-    c.fillStyle = '#0f172a';
-    c.fill();
-    c.restore();
-
-    const rimGrad = c.createLinearGradient(0, 0, size, size);
-    rimGrad.addColorStop(0, '#334155');
-    rimGrad.addColorStop(0.5, '#1e293b');
-    rimGrad.addColorStop(1, '#0f172a');
-    c.beginPath();
-    c.arc(cx, cy, outerRimOuter, 0, Math.PI * 2);
-    c.fillStyle = rimGrad;
-    c.fill();
-    c.lineWidth = 2;
-    c.strokeStyle = state.gameFinished ? 'rgba(52, 211, 153, 0.65)' : accent.border;
-    c.stroke();
-
-    if (state.gameFinished) {
-      drawFinishedCanvasState(c, cx, cy, outerR, hubR, size, compact);
-      return;
-    }
-
-    if (!wheel || wheel.items.length === 0) {
-      drawEmptySingleWheel(c, cx, cy, outerR, size, accent.border, compact);
-    } else {
-      const slices = getSlices(wheel.items);
-      drawRingSegments({
-        c,
-        size,
-        cx,
-        cy,
-        rInner: hubR,
-        rOuter: outerR,
-        items: wheel.items,
-        slices,
-        angle: state.angles[wheelIdx],
-        wheelIdx,
-        highlightIdx: state.highlights[wheelIdx],
-        isInner: false,
-        isSingleMode: true,
-        isCompact: compact,
-      });
-      drawRingPins(
-        c,
-        cx,
-        cy,
-        (outerR + outerRimOuter) / 2,
-        slices,
-        state.angles[wheelIdx],
-        Math.max(2.2, totalR * 0.015),
-        '#f8fafc'
-      );
-    }
-
-    c.save();
-    c.beginPath();
-    c.arc(cx, cy, hubR, 0, Math.PI * 2);
-    c.fillStyle = '#080d1a';
-    c.fill();
-    c.lineWidth = 2;
-    c.strokeStyle = accent.border;
-    c.stroke();
-    c.restore();
-  }
-
-  function drawDualConcentricCanvas() {
-    const state = deps.state;
-    const c = mainCtx;
-    const size = mainCanvasSize;
-    const cx = size / 2;
-    const cy = size / 2;
-    const totalR = size / 2 - 8;
-
-    const outerRimOuter = totalR;
-    const outerR = totalR * 0.945;
-    const outerInnerR = totalR * 0.60;
-    const innerOuterR = totalR * 0.565;
-    const hubR = totalR * 0.215;
-
-    c.clearRect(0, 0, size, size);
-
-    c.save();
-    c.beginPath();
-    c.arc(cx, cy, outerRimOuter, 0, Math.PI * 2);
-    c.shadowColor = 'rgba(0, 0, 0, 0.58)';
-    c.shadowBlur = 24;
-    c.fillStyle = '#0f172a';
-    c.fill();
-    c.restore();
-
-    const rimGrad = c.createLinearGradient(0, 0, size, size);
-    rimGrad.addColorStop(0, '#334155');
-    rimGrad.addColorStop(0.5, '#1e293b');
-    rimGrad.addColorStop(1, '#0f172a');
-    c.beginPath();
-    c.arc(cx, cy, outerRimOuter, 0, Math.PI * 2);
-    c.fillStyle = rimGrad;
-    c.fill();
-    c.lineWidth = 2;
-    c.strokeStyle = state.gameFinished ? 'rgba(52, 211, 153, 0.65)' : 'rgba(129, 140, 248, 0.35)';
-    c.stroke();
-
-    if (state.gameFinished) {
-      drawFinishedCanvasState(c, cx, cy, outerR, hubR, size, false);
-      return;
-    }
-
-    const w0 = state.wheels[0];
-    const w1 = state.wheels[1];
-
-    if (w0.items.length === 0) {
-      drawEmptyRingBand(c, cx, cy, outerInnerR, outerR, `Agrega al menos 2 en ${deps.getWheelName(0)}`, '#818cf8');
-    } else {
-      const slices0 = getSlices(w0.items);
-      drawRingSegments({
-        c,
-        size,
-        cx,
-        cy,
-        rInner: outerInnerR,
-        rOuter: outerR,
-        items: w0.items,
-        slices: slices0,
-        angle: state.angles[0],
-        wheelIdx: 0,
-        highlightIdx: state.highlights[0],
-        isInner: false,
-        isSingleMode: false,
-        isCompact: false,
-      });
-      drawRingPins(c, cx, cy, (outerR + outerRimOuter) / 2, slices0, state.angles[0], Math.max(2.6, totalR * 0.015), '#f8fafc');
-    }
-
-    c.save();
-    c.beginPath();
-    c.arc(cx, cy, outerInnerR, 0, Math.PI * 2);
-    c.arc(cx, cy, innerOuterR, 0, Math.PI * 2, true);
-    const sepGrad = c.createRadialGradient(cx, cy, innerOuterR, cx, cy, outerInnerR);
-    sepGrad.addColorStop(0, '#0f172a');
-    sepGrad.addColorStop(0.5, '#1e293b');
-    sepGrad.addColorStop(1, '#080d1a');
-    c.fillStyle = sepGrad;
-    c.fill();
-
-    c.beginPath();
-    c.arc(cx, cy, outerInnerR, 0, Math.PI * 2);
-    c.lineWidth = 1.6;
-    c.strokeStyle = 'rgba(129, 140, 248, 0.55)';
-    c.stroke();
-
-    c.beginPath();
-    c.arc(cx, cy, innerOuterR, 0, Math.PI * 2);
-    c.lineWidth = 1.8;
-    c.strokeStyle = 'rgba(34, 211, 238, 0.65)';
-    c.stroke();
-    c.restore();
-
-    if (w1.items.length === 0) {
-      drawEmptyRingBand(c, cx, cy, hubR, innerOuterR, `Mín. 2 en ${deps.getWheelName(1)}`, '#22d3ee');
-    } else {
-      const slices1 = getSlices(w1.items);
-      drawRingSegments({
-        c,
-        size,
-        cx,
-        cy,
-        rInner: hubR,
-        rOuter: innerOuterR,
-        items: w1.items,
-        slices: slices1,
-        angle: state.angles[1],
-        wheelIdx: 1,
-        highlightIdx: state.highlights[1],
-        isInner: true,
-        isSingleMode: false,
-        isCompact: false,
-      });
-      drawRingPins(c, cx, cy, (innerOuterR + outerInnerR) / 2, slices1, state.angles[1], Math.max(2.1, totalR * 0.0115), '#67e8f9');
-    }
-
-    c.save();
-    c.beginPath();
-    c.arc(cx, cy, hubR, 0, Math.PI * 2);
-    c.fillStyle = '#080d1a';
-    c.fill();
-    c.lineWidth = 2;
-    c.strokeStyle = 'rgba(34, 211, 238, 0.45)';
-    c.stroke();
-    c.restore();
-
-    // Guía vertical + flecha física interior
-    c.save();
-    const beamGrad = c.createLinearGradient(cx, cy - outerR, cx, cy - hubR);
-    beamGrad.addColorStop(0, 'rgba(251, 191, 36, 0.85)');
-    beamGrad.addColorStop(0.5, 'rgba(34, 211, 238, 0.7)');
-    beamGrad.addColorStop(1, 'rgba(34, 211, 238, 0.2)');
-    c.beginPath();
-    c.moveTo(cx, cy - outerR - 2);
-    c.lineTo(cx, cy - hubR - 2);
-    c.strokeStyle = beamGrad;
-    c.lineWidth = 2;
-    c.setLineDash([4, 4]);
-    c.stroke();
-    c.setLineDash([]);
-
-    const ip = getInnerPointerDims(totalR, cy);
-    const triSize = ip.t;
-
-    c.save();
-    c.translate(cx, ip.pivotY);
-    c.rotate((state.pointers[1].angle * Math.PI) / 180);
+    c.translate(ip.px, ip.pivotY);
+    c.rotate((ptrAngle * Math.PI) / 180);
 
     c.beginPath();
     c.moveTo(0, ip.len);
     c.lineTo(-ip.halfW, 0);
     c.lineTo(ip.halfW, 0);
     c.closePath();
-    c.fillStyle = '#22d3ee';
-    c.shadowColor = 'rgba(34, 211, 238, 0.85)';
-    c.shadowBlur = 8;
+    c.fillStyle = accent.dot;
+    c.shadowColor = accent.dot;
+    c.shadowBlur = 7;
     c.fill();
-    c.lineWidth = 1.4;
+    c.lineWidth = 1.3;
     c.strokeStyle = '#080d1a';
     c.stroke();
 
     c.beginPath();
-    c.arc(0, triSize * 0.22, Math.max(1.8, triSize * 0.22), 0, Math.PI * 2);
+    c.arc(0, ip.t * 0.22, Math.max(1.6, ip.t * 0.22), 0, Math.PI * 2);
     c.fillStyle = '#080d1a';
     c.fill();
-    c.lineWidth = 1.1;
+    c.lineWidth = 1;
     c.strokeStyle = '#f8fafc';
     c.stroke();
     c.restore();
+  }
+
+  function drawConcentricWheelCanvas(c, size, wheelIndices, compact) {
+    const state = deps.state;
+    const ringCount = wheelIndices.length;
+    const layout = getConcentricLayout(size, ringCount);
+    const { cx, cy, outerRimOuter, outerR, hubR, rings } = layout;
+
+    c.clearRect(0, 0, size, size);
+
+    c.save();
+    c.beginPath();
+    c.arc(cx, cy, outerRimOuter, 0, Math.PI * 2);
+    c.shadowColor = 'rgba(0, 0, 0, 0.56)';
+    c.shadowBlur = compact ? 18 : 24;
+    c.fillStyle = '#0f172a';
+    c.fill();
     c.restore();
+
+    const rimGrad = c.createLinearGradient(0, 0, size, size);
+    rimGrad.addColorStop(0, '#334155');
+    rimGrad.addColorStop(0.5, '#1e293b');
+    rimGrad.addColorStop(1, '#0f172a');
+    c.beginPath();
+    c.arc(cx, cy, outerRimOuter, 0, Math.PI * 2);
+    c.fillStyle = rimGrad;
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = state.gameFinished
+      ? 'rgba(52, 211, 153, 0.65)'
+      : getWheelAccent(wheelIndices[0]).border;
+    c.stroke();
+
+    if (state.gameFinished) {
+      drawFinishedCanvasState(c, layout, size, compact, ringCount);
+      c.save();
+      c.beginPath();
+      c.arc(cx, cy, hubR, 0, Math.PI * 2);
+      c.fillStyle = '#080d1a';
+      c.fill();
+      c.lineWidth = 2;
+      c.strokeStyle = 'rgba(52, 211, 153, 0.5)';
+      c.stroke();
+      c.restore();
+      return;
+    }
+
+    // Dibujar cada anillo (exterior -> medio -> interior)
+    for (let r = 0; r < ringCount; r++) {
+      const wheelIdx = wheelIndices[r];
+      const wheel = state.wheels[wheelIdx];
+      const spec = rings[r];
+      const accent = getWheelAccent(wheelIdx);
+
+      if (r > 0) {
+        c.save();
+        c.beginPath();
+        c.arc(cx, cy, spec.sepOuter, 0, Math.PI * 2);
+        c.arc(cx, cy, spec.rOuter, 0, Math.PI * 2, true);
+        const sepGrad = c.createRadialGradient(cx, cy, spec.rOuter, cx, cy, spec.sepOuter);
+        sepGrad.addColorStop(0, '#0f172a');
+        sepGrad.addColorStop(0.5, '#1e293b');
+        sepGrad.addColorStop(1, '#080d1a');
+        c.fillStyle = sepGrad;
+        c.fill();
+
+        c.beginPath();
+        c.arc(cx, cy, spec.sepOuter, 0, Math.PI * 2);
+        c.lineWidth = 1.4;
+        c.strokeStyle = getWheelAccent(wheelIndices[r - 1]).border;
+        c.stroke();
+
+        c.beginPath();
+        c.arc(cx, cy, spec.rOuter, 0, Math.PI * 2);
+        c.lineWidth = 1.6;
+        c.strokeStyle = accent.border;
+        c.stroke();
+        c.restore();
+      }
+
+      if (!wheel || wheel.items.length === 0) {
+        if (ringCount === 1) {
+          drawEmptySingleWheel(c, cx, cy, spec.rOuter, size, accent.border, compact);
+        } else {
+          const shortLbl = ringCount >= 3 ? `Mín. 2 · ${deps.getWheelName(wheelIdx)}` : `Mín. 2 en ${deps.getWheelName(wheelIdx)}`;
+          drawEmptyRingBand(c, cx, cy, spec.rInner, spec.rOuter, shortLbl, accent.dot, compact);
+        }
+      } else {
+        const slices = getSlices(wheel.items);
+        drawRingSegments({
+          c,
+          size,
+          cx,
+          cy,
+          rInner: spec.rInner,
+          rOuter: spec.rOuter,
+          items: wheel.items,
+          slices,
+          angle: state.angles[wheelIdx],
+          wheelIdx,
+          highlightIdx: state.highlights[wheelIdx],
+          ringPos: r,
+          ringCount,
+          isCompact: compact,
+        });
+        drawRingPins(
+          c,
+          cx,
+          cy,
+          spec.pinOrbit,
+          slices,
+          state.angles[wheelIdx],
+          spec.pinR,
+          r === 0 ? '#f8fafc' : accent.text
+        );
+      }
+    }
+
+    // Centro (Hub)
+    c.save();
+    c.beginPath();
+    c.arc(cx, cy, hubR, 0, Math.PI * 2);
+    c.fillStyle = '#080d1a';
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = getWheelAccent(wheelIndices[ringCount - 1]).border;
+    c.stroke();
+    c.restore();
+
+    // Guía vertical + punteros físicos para anillos interiores (medio e interior)
+    if (ringCount >= 2) {
+      c.save();
+      const beamGrad = c.createLinearGradient(cx, cy - outerR, cx, cy - hubR);
+      beamGrad.addColorStop(0, 'rgba(251, 191, 36, 0.75)');
+      beamGrad.addColorStop(0.5, 'rgba(34, 211, 238, 0.6)');
+      beamGrad.addColorStop(1, 'rgba(251, 191, 36, 0.25)');
+      c.beginPath();
+      c.moveTo(cx, cy - outerR - 2);
+      c.lineTo(cx, cy - hubR - 2);
+      c.strokeStyle = beamGrad;
+      c.lineWidth = 1.8;
+      c.setLineDash([4, 4]);
+      c.stroke();
+      c.setLineDash([]);
+      c.restore();
+
+      for (let r = 1; r < ringCount; r++) {
+        drawInnerPointer(c, size, rings[r], wheelIndices[r]);
+      }
+    }
   }
 
   function drawWheel() {
     if (!deps) return;
-    const state = deps.state;
-    if (state.wheelCount === 1) {
-      if (mainCtx) drawSingleFullWheelOnCanvas(mainCtx, mainCanvasSize, 0, false);
-    } else if (state.wheelCount === 2) {
-      if (mainCtx) drawDualConcentricCanvas();
+    const groups = getWheelGroups(deps.state.wheelCount);
+    if (groups.length === 1) {
+      if (mainCtx) {
+        drawConcentricWheelCanvas(mainCtx, mainCanvasSize, groups[0], false);
+      }
     } else {
-      for (let i = 0; i < state.wheelCount; i++) {
-        const slot = multiSlots[i];
+      for (let g = 0; g < groups.length; g++) {
+        const slot = multiSlots[g];
         if (slot && slot.ctx) {
-          drawSingleFullWheelOnCanvas(slot.ctx, slot.size || 240, i, true);
+          drawConcentricWheelCanvas(slot.ctx, slot.size || 280, groups[g], true);
         }
       }
     }
@@ -797,22 +894,6 @@
   // =========================================================================
   // FÍSICA DE COLISIÓN FLECHAS ↔ PIVOTES
   // =========================================================================
-
-  function getMainInnerPointerGeom() {
-    const totalR = mainCanvasSize / 2 - 8;
-    const cy = mainCanvasSize / 2;
-    const innerOuterR = totalR * 0.565;
-    const outerInnerR = totalR * 0.6;
-    const d = getInnerPointerDims(totalR, cy);
-    return {
-      px: mainCanvasSize / 2,
-      py: d.pivotY,
-      pad: 0.7,
-      poly: [[0, d.len], [-d.halfW, 0], [d.halfW, 0]],
-      pinOrbit: (innerOuterR + outerInnerR) / 2,
-      pinR: Math.max(2.1, totalR * 0.0115),
-    };
-  }
 
   function getNearPins(geom, size, wheelAngle, items) {
     if (!geom || !deps || !items || items.length <= 1 || deps.state.gameFinished) return [];
@@ -921,15 +1002,18 @@
   function applyPointerTransforms() {
     if (!deps) return;
     const state = deps.state;
-    if (state.wheelCount <= 2) {
+    const groups = getWheelGroups(state.wheelCount);
+    if (groups.length === 1) {
       if (deps.pointer) {
-        deps.pointer.style.transform = `rotate(${state.pointers[0].angle.toFixed(2)}deg)`;
+        const outerIdx = groups[0][0];
+        deps.pointer.style.transform = `rotate(${state.pointers[outerIdx].angle.toFixed(2)}deg)`;
       }
     } else {
-      for (let i = 0; i < state.wheelCount; i++) {
-        const slot = multiSlots[i];
+      for (let g = 0; g < groups.length; g++) {
+        const slot = multiSlots[g];
         if (slot && slot.pointer) {
-          slot.pointer.style.transform = `rotate(${state.pointers[i].angle.toFixed(2)}deg)`;
+          const outerIdx = groups[g][0];
+          slot.pointer.style.transform = `rotate(${state.pointers[outerIdx].angle.toFixed(2)}deg)`;
         }
       }
     }
@@ -938,43 +1022,30 @@
   function runPointerPhysics(dt) {
     if (!deps) return;
     const state = deps.state;
-    if (state.wheelCount <= 2) {
-      stepPointer(
-        state.pointers[0],
-        mainOuterPtrGeom,
-        getNearPins(mainOuterPtrGeom, mainCanvasSize, state.angles[0], state.wheels[0].items),
-        -1,
-        dt
-      );
-      if (state.wheelCount === 2) {
-        const gIn = getMainInnerPointerGeom();
-        stepPointer(
-          state.pointers[1],
-          gIn,
-          getNearPins(gIn, mainCanvasSize, state.angles[1], state.wheels[1].items),
-          +1,
-          dt
-        );
-      } else {
-        state.pointers[1].angle = 0;
-        state.pointers[1].vel = 0;
-      }
-    } else {
-      for (let i = 0; i < state.wheelCount; i++) {
-        const slot = multiSlots[i];
-        const dir = getWheelDirection(i);
+    const groups = getWheelGroups(state.wheelCount);
+
+    for (let g = 0; g < groups.length; g++) {
+      const wheelIndices = groups[g];
+      const isMain = groups.length === 1;
+      const size = isMain ? mainCanvasSize : (multiSlots[g] ? multiSlots[g].size || 280 : 280);
+      const outerGeom = isMain ? mainOuterPtrGeom : (multiSlots[g] ? multiSlots[g].ptrGeom : null);
+      const layout = getConcentricLayout(size, wheelIndices.length);
+
+      for (let r = 0; r < wheelIndices.length; r++) {
+        const wheelIdx = wheelIndices[r];
+        const dir = r % 2 === 0 ? 1 : -1;
         const pushSign = dir > 0 ? -1 : 1;
-        const geom = slot ? slot.ptrGeom : null;
-        const sz = slot ? slot.size : 240;
+        const geom = r === 0 ? outerGeom : getInnerPointerGeom(size, layout.rings[r]);
         stepPointer(
-          state.pointers[i],
+          state.pointers[wheelIdx],
           geom,
-          getNearPins(geom, sz, state.angles[i], state.wheels[i].items),
+          getNearPins(geom, size, state.angles[wheelIdx], state.wheels[wheelIdx].items),
           pushSign,
           dt
         );
       }
     }
+
     applyPointerTransforms();
   }
 
@@ -1030,7 +1101,7 @@
   }
 
   function measurePointerZone(geom, size, pushSign, travelSign) {
-    if (!geom) return { reach: 0, slip: 0 };
+    if (!geom) return { reach: 0.04, slip: 0.04 };
     const c = size / 2;
     const pinAt = (d) => {
       const a = -Math.PI / 2 + travelSign * d;
@@ -1062,29 +1133,37 @@
   }
 
   function getZoneForWheel(wheelIdx) {
-    const state = deps.state;
-    if (state.wheelCount <= 2) {
-      if (mainZoneCache.size !== mainCanvasSize || !mainZoneCache.outer) {
-        mainZoneCache = {
-          size: mainCanvasSize,
-          outer: measurePointerZone(mainOuterPtrGeom, mainCanvasSize, -1, +1),
-          inner: measurePointerZone(getMainInnerPointerGeom(), mainCanvasSize, +1, -1),
-        };
+    const placement = findWheelPlacement(wheelIdx);
+    const isMain = placement.groupCount === 1;
+    const slot = isMain ? null : multiSlots[placement.groupIdx];
+    const size = isMain ? mainCanvasSize : (slot ? slot.size || 280 : 280);
+    const outerGeom = isMain ? mainOuterPtrGeom : (slot ? slot.ptrGeom : null);
+    const layout = getConcentricLayout(size, placement.ringCount);
+    const ringSpec = layout.rings[placement.ringPos];
+    const dir = placement.ringPos % 2 === 0 ? 1 : -1;
+    const pushSign = dir > 0 ? -1 : 1;
+
+    const cacheKey = `${size}_${placement.ringCount}`;
+    if (isMain) {
+      if (mainZoneCache.key !== cacheKey) {
+        mainZoneCache = { key: cacheKey, zones: {} };
       }
-      return wheelIdx === 0 ? mainZoneCache.outer : mainZoneCache.inner;
+      if (!mainZoneCache.zones[placement.ringPos]) {
+        const geom = placement.ringPos === 0 ? outerGeom : getInnerPointerGeom(size, ringSpec);
+        mainZoneCache.zones[placement.ringPos] = measurePointerZone(geom, size, pushSign, dir);
+      }
+      return mainZoneCache.zones[placement.ringPos];
     }
 
-    const slot = multiSlots[wheelIdx];
-    if (!slot || !slot.ptrGeom) return { reach: 0.04, slip: 0.04 };
-    const dir = getWheelDirection(wheelIdx);
-    const pushSign = dir > 0 ? -1 : 1;
-    if (!slot.zoneCache || slot.zoneCache.size !== slot.size) {
-      slot.zoneCache = {
-        size: slot.size,
-        zone: measurePointerZone(slot.ptrGeom, slot.size, pushSign, dir),
-      };
+    if (!slot) return { reach: 0.04, slip: 0.04 };
+    if (!slot.zoneCache || slot.zoneCache.key !== cacheKey) {
+      slot.zoneCache = { key: cacheKey, zones: {} };
     }
-    return slot.zoneCache.zone;
+    if (!slot.zoneCache.zones[placement.ringPos]) {
+      const geom = placement.ringPos === 0 ? outerGeom : getInnerPointerGeom(size, ringSpec);
+      slot.zoneCache.zones[placement.ringPos] = measurePointerZone(geom, size, pushSign, dir);
+    }
+    return slot.zoneCache.zones[placement.ringPos];
   }
 
   /**
@@ -1222,7 +1301,7 @@
       ctx: s.canvas ? s.canvas.getContext('2d') : null,
       pointerWrap: s.pointerWrap,
       pointer: s.pointer,
-      size: 240,
+      size: 280,
       ptrGeom: null,
       zoneCache: null,
     }));
@@ -1261,6 +1340,7 @@
   window.RULETA_WHEEL = {
     PALETTES,
     WHEEL_ACCENTS,
+    getWheelGroups,
     init,
     registerMultiSlots,
     secureRandom,
