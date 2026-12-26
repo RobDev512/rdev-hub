@@ -234,7 +234,10 @@ window.RDEV_CLOUD = (function () {
 
   function closeAuthModal() {
     const modal = document.getElementById('rdev-auth-modal');
-    if (modal) modal.classList.add('rdev-auth-hidden');
+    if (modal) {
+      modal.classList.add('rdev-auth-hidden');
+      modal.innerHTML = '';
+    }
   }
 
   function getOrCreateAuthModal() {

@@ -277,10 +277,17 @@
           <span class="search-icon" aria-hidden="true">🔍</span>
           <input
             id="search-input"
+            name="iatlas-filter-query"
             type="search"
             class="search-input"
             placeholder="Buscar IA, empresa, modelo, categoría o fortaleza (ej. Opus, Astra, Neon, Muse, Blender, MCP, Open Source)..."
             autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            data-lpignore="true"
+            data-1p-ignore="true"
+            data-form-type="search"
           />
         </div>
 
@@ -416,7 +423,7 @@
 
         <div class="field-group">
           <label for="aa-key-input" class="field-label">Artificial Analysis x-api-key (opcional)</label>
-          <input id="aa-key-input" type="password" class="field-input" placeholder="Pega tu x-api-key gratuita de artificialanalysis.ai" autocomplete="off" />
+          <input id="aa-key-input" name="iatlas-aa-api-key" type="text" class="field-input" style="-webkit-text-security:disc;" placeholder="Pega tu x-api-key gratuita de artificialanalysis.ai" autocomplete="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" />
           <span class="field-help">Se guarda únicamente en tu navegador local.</span>
         </div>
 
