@@ -112,11 +112,21 @@
           <button
             id="btn-open-data"
             type="button"
-            class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/35 text-indigo-200 font-bold text-xs transition active:scale-95"
+            class="edit-only flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/35 text-indigo-200 font-bold text-xs transition active:scale-95"
             title="Exportar js/data.js para GitHub Pages, respaldo JSON o copiar resumen"
           >
             <span>📦</span>
             <span class="hidden sm:inline">GitHub / JSON</span>
+          </button>
+
+          <button
+            id="rdev-auth-btn"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-200 font-bold text-xs sm:text-sm transition active:scale-95 shrink-0 cursor-pointer"
+            title="Iniciar sesión de administrador (RDev Hub)"
+          >
+            <span>🔑</span>
+            <span class="hidden sm:inline">Acceder</span>
           </button>
 
           <button
@@ -231,7 +241,7 @@
     <div id="portfolio-banner" class="hidden mb-4 px-4 py-2.5 rounded-2xl bg-cyan-500/10 border border-cyan-400/35 flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2 text-xs sm:text-sm text-cyan-200 font-semibold">
         <span>✨</span>
-        <span>Vista de <strong>Portafolio</strong> activa (solo lectura). Ideal para presentar o compartir tus proyectos.</span>
+        <span id="portfolio-banner-text">Vista de <strong>Portafolio</strong> activa (solo lectura). Ideal para presentar o compartir tus proyectos.</span>
       </div>
       <button id="btn-exit-portfolio" type="button" class="px-3 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-200 text-xs font-bold transition">
         Volver a editar

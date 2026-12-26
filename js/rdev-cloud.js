@@ -1,12 +1,12 @@
 /**
  * =========================================================================
- * RDEV HUB · CONECTOR UNIFICADO EN LA NUBE (window.RDEV_CLOUD)
+ * RDEV HUB · CONECTOR UNIFICADO EN LA NUBE Y SESIÓN ADMIN (window.RDEV_CLOUD)
  * - Conecta todos los proyectos del Hub (ProyectMapG, Ruleta, IAtlas y futuros)
  *   a la pseudo-BD multi-hoja en Google Sheets (cloud/rdev-sheets-db.gs).
- * - Modo Admin silencioso: los visitantes NO ven botones de Sheets y todo
- *   lo suyo se guarda 100% en localStorage sin afectar tus datos en la nube.
- * - Cuando eres Admin (PIN verificado), todos tus cambios se guardan
- *   automáticamente en segundo plano (debounce) en la hoja de cada app.
+ * - Modal unificado y autocontenido de Inicio de Sesión (Usuario + PIN),
+ *   sin depender de Tailwind (funciona igual en Portal, ProyectMapG, Ruleta e IAtlas).
+ * - Visitantes: ven ProyectMapG en solo lectura y usan Ruleta/IAtlas en localStorage.
+ * - Admin: 1 solo inicio de sesión para todo el Hub con Auto-Sync en segundo plano.
  * =========================================================================
  */
 window.RDEV_CLOUD = (function () {
@@ -14,11 +14,14 @@ window.RDEV_CLOUD = (function () {
 
   const CLOUD_URL = 'https://script.google.com/macros/s/AKfycbyRCAmwR49PaqXD58TqHRqqjKkwOHlztnZn8BGbIDWP4ddVSReDEwa8jqvRzBxEbwoQ/exec';
   const PIN_STORAGE_KEY = 'proyectmapg_admin_pin';
+  const USER_STORAGE_KEY = 'rdev_admin_user';
   const DB_VERSION = 'rdev-db-v2';
 
   let cachedMultiSheetSupport = null;
   const autoSaveTimers = {};
   let globalShortcutBound = false;
+  let authModalOnChange = null;
+  let authKeyListenerBound = false;
 
   function isConfigured() {
     return Boolean(CLOUD_URL && CLOUD_URL.startsWith('https://script.google.com/'));
@@ -30,6 +33,15 @@ window.RDEV_CLOUD = (function () {
       .toLowerCase()
       .replace(/[^a-z0-9_-]/g, '')
       .slice(0, 32) || 'proyectmapg';
+  }
+
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   function getSavedPin() {
@@ -52,6 +64,23 @@ window.RDEV_CLOUD = (function () {
     } catch (_) {}
   }
 
+  function getAdminUser() {
+    try {
+      const name = (localStorage.getItem(USER_STORAGE_KEY) || '').trim();
+      return name || 'RobDev';
+    } catch (_) {
+      return 'RobDev';
+    }
+  }
+
+  function setAdminUser(name) {
+    const clean = String(name || '').trim().slice(0, 28) || 'RobDev';
+    try {
+      localStorage.setItem(USER_STORAGE_KEY, clean);
+    } catch (_) {}
+    return clean;
+  }
+
   function isAdmin() {
     return Boolean(getSavedPin());
   }
@@ -59,7 +88,7 @@ window.RDEV_CLOUD = (function () {
   function emitAdminChange() {
     try {
       window.dispatchEvent(new CustomEvent('rdev:admin-changed', {
-        detail: { isAdmin: isAdmin() },
+        detail: { isAdmin: isAdmin(), user: getAdminUser() },
       }));
     } catch (_) {}
   }
@@ -69,8 +98,8 @@ window.RDEV_CLOUD = (function () {
    */
   async function verifyPin(pin) {
     const cleanPin = String(pin || '').trim();
-    if (!cleanPin) return { ok: false, error: 'PIN vacío' };
-    if (!isConfigured()) return { ok: false, error: 'Nube no configurada' };
+    if (!cleanPin) return { ok: false, error: 'Ingresa tu PIN de administrador.' };
+    if (!isConfigured()) return { ok: false, error: 'Nube no configurada.' };
 
     try {
       const res = await fetch(CLOUD_URL, {
@@ -87,7 +116,7 @@ window.RDEV_CLOUD = (function () {
       const errMsg = String((json && json.error) || '').toLowerCase();
       if (errMsg.includes('pin')) {
         clearSavedPin();
-        return { ok: false, error: 'PIN incorrecto' };
+        return { ok: false, error: 'PIN incorrecto. Verifica e intenta de nuevo.' };
       }
       setSavedPin(cleanPin);
       emitAdminChange();
@@ -106,25 +135,237 @@ window.RDEV_CLOUD = (function () {
     emitAdminChange();
   }
 
-  async function promptToggleAdmin(onChange) {
-    if (!isAdmin()) {
-      const pin = window.prompt('🔐 Modo Admin RDev · Ingresa tu PIN para activar Auto-Sync con Sheets:');
-      if (!pin || !String(pin).trim()) return false;
-      const result = await verifyPin(pin);
-      if (result.ok) {
-        if (typeof onChange === 'function') onChange(true);
-        return true;
-      }
-      window.alert('❌ ' + (result.error || 'No se pudo verificar el PIN.'));
-      return false;
+  // =========================================================================
+  // MODAL UNIFICADO Y AUTOCONTENIDO DE INICIO DE SESIÓN ADMIN
+  // =========================================================================
+
+  function ensureAuthStyles() {
+    if (document.getElementById('rdev-auth-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'rdev-auth-styles';
+    style.textContent = [
+      '.rdev-auth-backdrop{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(2,6,23,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-family:Inter,system-ui,-apple-system,sans-serif;}',
+      '.rdev-auth-backdrop.rdev-auth-hidden{display:none!important;}',
+      '.rdev-auth-card{position:relative;width:100%;max-width:390px;border-radius:24px;padding:24px 22px 20px;background:linear-gradient(165deg,rgba(15,23,42,.98),rgba(8,13,26,.98));border:1px solid rgba(56,189,248,.35);box-shadow:0 24px 64px rgba(0,0,0,.65);color:#f8fafc;overflow:hidden;animation:rdevAuthPop .22s cubic-bezier(.16,1,.3,1);}',
+      '.rdev-auth-bar{position:absolute;top:0;left:0;right:0;height:4px;background:linear-gradient(90deg,#6366f1,#22d3ee,#34d399);}',
+      '@keyframes rdevAuthPop{from{opacity:0;transform:scale(.93) translateY(10px)}to{opacity:1;transform:scale(1) translateY(0)}}',
+      '.rdev-auth-close{position:absolute;top:14px;right:14px;width:32px;height:32px;border-radius:10px;border:1px solid rgba(148,163,184,.2);background:rgba(15,23,42,.8);color:#94a3b8;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s ease;}',
+      '.rdev-auth-close:hover{color:#fff;background:rgba(30,41,59,.95);border-color:rgba(148,163,184,.45);}',
+      '.rdev-auth-head{display:flex;align-items:center;gap:12px;margin-bottom:18px;padding-right:34px;}',
+      '.rdev-auth-logo{width:44px;height:44px;border-radius:14px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,rgba(99,102,241,.22),rgba(34,211,238,.22));border:1px solid rgba(56,189,248,.38);}',
+      '.rdev-auth-title{margin:0;font-size:1.08rem;font-weight:900;letter-spacing:-.02em;color:#fff;}',
+      '.rdev-auth-sub{margin:2px 0 0;font-size:.74rem;color:#94a3b8;}',
+      '.rdev-auth-field{margin-bottom:12px;}',
+      '.rdev-auth-label{display:block;font-size:.72rem;font-weight:700;color:#cbd5e1;margin-bottom:5px;letter-spacing:.02em;}',
+      '.rdev-auth-input-wrap{position:relative;display:flex;align-items:center;}',
+      '.rdev-auth-input{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid rgba(71,85,105,.85);background:rgba(2,6,23,.85);color:#fff;font-size:.88rem;font-weight:600;outline:none;transition:border-color .15s ease,box-shadow .15s ease;}',
+      '.rdev-auth-input.has-eye{padding-right:42px;}',
+      '.rdev-auth-input:focus{border-color:#22d3ee;box-shadow:0 0 0 3px rgba(34,211,238,.18);}',
+      '.rdev-auth-eye{position:absolute;right:8px;width:28px;height:28px;border-radius:8px;border:none;background:transparent;color:#94a3b8;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:14px;}',
+      '.rdev-auth-eye:hover{color:#e2e8f0;background:rgba(51,65,85,.5);}',
+      '.rdev-auth-error{margin:0 0 12px;padding:8px 11px;border-radius:10px;background:rgba(244,63,94,.14);border:1px solid rgba(251,113,133,.4);color:#fecdd3;font-size:.75rem;font-weight:600;}',
+      '.rdev-auth-error.rdev-auth-hidden{display:none!important;}',
+      '.rdev-auth-btn{width:100%;padding:11px 16px;border-radius:13px;border:none;font-size:.86rem;font-weight:900;cursor:pointer;transition:transform .12s ease,opacity .15s ease,filter .15s ease;display:flex;align-items:center;justify-content:center;gap:8px;}',
+      '.rdev-auth-btn:active{transform:scale(.98);}',
+      '.rdev-auth-btn:disabled{opacity:.55;cursor:not-allowed;}',
+      '.rdev-auth-btn-primary{background:linear-gradient(90deg,#6366f1,#06b6d4,#10b981);color:#04101a;box-shadow:0 10px 26px rgba(6,182,212,.25);}',
+      '.rdev-auth-btn-primary:hover:not(:disabled){filter:brightness(1.08);}',
+      '.rdev-auth-btn-danger{background:rgba(244,63,94,.14);color:#fecdd3;border:1px solid rgba(251,113,133,.4);}',
+      '.rdev-auth-btn-danger:hover{background:rgba(244,63,94,.24);}',
+      '.rdev-auth-note{margin:13px 0 0;font-size:.7rem;line-height:1.45;color:#94a3b8;text-align:center;}',
+      '.rdev-auth-profile{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:rgba(15,23,42,.85);border:1px solid rgba(52,211,153,.35);margin-bottom:14px;}',
+      '.rdev-auth-avatar{width:46px;height:46px;border-radius:14px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.25rem;font-weight:900;color:#04101a;background:linear-gradient(135deg,#34d399,#22d3ee);}',
+      '.rdev-auth-name{margin:0;font-size:.98rem;font-weight:900;color:#fff;}',
+      '.rdev-auth-badge{display:inline-flex;align-items:center;gap:5px;margin-top:4px;padding:3px 9px;border-radius:999px;background:rgba(16,185,129,.15);border:1px solid rgba(52,211,153,.4);color:#6ee7b7;font-size:.68rem;font-weight:800;}',
+      '.rdev-auth-modules{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;}',
+      '.rdev-auth-chip{padding:4px 10px;border-radius:999px;background:rgba(30,41,59,.85);border:1px solid rgba(71,85,105,.65);color:#cbd5e1;font-size:.7rem;font-weight:700;}',
+    ].join('\n');
+    document.head.appendChild(style);
+  }
+
+  function closeAuthModal() {
+    const modal = document.getElementById('rdev-auth-modal');
+    if (modal) modal.classList.add('rdev-auth-hidden');
+  }
+
+  function getOrCreateAuthModal() {
+    ensureAuthStyles();
+    let modal = document.getElementById('rdev-auth-modal');
+    if (modal) return modal;
+
+    modal = document.createElement('div');
+    modal.id = 'rdev-auth-modal';
+    modal.className = 'rdev-auth-backdrop rdev-auth-hidden';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Sesión de administrador RDev Hub');
+    modal.addEventListener('click', function (e) {
+      if (e.target === modal) closeAuthModal();
+    });
+    document.body.appendChild(modal);
+
+    if (!authKeyListenerBound) {
+      authKeyListenerBound = true;
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+          const m = document.getElementById('rdev-auth-modal');
+          if (m && !m.classList.contains('rdev-auth-hidden')) {
+            closeAuthModal();
+          }
+        }
+      });
     }
 
-    const ok = window.confirm('🔓 Modo Admin activo (Auto-Sync con Google Sheets).\n\n¿Cerrar sesión Admin en este navegador?');
-    if (ok) {
-      logoutAdmin();
-      if (typeof onChange === 'function') onChange(false);
+    return modal;
+  }
+
+  function renderAuthModalContent(modal) {
+    const admin = isAdmin();
+    const user = getAdminUser();
+    const initial = (user.charAt(0) || 'R').toUpperCase();
+
+    if (admin) {
+      modal.innerHTML = [
+        '<div class="rdev-auth-card">',
+        '  <div class="rdev-auth-bar"></div>',
+        '  <button type="button" class="rdev-auth-close" data-rdev-auth-close aria-label="Cerrar">✕</button>',
+        '  <div class="rdev-auth-head">',
+        '    <div class="rdev-auth-logo">',
+        '      <svg width="24" height="24" viewBox="0 0 28 28" fill="none"><path d="M14 1.5C14 8.6 19.4 14 26.5 14C19.4 14 14 19.4 14 26.5C14 19.4 8.6 14 1.5 14C8.6 14 14 8.6 14 1.5Z" fill="#34d399"/></svg>',
+        '    </div>',
+        '    <div>',
+        '      <h3 class="rdev-auth-title">Sesión activa · RDev Hub</h3>',
+        '      <p class="rdev-auth-sub">Una sola sesión para todo el ecosistema</p>',
+        '    </div>',
+        '  </div>',
+        '  <div class="rdev-auth-profile">',
+        '    <div class="rdev-auth-avatar">' + escapeHtml(initial) + '</div>',
+        '    <div style="min-width:0;flex:1;">',
+        '      <p class="rdev-auth-name">' + escapeHtml(user) + '</p>',
+        '      <span class="rdev-auth-badge">🟢 Sesión Admin · Auto-Sync Google Sheets</span>',
+        '    </div>',
+        '  </div>',
+        '  <div class="rdev-auth-modules">',
+        '    <span class="rdev-auth-chip">🗺️ ProyectMapG</span>',
+        '    <span class="rdev-auth-chip">🎡 Ruleta Universal</span>',
+        '    <span class="rdev-auth-chip">🌐 IAtlas</span>',
+        '  </div>',
+        '  <button type="button" class="rdev-auth-btn rdev-auth-btn-danger" data-rdev-auth-logout>🔓 Cerrar sesión en este navegador</button>',
+        '  <p class="rdev-auth-note">Al cerrar sesión, ProyectMapG volverá a modo solo lectura y tus cambios ya guardados permanecerán intactos en Google Sheets.</p>',
+        '</div>',
+      ].join('\n');
+
+      const closeBtn = modal.querySelector('[data-rdev-auth-close]');
+      const logoutBtn = modal.querySelector('[data-rdev-auth-logout]');
+      if (closeBtn) closeBtn.addEventListener('click', closeAuthModal);
+      if (logoutBtn) {
+        logoutBtn.addEventListener('click', function () {
+          logoutAdmin();
+          if (typeof authModalOnChange === 'function') authModalOnChange(false);
+          closeAuthModal();
+        });
+      }
+      return;
     }
-    return false;
+
+    modal.innerHTML = [
+      '<div class="rdev-auth-card">',
+      '  <div class="rdev-auth-bar"></div>',
+      '  <button type="button" class="rdev-auth-close" data-rdev-auth-close aria-label="Cerrar">✕</button>',
+      '  <div class="rdev-auth-head">',
+      '    <div class="rdev-auth-logo">',
+      '      <svg width="24" height="24" viewBox="0 0 28 28" fill="none"><path d="M14 1.5C14 8.6 19.4 14 26.5 14C19.4 14 14 19.4 14 26.5C14 19.4 8.6 14 1.5 14C8.6 14 14 8.6 14 1.5Z" fill="#38bdf8"/></svg>',
+      '    </div>',
+      '    <div>',
+      '      <h3 class="rdev-auth-title">Iniciar sesión · RDev Hub</h3>',
+      '      <p class="rdev-auth-sub">Acceso de administrador y Auto-Sync en Sheets</p>',
+      '    </div>',
+      '  </div>',
+      '  <form id="rdev-auth-form">',
+      '    <div class="rdev-auth-field">',
+      '      <label class="rdev-auth-label" for="rdev-auth-user">Usuario</label>',
+      '      <input id="rdev-auth-user" type="text" class="rdev-auth-input" maxlength="28" value="' + escapeHtml(user) + '" autocomplete="username" />',
+      '    </div>',
+      '    <div class="rdev-auth-field">',
+      '      <label class="rdev-auth-label" for="rdev-auth-pin">PIN de administrador</label>',
+      '      <div class="rdev-auth-input-wrap">',
+      '        <input id="rdev-auth-pin" type="password" class="rdev-auth-input has-eye" placeholder="Tu PIN secreto..." autocomplete="current-password" />',
+      '        <button type="button" class="rdev-auth-eye" data-rdev-auth-eye title="Mostrar u ocultar PIN">👁️</button>',
+      '      </div>',
+      '    </div>',
+      '    <p id="rdev-auth-error" class="rdev-auth-error rdev-auth-hidden"></p>',
+      '    <button type="submit" id="rdev-auth-submit" class="rdev-auth-btn rdev-auth-btn-primary">🔑 Iniciar sesión</button>',
+      '  </form>',
+      '  <p class="rdev-auth-note">Los visitantes no necesitan iniciar sesión: sus datos en Ruleta e IAtlas se guardan en su propio navegador.</p>',
+      '</div>',
+    ].join('\n');
+
+    const closeBtn = modal.querySelector('[data-rdev-auth-close]');
+    const form = modal.querySelector('#rdev-auth-form');
+    const userInput = modal.querySelector('#rdev-auth-user');
+    const pinInput = modal.querySelector('#rdev-auth-pin');
+    const eyeBtn = modal.querySelector('[data-rdev-auth-eye]');
+    const errEl = modal.querySelector('#rdev-auth-error');
+    const submitBtn = modal.querySelector('#rdev-auth-submit');
+
+    if (closeBtn) closeBtn.addEventListener('click', closeAuthModal);
+    if (eyeBtn && pinInput) {
+      eyeBtn.addEventListener('click', function () {
+        const show = pinInput.type === 'password';
+        pinInput.type = show ? 'text' : 'password';
+        eyeBtn.textContent = show ? '🙈' : '👁️';
+      });
+    }
+
+    if (form) {
+      form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const enteredUser = userInput ? userInput.value.trim() : 'RobDev';
+        const enteredPin = pinInput ? pinInput.value.trim() : '';
+
+        errEl.classList.add('rdev-auth-hidden');
+        errEl.textContent = '';
+
+        if (!enteredPin) {
+          errEl.textContent = 'Ingresa tu PIN de administrador.';
+          errEl.classList.remove('rdev-auth-hidden');
+          if (pinInput) pinInput.focus();
+          return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = '⏳ Verificando...';
+
+        const result = await verifyPin(enteredPin);
+        if (result.ok) {
+          setAdminUser(enteredUser || 'RobDev');
+          emitAdminChange();
+          if (typeof authModalOnChange === 'function') authModalOnChange(true);
+          closeAuthModal();
+        } else {
+          errEl.textContent = result.error || 'No se pudo verificar el PIN.';
+          errEl.classList.remove('rdev-auth-hidden');
+          submitBtn.disabled = false;
+          submitBtn.textContent = '🔑 Iniciar sesión';
+          if (pinInput) pinInput.select();
+        }
+      });
+    }
+
+    setTimeout(function () {
+      if (pinInput) pinInput.focus();
+    }, 60);
+  }
+
+  function openAuthModal(onChange) {
+    authModalOnChange = typeof onChange === 'function' ? onChange : null;
+    const modal = getOrCreateAuthModal();
+    renderAuthModalContent(modal);
+    modal.classList.remove('rdev-auth-hidden');
+  }
+
+  function promptToggleAdmin(onChange) {
+    openAuthModal(onChange);
   }
 
   /**
@@ -160,27 +401,44 @@ window.RDEV_CLOUD = (function () {
   }
 
   /**
-   * Vincula un botón discreto de acceso Admin (🔒 en el pie de página) y el atajo Ctrl+Shift+A / Alt+Shift+A.
+   * Vincula cualquier botón de sesión ('header' o 'footer') y registra el atajo Ctrl+Shift+A / Alt+Shift+A una sola vez.
    */
-  function bindAdminTrigger(buttonEl, onChange) {
+  function bindAdminTrigger(buttonEl, onChange, options) {
+    const opts = options || {};
+    const variant = opts.variant === 'header' ? 'header' : 'footer';
+
     function syncBtn() {
       if (!buttonEl) return;
-      if (isAdmin()) {
-        buttonEl.textContent = '🔓 Admin · Auto-Sync';
-        buttonEl.title = 'Modo Admin activo · Clic para cerrar sesión';
-        buttonEl.setAttribute('data-admin-active', 'true');
-        buttonEl.style.opacity = '0.88';
+      const admin = isAdmin();
+      const user = getAdminUser();
+      buttonEl.setAttribute('data-admin-active', admin ? 'true' : 'false');
+
+      if (variant === 'header') {
+        if (admin) {
+          buttonEl.innerHTML = '<span>👤</span><span>' + escapeHtml(user) + '</span>';
+          buttonEl.title = 'Sesión Admin activa · Auto-Sync Google Sheets (clic para ver o cerrar sesión)';
+          buttonEl.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/45 text-emerald-200 font-bold text-xs sm:text-sm transition active:scale-95 shrink-0 cursor-pointer';
+        } else {
+          buttonEl.innerHTML = '<span>🔑</span><span class="hidden sm:inline">Acceder</span>';
+          buttonEl.title = 'Iniciar sesión de administrador (RDev Hub)';
+          buttonEl.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-200 font-bold text-xs sm:text-sm transition active:scale-95 shrink-0 cursor-pointer';
+        }
       } else {
-        buttonEl.textContent = '🔒';
-        buttonEl.title = 'Acceso Admin';
-        buttonEl.setAttribute('data-admin-active', 'false');
-        buttonEl.style.opacity = '';
+        if (admin) {
+          buttonEl.textContent = '🔓 ' + user + ' · Auto-Sync';
+          buttonEl.title = 'Modo Admin activo · Clic para gestionar o cerrar sesión';
+          buttonEl.style.opacity = '0.88';
+        } else {
+          buttonEl.textContent = '🔒';
+          buttonEl.title = 'Acceso Admin';
+          buttonEl.style.opacity = '';
+        }
       }
     }
 
     if (buttonEl) {
       buttonEl.addEventListener('click', function () {
-        promptToggleAdmin(function (next) {
+        openAuthModal(function (next) {
           syncBtn();
           if (typeof onChange === 'function') onChange(next);
         });
@@ -208,7 +466,7 @@ window.RDEV_CLOUD = (function () {
         const isCombo = (e.ctrlKey || e.altKey) && e.shiftKey && (e.key === 'A' || e.key === 'a');
         if (isCombo) {
           e.preventDefault();
-          promptToggleAdmin();
+          openAuthModal();
         }
       });
     }
@@ -367,9 +625,12 @@ window.RDEV_CLOUD = (function () {
     getSavedPin,
     setSavedPin,
     clearSavedPin,
+    getAdminUser,
+    setAdminUser,
     isAdmin,
     verifyPin,
     logoutAdmin,
+    openAuthModal,
     promptToggleAdmin,
     scheduleAutoSave,
     bindAdminTrigger,

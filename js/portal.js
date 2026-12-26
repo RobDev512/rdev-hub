@@ -286,6 +286,7 @@
     syncCloud();
 
     if (window.RDEV_CLOUD && typeof window.RDEV_CLOUD.bindAdminTrigger === 'function') {
+      window.RDEV_CLOUD.bindAdminTrigger(document.getElementById('rdev-auth-btn'), null, { variant: 'header' });
       window.RDEV_CLOUD.bindAdminTrigger(document.getElementById('rdev-admin-trigger'));
     }
 

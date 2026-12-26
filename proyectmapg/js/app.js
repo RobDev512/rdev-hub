@@ -48,6 +48,8 @@
     portfolioBanner: document.getElementById('portfolio-banner'),
     btnExitPortfolio: document.getElementById('btn-exit-portfolio'),
     btnOpenData: document.getElementById('btn-open-data'),
+    btnAuth: document.getElementById('rdev-auth-btn'),
+    portfolioBannerText: document.getElementById('portfolio-banner-text'),
     btnSoundToggle: document.getElementById('btn-sound-toggle'),
 
     statPublished: document.getElementById('stat-published'),
@@ -363,11 +365,15 @@
         return;
         }
 
-        // Pedir PIN solo si aún no está guardado en este navegador
+        // Pedir sesión Admin con el modal unificado si aún no está activa
         let pin = window.PMG_CLOUD.getSavedPin();
         if (!pin) {
-        pin = window.prompt('🔐 Ingresa tu PIN de administrador para guardar en la nube:');
-        if (!pin) return;
+          if (window.RDEV_CLOUD && typeof window.RDEV_CLOUD.openAuthModal === 'function') {
+            window.RDEV_CLOUD.openAuthModal((isAdmin) => syncAdminAccessUI(isAdmin));
+            return;
+          }
+          pin = window.prompt('🔐 Ingresa tu PIN de administrador para guardar en la nube:');
+          if (!pin) return;
         }
 
         el.btnSaveLabel.textContent = 'Subiendo...';
@@ -812,23 +818,48 @@
     state.confirmResetArmed = false;
   }
 
-  function togglePortfolioMode(forceValue = null) {
-    state.portfolioMode = forceValue !== null ? Boolean(forceValue) : !state.portfolioMode;
+  function isPmgAdmin() {
+    return Boolean(window.RDEV_CLOUD && typeof window.RDEV_CLOUD.isAdmin === 'function' && window.RDEV_CLOUD.isAdmin());
+  }
+
+  function syncAdminAccessUI(isAdmin) {
+    if (isAdmin) {
+      togglePortfolioMode(false, true);
+      showToast('🔓 Sesión Admin activa · Edición y Auto-Sync habilitados.');
+    } else {
+      togglePortfolioMode(true, true);
+    }
+  }
+
+  function togglePortfolioMode(forceValue = null, silent = false) {
+    const admin = isPmgAdmin();
+    state.portfolioMode = admin ? (forceValue !== null ? Boolean(forceValue) : !state.portfolioMode) : true;
     document.body.classList.toggle('portfolio-mode', state.portfolioMode);
     el.portfolioBanner.classList.toggle('hidden', !state.portfolioMode);
+    el.btnPortfolioMode.classList.toggle('hidden', !admin);
+    el.btnExitPortfolio.classList.toggle('hidden', !admin);
     el.btnPortfolioMode.setAttribute('aria-pressed', String(state.portfolioMode));
     el.hubTitle.contentEditable = String(!state.portfolioMode);
+
+    if (el.portfolioBannerText) {
+      el.portfolioBannerText.innerHTML = admin
+        ? 'Vista de <strong>Portafolio</strong> activa (solo lectura). Ideal para presentar o compartir tus proyectos.'
+        : 'Vista de <strong>Portafolio público</strong> (solo lectura). Inicia sesión como Admin para editar.';
+    }
+
     if (state.portfolioMode) {
       el.portfolioIcon.textContent = '✏️';
       el.portfolioLabel.textContent = 'Editar';
-      el.btnPortfolioMode.className = 'flex items-center gap-1.5 px-3 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/45 text-cyan-200 font-bold text-xs transition active:scale-95';
+      el.btnPortfolioMode.className = admin
+        ? 'flex items-center gap-1.5 px-3 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/45 text-cyan-200 font-bold text-xs transition active:scale-95'
+        : 'hidden';
     } else {
       el.portfolioIcon.textContent = '👁️';
       el.portfolioLabel.textContent = 'Modo Portafolio';
       el.btnPortfolioMode.className = 'flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-200 font-bold text-xs transition active:scale-95';
     }
     renderAll();
-    UIAudio.click();
+    if (!silent) UIAudio.click();
   }
 
   function updateSoundButtonUI() {
@@ -1036,7 +1067,10 @@
         el.hubTitle.textContent = state.hubTitle;
         updateSoundButtonUI();
         bindEvents();
-        renderAll();
+        togglePortfolioMode(!isPmgAdmin(), true);
+        if (window.RDEV_CLOUD && typeof window.RDEV_CLOUD.bindAdminTrigger === 'function') {
+          window.RDEV_CLOUD.bindAdminTrigger(el.btnAuth, (isAdmin) => syncAdminAccessUI(isAdmin), { variant: 'header' });
+        }
         syncFromCloud();
     }
 
