@@ -76,10 +76,41 @@ function getOrCreateSheet(ss, sheetName, createIfMissing) {
 }
 
 /**
- * Busca datos legados v1 de ProyectMapG en las primeras celdas (A1:D5)
- * para migrar sin perder ningún proyecto existente.
+ * Busca datos legados v1 de ProyectMapG:
+ * 1) Primero en la hoja 'DB' (A2 = hubTitle, B2 = JSON array de projects, C2 = updatedAt).
+ * 2) Como respaldo, escanea las primeras celdas (A1:D5) de las demás hojas.
  */
 function readLegacyProyectMapG(ss) {
+  const dbSheet = ss.getSheetByName('DB');
+  if (dbSheet && dbSheet.getLastRow() >= 2) {
+    const hubTitle = dbSheet.getRange('A2').getValue();
+    const projectsJson = dbSheet.getRange('B2').getValue();
+    const updatedAt = dbSheet.getRange('C2').getValue();
+    if (typeof projectsJson === 'string' && projectsJson.trim().length >= 2) {
+      try {
+        const parsed = JSON.parse(projectsJson);
+        if (Array.isArray(parsed)) {
+          return {
+            data: {
+              hubTitle: String(hubTitle || 'ProyectMapG'),
+              projects: parsed,
+            },
+            updatedAt: String(updatedAt || ''),
+          };
+        }
+        if (parsed && Array.isArray(parsed.projects)) {
+          return {
+            data: {
+              hubTitle: String(parsed.hubTitle || hubTitle || 'ProyectMapG'),
+              projects: parsed.projects,
+            },
+            updatedAt: String(parsed.updatedAt || updatedAt || ''),
+          };
+        }
+      } catch (_) {}
+    }
+  }
+
   const sheets = ss.getSheets();
   for (let s = 0; s < sheets.length; s++) {
     const sh = sheets[s];
@@ -257,6 +288,50 @@ function doGet(e) {
   }
 }
 
+/**
+ * Regenera la hoja legible tipo Excel 'Proyectos' con el resumen ordenado de ProyectMapG.
+ */
+function updateProyectosViewSheet(ss, projects) {
+  let viewSheet = ss.getSheetByName('Proyectos');
+  if (!viewSheet) {
+    viewSheet = ss.insertSheet('Proyectos');
+  }
+  viewSheet.clearContents();
+
+  const headers = [['Ícono', 'Proyecto', 'Fase', 'Versión', 'Categoría', 'Prioridad', 'Avance %', 'Meta', 'URL']];
+  const statusLabels = {
+    published: 'Publicados',
+    in_progress: 'En Desarrollo',
+    pending: 'Pendientes',
+    ideas: 'Banco de Ideas',
+  };
+
+  const rows = (Array.isArray(projects) ? projects : []).map(function (p) {
+    let pct = Number(p.progress) || 0;
+    if (Array.isArray(p.tasks) && p.tasks.length > 0) {
+      const done = p.tasks.filter(function (t) { return t.done; }).length;
+      pct = Math.round((done / p.tasks.length) * 100);
+    } else if (p.status === 'published') {
+      pct = 100;
+    }
+    return [
+      p.emoji || '',
+      p.title || '',
+      statusLabels[p.status] || p.status || '',
+      p.version || '',
+      p.category || '',
+      p.priority || '',
+      pct + '%',
+      p.targetDate || '',
+      p.url || '',
+    ];
+  });
+
+  const allRows = headers.concat(rows);
+  viewSheet.getRange(1, 1, allRows.length, headers[0].length).setValues(allRows);
+  viewSheet.getRange(1, 1, 1, headers[0].length).setFontWeight('bold');
+}
+
 function doPost(e) {
   const lock = LockService.getScriptLock();
   try {
@@ -297,13 +372,20 @@ function doPost(e) {
     }
 
     const updatedAt = writeAppPayload(sheet, dataToSave);
-    return jsonResponse({
+    const response = {
       ok: true,
       version: DB_VERSION,
       app: appId,
       sheetName: sheetName,
       updatedAt: updatedAt,
-    });
+    };
+
+    if (appId === 'proyectmapg') {
+      updateProyectosViewSheet(ss, dataToSave.projects);
+      response.count = dataToSave.projects.length;
+    }
+
+    return jsonResponse(response);
   } catch (err) {
     return jsonResponse({
       ok: false,
