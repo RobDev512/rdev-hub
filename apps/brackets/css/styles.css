@@ -237,10 +237,29 @@ textarea {
   color: #6ee7b7;
 }
 
+.bracket-name-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
 .bracket-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  line-height: 1.2;
+}
+
+.bracket-members {
+  font-size: 9.5px;
+  color: #94a3b8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  line-height: 1.15;
+  margin-top: 1px;
 }
 
 .bracket-score-input {

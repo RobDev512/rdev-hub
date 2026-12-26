@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Torneo &amp; Equipos v1.1 · RDev × Gemini • Hub</title>
+  <title>Torneo &amp; Equipos v1.2 · RDev × Gemini • Hub</title>
 
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <script src="https://cdn.tailwindcss.com"></script>
@@ -54,7 +54,7 @@
               class="text-sm sm:text-lg font-black tracking-tight text-white truncate outline-none focus:ring-1 focus:ring-cyan-400/60 rounded px-1 -ml-1 max-w-[165px] sm:max-w-[260px]"
             >Torneo &amp; Equipos</h1>
             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-cyan-200 text-[10px] font-extrabold tracking-wide shrink-0">
-              <span>v1.1</span>
+              <span>v1.2</span>
               <span class="hidden sm:inline text-slate-300 font-semibold">· Estudio</span>
             </span>
           </div>
@@ -246,8 +246,67 @@
                 <span>Generador de Equipos Aleatorios</span>
               </h2>
               <p class="text-xs text-slate-400 mt-0.5">
-                Reparte participantes al azar o equilibrados por nivel, asigna capitán y mándalos directo al torneo.
+                Reparte participantes al azar o <strong>arma equipos fijos manualmente</strong> con nombre e integrantes, y mándalos directo al torneo.
               </p>
+            </div>
+          </div>
+
+          <!-- Constructor manual de equipos (ideal para duplas o escuadras fijas) -->
+          <div class="p-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-400/30 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-200">
+                Armar equipo manualmente (duplas, tríos o escuadras fijas)
+              </p>
+              <button
+                id="bulk-teams-toggle-btn"
+                type="button"
+                class="px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-indigo-400/35 text-indigo-200 text-[11px] font-bold transition"
+              >
+                Pegar varios equipos
+              </button>
+            </div>
+
+            <form id="manual-team-form" class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+              <input
+                id="manual-team-name"
+                name="brackets-manual-team-name"
+                type="text"
+                maxlength="28"
+                placeholder="Nombre del equipo (ej. Team Alpha)"
+                autocomplete="off"
+                data-lpignore="true"
+                data-1p-ignore="true"
+                class="sm:col-span-4 px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 outline-none text-xs text-white placeholder:text-slate-500"
+              />
+              <input
+                id="manual-team-members"
+                name="brackets-manual-team-members"
+                type="text"
+                placeholder="Integrantes separados por coma (ej. Ana, Luis)"
+                autocomplete="off"
+                data-lpignore="true"
+                data-1p-ignore="true"
+                class="sm:col-span-5 px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 outline-none text-xs text-white placeholder:text-slate-500"
+              />
+              <button
+                type="submit"
+                class="sm:col-span-3 px-3 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-black text-xs transition active:scale-95"
+              >
+                + Crear equipo
+              </button>
+            </form>
+
+            <div id="bulk-teams-box" class="hidden space-y-2 pt-1">
+              <textarea
+                id="bulk-teams-textarea"
+                rows="4"
+                placeholder="Un equipo por línea con formato:&#10;Team Alpha: Ana, Luis&#10;Team Bravo: Sofia, Mateo&#10;Escuadra Zeta: Carla, Diego"
+                class="w-full px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-800 focus:border-cyan-400 outline-none text-xs text-white placeholder:text-slate-500 resize-y custom-scroll"
+              ></textarea>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="bulk-teams-append-btn" type="button" class="py-1.5 px-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs transition">+ Añadir equipos</button>
+                <button id="bulk-teams-replace-btn" type="button" class="py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition">Reemplazar equipos</button>
+              </div>
             </div>
           </div>
 
@@ -387,6 +446,26 @@
             >
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>
               <span>Excel</span>
+            </button>
+
+            <button
+              id="open-live-btn"
+              type="button"
+              class="px-3 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold text-xs transition active:scale-95 flex items-center gap-1.5"
+              title="Abrir vista en vivo para árbitros y espectadores"
+            >
+              <span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span>
+              <span>Vista en Vivo</span>
+            </button>
+
+            <button
+              id="copy-live-link-btn"
+              type="button"
+              class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-200 font-bold text-xs transition active:scale-95 flex items-center gap-1.5"
+              title="Copiar enlace de la vista en vivo para compartir"
+            >
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              <span class="hidden sm:inline">Link en Vivo</span>
             </button>
 
             <div class="flex flex-wrap items-center gap-3 ml-auto px-2 py-1">
@@ -550,7 +629,7 @@
 
   <!-- Pie de página unificado -->
   <footer class="w-full text-center py-4 px-3 text-xs text-slate-500 border-t border-slate-900/80">
-    <strong>Torneo &amp; Equipos</strong> · <span class="text-cyan-400/90 font-semibold">v1.1 Edición Estudio</span> · RDev × Gemini • Hub · Equipos, Llaves y Consolación
+    <strong>Torneo &amp; Equipos</strong> · <span class="text-cyan-400/90 font-semibold">v1.2 Edición Estudio</span> · RDev × Gemini • Hub · Equipos Fijos, Llaves y En Vivo
   </footer>
 
   <!-- Botón flotante de regreso al portal -->

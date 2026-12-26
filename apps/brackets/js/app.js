@@ -90,6 +90,14 @@
     teamBalanceToggle: document.getElementById('team-balance-toggle'),
     teamCaptainToggle: document.getElementById('team-captain-toggle'),
     teamsLivePreview: document.getElementById('teams-live-preview'),
+    manualTeamForm: document.getElementById('manual-team-form'),
+    manualTeamName: document.getElementById('manual-team-name'),
+    manualTeamMembers: document.getElementById('manual-team-members'),
+    bulkTeamsToggleBtn: document.getElementById('bulk-teams-toggle-btn'),
+    bulkTeamsBox: document.getElementById('bulk-teams-box'),
+    bulkTeamsTextarea: document.getElementById('bulk-teams-textarea'),
+    bulkTeamsAppendBtn: document.getElementById('bulk-teams-append-btn'),
+    bulkTeamsReplaceBtn: document.getElementById('bulk-teams-replace-btn'),
     generateTeamsBtn: document.getElementById('generate-teams-btn'),
     sendTeamsToBracketBtn: document.getElementById('send-teams-to-bracket-btn'),
     copyTeamsBtn: document.getElementById('copy-teams-btn'),
@@ -103,6 +111,8 @@
     resetBracketBtn: document.getElementById('reset-bracket-btn'),
     copyBracketBtn: document.getElementById('copy-bracket-btn'),
     exportBracketExcelBtn: document.getElementById('export-bracket-excel-btn'),
+    openLiveBtn: document.getElementById('open-live-btn'),
+    copyLiveLinkBtn: document.getElementById('copy-live-link-btn'),
     thirdPlaceToggle: document.getElementById('third-place-toggle'),
     consolationToggle: document.getElementById('consolation-toggle'),
     championBanner: document.getElementById('champion-banner'),
@@ -536,9 +546,14 @@
               '<span class="text-xs sm:text-sm font-semibold text-slate-100 truncate">' + escapeHtml(m.name) + '</span>' +
               (isCap ? '<span class="px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[9px] font-extrabold uppercase shrink-0">Cap</span>' : '') +
             '</div>' +
-            (state.teamSettings.balance
-              ? '<span class="text-[10px] font-bold text-cyan-300 tabular-nums shrink-0">Nv ' + (m.level || 3) + '</span>'
-              : '') +
+            '<div class="flex items-center gap-1 shrink-0">' +
+              (state.teamSettings.balance
+                ? '<span class="text-[10px] font-bold text-cyan-300 tabular-nums">Nv ' + (m.level || 3) + '</span>'
+                : '') +
+              '<button type="button" data-remove-team-member="' + idx + '" data-member-id="' + escapeHtml(m.id) + '" class="p-0.5 rounded text-slate-500 hover:text-rose-400 transition" aria-label="Quitar integrante">' +
+                '<svg class="w-3 h-3 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
+              '</button>' +
+            '</div>' +
           '</li>'
         );
       }).join('');
@@ -550,11 +565,22 @@
               '<span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:' + c.dot + ';"></span>' +
               '<input type="text" maxlength="28" data-team-name="' + idx + '" value="' + escapeHtml(team.name) + '" aria-label="Nombre del equipo ' + (idx + 1) + '" class="bg-transparent text-sm font-black text-white outline-none focus:ring-1 focus:ring-cyan-400/50 rounded px-1 -ml-1 min-w-0 flex-1" />' +
             '</div>' +
-            '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0" style="background:' + c.bg + ';color:' + c.text + ';">' +
-              team.members.length + (state.teamSettings.balance ? ' · Nv ' + avg : '') +
-            '</span>' +
+            '<div class="flex items-center gap-1.5 shrink-0">' +
+              '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full" style="background:' + c.bg + ';color:' + c.text + ';">' +
+                team.members.length + (state.teamSettings.balance ? ' · Nv ' + avg : '') +
+              '</span>' +
+              '<button type="button" data-delete-team="' + idx + '" class="p-1 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/15 transition" title="Eliminar equipo" aria-label="Eliminar equipo">' +
+                '<svg class="w-3.5 h-3.5 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>' +
+              '</button>' +
+            '</div>' +
           '</div>' +
-          '<ul class="space-y-1.5">' + membersHtml + '</ul>' +
+          (membersHtml
+            ? '<ul class="space-y-1.5">' + membersHtml + '</ul>'
+            : '<p class="text-[11px] text-slate-500 italic px-1">Sin integrantes todavía.</p>') +
+          '<form data-add-member-team="' + idx + '" class="flex gap-1.5 pt-1">' +
+            '<input type="text" maxlength="32" placeholder="+ Añadir integrante..." class="flex-1 min-w-0 px-2.5 py-1 rounded-lg bg-slate-950/80 border border-slate-800 focus:border-cyan-400 outline-none text-[11px] text-white placeholder:text-slate-500" />' +
+            '<button type="submit" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-cyan-500/20 border border-slate-700 text-cyan-200 text-[11px] font-bold transition">+</button>' +
+          '</form>' +
         '</article>'
       );
     }).join('');
@@ -566,13 +592,17 @@
       return;
     }
     const entries = state.teams.map(function (t) {
-      return { id: t.id, name: t.name.trim() || 'Equipo' };
+      return {
+        id: t.id,
+        name: t.name.trim() || 'Equipo',
+        members: Array.isArray(t.members) ? t.members.map(function (m) { return m.name; }).filter(Boolean) : [],
+      };
     });
     state.bracket = buildBracket(entries);
     setMode('bracket');
     renderBracket();
     AUDIO.playShuffle();
-    showToast('Equipos enviados a Llaves de Torneo.');
+    showToast('Equipos enviados a Llaves de Torneo (con integrantes).');
   }
 
   // =========================================================================
@@ -617,7 +647,13 @@
 
   function cloneEntrant(e) {
     if (!e) return null;
-    return { id: e.id, name: e.name, bye: Boolean(e.bye), seed: e.seed || null };
+    return {
+      id: e.id,
+      name: e.name,
+      bye: Boolean(e.bye),
+      seed: e.seed || null,
+      members: Array.isArray(e.members) ? e.members.slice() : [],
+    };
   }
 
   function createEmptyTree(size, prefix, isConsolation) {
@@ -654,9 +690,15 @@
     const slotBySeed = {};
     for (let s = 1; s <= size; s++) {
       if (s <= shuffled.length) {
-        slotBySeed[s] = { id: shuffled[s - 1].id, name: shuffled[s - 1].name, bye: false, seed: s };
+        slotBySeed[s] = {
+          id: shuffled[s - 1].id,
+          name: shuffled[s - 1].name,
+          bye: false,
+          seed: s,
+          members: Array.isArray(shuffled[s - 1].members) ? shuffled[s - 1].members.slice() : [],
+        };
       } else {
-        slotBySeed[s] = { id: 'bye_' + s, name: 'BYE', bye: true, seed: s };
+        slotBySeed[s] = { id: 'bye_' + s, name: 'BYE', bye: true, seed: s, members: [] };
       }
     }
 
@@ -1028,11 +1070,18 @@
       const seedText = entrant && entrant.seed && !isBye ? String(entrant.seed) : '–';
       const clickable = ready && !isBye && !isTbd;
 
+      const membersText = (!isTbd && !isBye && Array.isArray(entrant.members) && entrant.members.length)
+        ? entrant.members.join(' · ')
+        : '';
+
       return (
         '<div class="' + cls + '">' +
-          '<button type="button" class="bracket-slot-btn" data-pick-tree="' + tree + '" data-pick-round="' + roundKey + '" data-pick-match="' + matchIdx + '" data-pick-side="' + side + '"' + (clickable ? '' : ' disabled') + ' title="' + (clickable ? 'Clic para avanzar a ' + escapeHtml(label) : escapeHtml(label)) + '">' +
+          '<button type="button" class="bracket-slot-btn" data-pick-tree="' + tree + '" data-pick-round="' + roundKey + '" data-pick-match="' + matchIdx + '" data-pick-side="' + side + '"' + (clickable ? '' : ' disabled') + ' title="' + (clickable ? 'Clic para avanzar a ' + escapeHtml(label) : escapeHtml(label)) + (membersText ? ' (' + escapeHtml(membersText) + ')' : '') + '">' +
             '<span class="bracket-seed">' + seedText + '</span>' +
-            '<span class="bracket-name">' + escapeHtml(label) + '</span>' +
+            '<span class="bracket-name-wrap">' +
+              '<span class="bracket-name">' + escapeHtml(label) + '</span>' +
+              (membersText ? '<span class="bracket-members">' + escapeHtml(membersText) + '</span>' : '') +
+            '</span>' +
           '</button>' +
           '<input type="number" min="0" max="999" class="bracket-score-input" data-score-tree="' + tree + '" data-score-round="' + roundKey + '" data-score-match="' + matchIdx + '" data-score-side="' + side + '" value="' + escapeHtml(scoreVal == null ? '' : scoreVal) + '" placeholder="-" aria-label="Marcador"' + (clickable ? '' : ' disabled') + ' />' +
         '</div>'
@@ -1597,6 +1646,98 @@
     el.generateTeamsBtn.addEventListener('click', generateTeams);
     el.sendTeamsToBracketBtn.addEventListener('click', sendTeamsToBracket);
 
+    // Constructor manual de equipos (duplas, tríos o escuadras fijas)
+    function parseManualTeamsBulk(raw) {
+      return String(raw || '')
+        .split('\n')
+        .map(function (line) { return line.trim(); })
+        .filter(Boolean)
+        .map(function (line, idx) {
+          const match = line.match(/^([^:–\-]+)\s*[:–\-]\s*(.+)$/);
+          if (match) {
+            const name = match[1].trim().slice(0, 28);
+            const members = match[2].split(/[,;]+/).map(function (m) {
+              return STORAGE.normalizeParticipant(m);
+            }).filter(Boolean);
+            return {
+              id: 'mteam_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 5),
+              name: name || ('Equipo ' + (idx + 1)),
+              members: members,
+              captainId: members[0] ? members[0].id : null,
+            };
+          }
+          return {
+            id: 'mteam_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 5),
+            name: line.slice(0, 28),
+            members: [],
+            captainId: null,
+          };
+        });
+    }
+
+    if (el.manualTeamForm) {
+      el.manualTeamForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const tName = el.manualTeamName.value.trim().slice(0, 28);
+        const members = el.manualTeamMembers.value.split(/[,;]+/).map(function (m) {
+          return STORAGE.normalizeParticipant(m);
+        }).filter(Boolean);
+        if (!tName) {
+          showToast('Escribe un nombre para el equipo.');
+          el.manualTeamName.focus();
+          return;
+        }
+        state.teams.push({
+          id: 'mteam_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+          name: tName,
+          members: members,
+          captainId: state.teamSettings.captain && members[0] ? members[0].id : null,
+        });
+        el.manualTeamName.value = '';
+        el.manualTeamMembers.value = '';
+        el.manualTeamName.focus();
+        saveState();
+        renderTeams();
+        AUDIO.playAdd();
+        showToast('Equipo creado: ' + tName);
+      });
+    }
+
+    if (el.bulkTeamsToggleBtn && el.bulkTeamsBox) {
+      el.bulkTeamsToggleBtn.addEventListener('click', function () {
+        el.bulkTeamsBox.classList.toggle('hidden');
+        if (!el.bulkTeamsBox.classList.contains('hidden') && el.bulkTeamsTextarea) {
+          el.bulkTeamsTextarea.focus();
+        }
+      });
+    }
+    if (el.bulkTeamsAppendBtn && el.bulkTeamsTextarea) {
+      el.bulkTeamsAppendBtn.addEventListener('click', function () {
+        const list = parseManualTeamsBulk(el.bulkTeamsTextarea.value);
+        if (!list.length) return;
+        state.teams.push.apply(state.teams, list);
+        el.bulkTeamsTextarea.value = '';
+        el.bulkTeamsBox.classList.add('hidden');
+        saveState();
+        renderTeams();
+        AUDIO.playAdd();
+        showToast(list.length + ' equipos añadidos.');
+      });
+    }
+    if (el.bulkTeamsReplaceBtn && el.bulkTeamsTextarea) {
+      el.bulkTeamsReplaceBtn.addEventListener('click', function () {
+        const list = parseManualTeamsBulk(el.bulkTeamsTextarea.value);
+        if (!list.length) return;
+        state.teams = list;
+        el.bulkTeamsTextarea.value = '';
+        el.bulkTeamsBox.classList.add('hidden');
+        saveState();
+        renderTeams();
+        AUDIO.playShuffle();
+        showToast('Lista de equipos reemplazada (' + list.length + ').');
+      });
+    }
+
     el.teamsGrid.addEventListener('input', function (e) {
       const input = e.target.closest('[data-team-name]');
       if (!input) return;
@@ -1605,6 +1746,50 @@
         state.teams[idx].name = input.value.slice(0, 28);
         saveState();
       }
+    });
+
+    el.teamsGrid.addEventListener('click', function (e) {
+      const delTeamBtn = e.target.closest('[data-delete-team]');
+      if (delTeamBtn) {
+        const idx = parseInt(delTeamBtn.getAttribute('data-delete-team'), 10);
+        if (state.teams[idx]) {
+          state.teams.splice(idx, 1);
+          saveState();
+          renderTeams();
+          AUDIO.playRemove();
+        }
+        return;
+      }
+      const rmMemberBtn = e.target.closest('[data-remove-team-member]');
+      if (rmMemberBtn) {
+        const tIdx = parseInt(rmMemberBtn.getAttribute('data-remove-team-member'), 10);
+        const mId = rmMemberBtn.getAttribute('data-member-id');
+        const team = state.teams[tIdx];
+        if (team) {
+          team.members = team.members.filter(function (m) { return m.id !== mId; });
+          if (team.captainId === mId) team.captainId = team.members[0] ? team.members[0].id : null;
+          saveState();
+          renderTeams();
+          AUDIO.playRemove();
+        }
+      }
+    });
+
+    el.teamsGrid.addEventListener('submit', function (e) {
+      const form = e.target.closest('[data-add-member-team]');
+      if (!form) return;
+      e.preventDefault();
+      const tIdx = parseInt(form.getAttribute('data-add-member-team'), 10);
+      const inp = form.querySelector('input');
+      const team = state.teams[tIdx];
+      if (!team || !inp) return;
+      const member = STORAGE.normalizeParticipant(inp.value);
+      if (!member) return;
+      team.members.push(member);
+      if (!team.captainId && state.teamSettings.captain) team.captainId = member.id;
+      saveState();
+      renderTeams();
+      AUDIO.playAdd();
     });
 
     el.copyTeamsBtn.addEventListener('click', function () {
@@ -1695,6 +1880,27 @@
 
     el.copyBracketBtn.addEventListener('click', copyBracket);
     el.exportBracketExcelBtn.addEventListener('click', exportBracket);
+
+    if (el.openLiveBtn) {
+      el.openLiveBtn.addEventListener('click', function () {
+        if (isAdminMode() && window.RDEV_CLOUD && window.RDEV_CLOUD.isConfigured()) {
+          window.RDEV_CLOUD.saveApp('brackets', buildCloudPayload()).catch(function () {});
+        }
+        window.open('./live.html', '_blank', 'noopener,noreferrer');
+      });
+    }
+
+    if (el.copyLiveLinkBtn) {
+      el.copyLiveLinkBtn.addEventListener('click', function () {
+        const liveUrl = new URL('./live.html', window.location.href).href;
+        STORAGE.copyTextReliable(liveUrl).then(function (ok) {
+          if (ok) {
+            AUDIO.playAdd();
+            showToast('Enlace de Vista en Vivo copiado.');
+          }
+        });
+      });
+    }
 
     // Modal Campeón
     el.championCloseX.addEventListener('click', closeChampionModal);
