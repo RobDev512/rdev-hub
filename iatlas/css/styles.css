@@ -397,35 +397,6 @@ border-color: rgba(56, 189, 248, 0.72);
 color: #ffffff;
 }
 
-.admin-trigger-row {
-display: flex;
-justify-content: center;
-margin-top: -6px;
-padding-bottom: 10px;
-}
-
-.admin-trigger-btn {
-font-size: 0.72rem;
-opacity: 0.35;
-padding: 2px 8px;
-border-radius: 8px;
-background: transparent;
-border: 1px solid transparent;
-color: var(--text-muted);
-cursor: pointer;
-transition: opacity 0.15s ease, border-color 0.15s ease;
-}
-
-.admin-trigger-btn:hover {
-opacity: 0.9;
-border-color: var(--border-subtle);
-}
-
-.admin-trigger-btn[data-admin-active="true"] {
-opacity: 0.85;
-color: #6ee7b7;
-}
-
 .btn-radar {
 background: rgba(52, 211, 153, 0.14);
 border-color: rgba(52, 211, 153, 0.42);

@@ -179,6 +179,12 @@ window.RDEV_CLOUD = (function () {
       '.rdev-auth-badge{display:inline-flex;align-items:center;gap:5px;margin-top:4px;padding:3px 9px;border-radius:999px;background:rgba(16,185,129,.15);border:1px solid rgba(52,211,153,.4);color:#6ee7b7;font-size:.68rem;font-weight:800;}',
       '.rdev-auth-modules{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;}',
       '.rdev-auth-chip{padding:4px 10px;border-radius:999px;background:rgba(30,41,59,.85);border:1px solid rgba(71,85,105,.65);color:#cbd5e1;font-size:.7rem;font-weight:700;}',
+      '.rdev-auth-pill{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:12px;background:rgba(15,23,42,.92);border:1px solid rgba(71,85,105,.82);color:#e2e8f0;font-family:Inter,system-ui,-apple-system,sans-serif;font-size:.78rem;font-weight:700;line-height:1.15;white-space:nowrap;cursor:pointer;flex-shrink:0;transition:background .15s ease,border-color .15s ease,color .15s ease,transform .12s ease;}',
+      '.rdev-auth-pill:hover{background:rgba(30,41,59,.96);border-color:rgba(148,163,184,.65);color:#fff;}',
+      '.rdev-auth-pill:active{transform:scale(.95);}',
+      '.rdev-auth-pill.is-admin{background:rgba(16,185,129,.15);border-color:rgba(52,211,153,.48);color:#a7f3d0;}',
+      '.rdev-auth-pill.is-admin:hover{background:rgba(16,185,129,.25);border-color:rgba(52,211,153,.78);color:#ecfdf5;}',
+      '@media (max-width:639px){.rdev-auth-pill .rdev-auth-label-sm{display:none;}}',
     ].join('\n');
     document.head.appendChild(style);
   }
@@ -404,6 +410,7 @@ window.RDEV_CLOUD = (function () {
    * Vincula cualquier botón de sesión ('header' o 'footer') y registra el atajo Ctrl+Shift+A / Alt+Shift+A una sola vez.
    */
   function bindAdminTrigger(buttonEl, onChange, options) {
+    ensureAuthStyles();
     const opts = options || {};
     const variant = opts.variant === 'header' ? 'header' : 'footer';
 
@@ -417,11 +424,11 @@ window.RDEV_CLOUD = (function () {
         if (admin) {
           buttonEl.innerHTML = '<span>👤</span><span>' + escapeHtml(user) + '</span>';
           buttonEl.title = 'Sesión Admin activa · Auto-Sync Google Sheets (clic para ver o cerrar sesión)';
-          buttonEl.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/45 text-emerald-200 font-bold text-xs sm:text-sm transition active:scale-95 shrink-0 cursor-pointer';
+          buttonEl.className = 'rdev-auth-pill is-admin';
         } else {
-          buttonEl.innerHTML = '<span>🔑</span><span class="hidden sm:inline">Acceder</span>';
+          buttonEl.innerHTML = '<span>🔑</span><span class="rdev-auth-label-sm">Acceder</span>';
           buttonEl.title = 'Iniciar sesión de administrador (RDev Hub)';
-          buttonEl.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-200 font-bold text-xs sm:text-sm transition active:scale-95 shrink-0 cursor-pointer';
+          buttonEl.className = 'rdev-auth-pill';
         }
       } else {
         if (admin) {

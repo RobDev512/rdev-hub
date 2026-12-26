@@ -41,7 +41,7 @@
 
         <!-- Logo + Título Editable + Badge de Versión -->
         <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-          <div class="w-11 h-11 sm:w-12 sm:h-12 shrink-0 flex items-center justify-center" title="ProyectMapG · robdev × G">
+          <div class="w-11 h-11 sm:w-12 sm:h-12 shrink-0 flex items-center justify-center" title="ProyectMapG · RDev × Gemini">
             <img src="./favicon.svg" alt="Logo ProyectMapG" class="w-full h-full drop-shadow-[0_0_10px_rgba(34,211,238,0.45)]" />
           </div>
 
@@ -58,7 +58,7 @@
               </h1>
               <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-cyan-200 text-[10px] font-extrabold tracking-wide shrink-0">
                 <span>v1.2</span>
-                <span class="hidden sm:inline text-slate-300 font-semibold">· robdev × G</span>
+                <span class="hidden sm:inline text-slate-300 font-semibold">· RDev × Gemini</span>
               </span>
             </div>
             <p class="text-[11px] sm:text-xs text-slate-400 truncate">
@@ -69,15 +69,6 @@
 
         <!-- Controles principales -->
         <div class="flex flex-wrap items-center gap-2">
-                    <a
-            href="../"
-            class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-cyan-200 font-bold text-xs sm:text-sm transition active:scale-95"
-            title="Volver al portal principal RDev × Gemini • Hub"
-          >
-            <span>←</span>
-            <span>Hub</span>
-          </a>
-
           <button
             id="btn-new-project"
             type="button"
@@ -120,16 +111,6 @@
           </button>
 
           <button
-            id="rdev-auth-btn"
-            type="button"
-            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-200 font-bold text-xs sm:text-sm transition active:scale-95 shrink-0 cursor-pointer"
-            title="Iniciar sesión de administrador (RDev Hub)"
-          >
-            <span>🔑</span>
-            <span class="hidden sm:inline">Acceder</span>
-          </button>
-
-          <button
             id="btn-sound-toggle"
             type="button"
             aria-pressed="true"
@@ -137,6 +118,16 @@
             title="Activar o silenciar sonidos de interfaz"
           >
             🔊
+          </button>
+
+          <button
+            id="rdev-auth-btn"
+            type="button"
+            class="rdev-auth-pill"
+            title="Iniciar sesión de administrador (RDev Hub)"
+          >
+            <span>🔑</span>
+            <span class="rdev-auth-label-sm">Acceder</span>
           </button>
         </div>
       </div>
@@ -500,8 +491,11 @@
   </div>
 
   <footer class="w-full text-center py-4 px-3 text-xs text-slate-500 border-t border-slate-900/80">
-    <strong>ProyectMapG</strong> · <span class="text-cyan-400/90 font-semibold">v1.2 robdev × G</span> · Hub Central en GitHub Pages · Guardado local y JSON
+    <strong>ProyectMapG</strong> · <span class="text-cyan-400/90 font-semibold">v1.2</span> · RDev × Gemini • Hub · Roadmap, Kanban y Portafolio
   </footer>
+
+  <!-- Botón flotante de regreso al portal -->
+  <a href="../" id="rdev-hub-back" class="rdev-hub-back" title="Volver a RDev × Gemini • Hub">← RDev Hub</a>
 
   <!-- Scripts separados (orden importante: data -> audio -> app) -->
   <script src="./js/data.js"></script>

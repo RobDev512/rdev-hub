@@ -235,7 +235,7 @@
     ruletaCloudStatus: document.getElementById('ruleta-cloud-status'),
     ruletaCloudSaveBtn: document.getElementById('ruleta-cloud-save-btn'),
     ruletaCloudLoadBtn: document.getElementById('ruleta-cloud-load-btn'),
-    rdevAdminTrigger: document.getElementById('rdev-admin-trigger'),
+    rdevAuthBtn: document.getElementById('rdev-auth-btn'),
     presetShareLinkBtn: document.getElementById('preset-share-link-btn'),
     exportJsonBtn: document.getElementById('export-json-btn'),
     importJsonBtn: document.getElementById('import-json-btn'),
@@ -3048,10 +3048,10 @@
       syncRuletaFromCloud(false, !sharedCfg);
     }
     if (window.RDEV_CLOUD && typeof window.RDEV_CLOUD.bindAdminTrigger === 'function') {
-      window.RDEV_CLOUD.bindAdminTrigger(el.rdevAdminTrigger, (isAdmin) => {
+      window.RDEV_CLOUD.bindAdminTrigger(el.rdevAuthBtn, (isAdmin) => {
         updateAdminUI();
         if (isAdmin) syncRuletaFromCloud(false, false);
-      });
+      }, { variant: 'header' });
     }
   }
 

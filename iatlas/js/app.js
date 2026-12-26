@@ -371,7 +371,7 @@
     iatlasCloudStatus: document.getElementById('iatlas-cloud-status'),
     iatlasModalCloudSave: document.getElementById('iatlas-modal-cloud-save'),
     iatlasModalCloudLoad: document.getElementById('iatlas-modal-cloud-load'),
-    rdevAdminTrigger: document.getElementById('rdev-admin-trigger'),
+    rdevAuthBtn: document.getElementById('rdev-auth-btn'),
     toast: document.getElementById('toast')
   };
 
@@ -409,7 +409,7 @@
 
     if (el.appFooter) {
       el.appFooter.innerHTML =
-        '<strong>IAtlas ' + escapeHtml(versionBadgeLabel) + '</strong> · RDev × Gemini · ' +
+        '<strong>IAtlas ' + escapeHtml(versionBadgeLabel) + '</strong> · RDev × Gemini • Hub · ' +
         platforms.length + ' IAs + ' + AI_TOOLS.length + ' Herramientas · ' +
         (isLive
           ? 'Auto-actualizado en vivo (' + escapeHtml(state.latestSyncDateLabel) + ')'
@@ -2010,10 +2010,10 @@
       syncIAtlasFromCloud(false);
     }
     if (window.RDEV_CLOUD && typeof window.RDEV_CLOUD.bindAdminTrigger === 'function') {
-      window.RDEV_CLOUD.bindAdminTrigger(el.rdevAdminTrigger, function (isAdmin) {
+      window.RDEV_CLOUD.bindAdminTrigger(el.rdevAuthBtn, function (isAdmin) {
         updateIAtlasAdminUI();
         if (isAdmin) syncIAtlasFromCloud(false);
-      });
+      }, { variant: 'header' });
     }
   }
 

@@ -95,3 +95,33 @@ textarea {
 body.portfolio-mode .edit-only {
   display: none !important;
 }
+
+/* =========================================================================
+   BOTÓN FLOTANTE DE REGRESO AL PORTAL (RDev × Gemini • Hub)
+   ========================================================================= */
+.rdev-hub-back {
+  position: fixed;
+  bottom: 14px;
+  left: 14px;
+  z-index: 9999;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(7, 11, 20, 0.86);
+  color: #a5f3fc;
+  border: 1px solid rgba(34, 211, 238, 0.38);
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  transition: transform 0.15s ease, border-color 0.15s ease, opacity 0.2s ease;
+}
+.rdev-hub-back:hover {
+  transform: translateY(-2px);
+  border-color: rgba(34, 211, 238, 0.85);
+}
