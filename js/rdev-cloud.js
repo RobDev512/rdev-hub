@@ -15,6 +15,7 @@ window.RDEV_CLOUD = (function () {
   const CLOUD_URL = 'https://script.google.com/macros/s/AKfycbyRCAmwR49PaqXD58TqHRqqjKkwOHlztnZn8BGbIDWP4ddVSReDEwa8jqvRzBxEbwoQ/exec';
   const USER_STORAGE_KEY = 'rdev_admin_user';
   const DISPLAY_NAME_STORAGE_KEY = 'rdev_admin_display_name';
+  const DEFAULT_DISPLAY_NAME = 'RobDev - Admin';
   const PASS_STORAGE_KEY = 'rdev_admin_password';
   const LEGACY_PIN_KEY = 'proyectmapg_admin_pin';
   const DB_VERSION = 'rdev-db-v2';
@@ -94,8 +95,15 @@ window.RDEV_CLOUD = (function () {
     return clean;
   }
 
+  function ico(name, fallback) {
+    if (window.RDEV_ICONS && typeof window.RDEV_ICONS.svg === 'function') {
+      return window.RDEV_ICONS.svg(name);
+    }
+    return fallback || '';
+  }
+
   function getDisplayUser() {
-    return getDisplayName() || getAdminUser() || 'Admin';
+    return getDisplayName() || DEFAULT_DISPLAY_NAME;
   }
 
   function setAdminUser(name) {
@@ -283,22 +291,22 @@ window.RDEV_CLOUD = (function () {
         '    <div class="rdev-auth-avatar">' + escapeHtml(initial) + '</div>',
         '    <div style="min-width:0;flex:1;">',
         '      <p class="rdev-auth-name">' + escapeHtml(displayUser) + '</p>',
-        '      <span class="rdev-auth-badge">🟢 Sesión Admin · Auto-Sync Google Sheets</span>',
+        '      <span class="rdev-auth-badge">' + ico('dot-green') + ' Sesión Admin · Auto-Sync Google Sheets</span>',
         '    </div>',
         '  </div>',
         '  <form id="rdev-auth-display-form" class="rdev-auth-field">',
         '    <label class="rdev-auth-label" for="rdev-auth-edit-display">Nombre visible (opcional)</label>',
         '    <div class="rdev-auth-inline-row">',
-        '      <input id="rdev-auth-edit-display" type="text" class="rdev-auth-input" maxlength="36" value="' + escapeHtml(getDisplayName()) + '" placeholder="Ej. RobDev - Admin" />',
+        '      <input id="rdev-auth-edit-display" type="text" class="rdev-auth-input" maxlength="36" value="' + escapeHtml(getDisplayName() || DEFAULT_DISPLAY_NAME) + '" placeholder="Ej. RobDev - Admin" />',
         '      <button type="submit" class="rdev-auth-btn-sm">Guardar</button>',
         '    </div>',
         '  </form>',
         '  <div class="rdev-auth-modules">',
-        '    <span class="rdev-auth-chip">🗺️ ProyectMapG</span>',
-        '    <span class="rdev-auth-chip">🎡 Ruleta Universal</span>',
-        '    <span class="rdev-auth-chip">🌐 IAtlas</span>',
+        '    <span class="rdev-auth-chip">' + ico('map') + ' ProyectMapG</span>',
+        '    <span class="rdev-auth-chip">' + ico('wheel') + ' Ruleta Universal</span>',
+        '    <span class="rdev-auth-chip">' + ico('globe') + ' IAtlas</span>',
         '  </div>',
-        '  <button type="button" class="rdev-auth-btn rdev-auth-btn-danger" data-rdev-auth-logout>🔓 Cerrar sesión en este navegador</button>',
+        '  <button type="button" class="rdev-auth-btn rdev-auth-btn-danger" data-rdev-auth-logout>' + ico('unlock') + ' Cerrar sesión en este navegador</button>',
         '  <p class="rdev-auth-note">Al cerrar sesión, ProyectMapG volverá a modo solo lectura y tus cambios ya guardados permanecerán intactos en Google Sheets.</p>',
         '</div>',
       ].join('\n');
@@ -348,7 +356,7 @@ window.RDEV_CLOUD = (function () {
       '      <label class="rdev-auth-label" for="rdev-auth-password">Contraseña</label>',
       '      <div class="rdev-auth-input-wrap">',
       '        <input id="rdev-auth-password" type="password" class="rdev-auth-input has-eye" placeholder="Tu contraseña..." autocomplete="current-password" />',
-      '        <button type="button" class="rdev-auth-eye" data-rdev-auth-eye title="Mostrar u ocultar contraseña">👁️</button>',
+      '        <button type="button" class="rdev-auth-eye" data-rdev-auth-eye title="Mostrar u ocultar contraseña">' + ico('eye') + '</button>',
       '      </div>',
       '    </div>',
       '    <div class="rdev-auth-field">',
@@ -356,7 +364,7 @@ window.RDEV_CLOUD = (function () {
       '      <input id="rdev-auth-display-name" type="text" class="rdev-auth-input" maxlength="36" value="" placeholder="Ej. RobDev - Admin" autocomplete="nickname" />',
       '    </div>',
       '    <p id="rdev-auth-error" class="rdev-auth-error rdev-auth-hidden"></p>',
-      '    <button type="submit" id="rdev-auth-submit" class="rdev-auth-btn rdev-auth-btn-primary">🔑 Iniciar sesión</button>',
+      '    <button type="submit" id="rdev-auth-submit" class="rdev-auth-btn rdev-auth-btn-primary">' + ico('key') + ' Iniciar sesión</button>',
       '  </form>',
       '  <p class="rdev-auth-note">Los visitantes no necesitan iniciar sesión: sus datos en Ruleta e IAtlas se guardan en su propio navegador.</p>',
       '</div>',
@@ -376,7 +384,7 @@ window.RDEV_CLOUD = (function () {
       eyeBtn.addEventListener('click', function () {
         const show = passInput.type === 'password';
         passInput.type = show ? 'text' : 'password';
-        eyeBtn.textContent = show ? '🙈' : '👁️';
+        eyeBtn.innerHTML = show ? ico('eye-off') : ico('eye');
       });
     }
 
@@ -405,7 +413,7 @@ window.RDEV_CLOUD = (function () {
         }
 
         submitBtn.disabled = true;
-        submitBtn.textContent = '⏳ Verificando...';
+        submitBtn.innerHTML = ico('loader') + ' Verificando...';
 
         const result = await verifyCredentials(enteredUser, enteredPass);
         if (result.ok) {
@@ -419,7 +427,7 @@ window.RDEV_CLOUD = (function () {
           errEl.textContent = result.error || 'No se pudo verificar tus credenciales.';
           errEl.classList.remove('rdev-auth-hidden');
           submitBtn.disabled = false;
-          submitBtn.textContent = '🔑 Iniciar sesión';
+          submitBtn.innerHTML = ico('key') + ' Iniciar sesión';
           if (passInput) passInput.select();
         }
       });
@@ -489,21 +497,21 @@ window.RDEV_CLOUD = (function () {
 
       if (variant === 'header') {
         if (admin) {
-          buttonEl.innerHTML = '<span>👤</span><span>' + escapeHtml(user) + '</span>';
+          buttonEl.innerHTML = '<span>' + ico('user') + '</span><span>' + escapeHtml(user) + '</span>';
           buttonEl.title = 'Sesión Admin activa · Auto-Sync Google Sheets (clic para ver o cerrar sesión)';
           buttonEl.className = 'rdev-auth-pill is-admin';
         } else {
-          buttonEl.innerHTML = '<span>🔑</span><span class="rdev-auth-label-sm">Acceder</span>';
+          buttonEl.innerHTML = '<span>' + ico('key') + '</span><span class="rdev-auth-label-sm">Acceder</span>';
           buttonEl.title = 'Iniciar sesión de administrador (RDev Hub)';
           buttonEl.className = 'rdev-auth-pill';
         }
       } else {
         if (admin) {
-          buttonEl.textContent = '🔓 ' + user + ' · Auto-Sync';
+          buttonEl.innerHTML = ico('unlock') + ' ' + escapeHtml(user) + ' · Auto-Sync';
           buttonEl.title = 'Modo Admin activo · Clic para gestionar o cerrar sesión';
           buttonEl.style.opacity = '0.88';
         } else {
-          buttonEl.textContent = '🔒';
+          buttonEl.innerHTML = ico('lock');
           buttonEl.title = 'Acceso Admin';
           buttonEl.style.opacity = '';
         }
