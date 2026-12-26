@@ -1,9 +1,11 @@
 /**
  * =========================================================================
- * TORNEO & EQUIPOS v1.0 · LÓGICA PRINCIPAL (RDev × Gemini • Hub)
- * - Modo 1: Equipos Aleatorios (cantidad o tamaño, balance por nivel, capitán)
+ * TORNEO & EQUIPOS v1.1 · LÓGICA PRINCIPAL (RDev × Gemini • Hub)
+ * - Modo 1: Equipos Aleatorios (vista previa en vivo, balance por nivel, capitán)
  * - Modo 2: Llaves de Eliminación Directa (2 a 32 competidores, BYEs automáticos,
- *   marcadores, partido 3er lugar, simular ronda, confeti y podio)
+ *   líneas conectoras SVG, Llave de Perdedores / Consolación de R1, 3er lugar,
+ *   marcadores, simular ronda, confeti y podio)
+ * - Botón global "Limpiar todo" con Deshacer
  * - Guardado local + Presets + JSON + WhatsApp + Excel (.xlsx/CSV) + Auto-Sync Sheets
  * =========================================================================
  */
@@ -27,8 +29,8 @@
   ];
 
   const DEFAULT_PARTICIPANTS = [
-    'Aguilas', 'Lobos', 'Tigres', 'Halcones',
-    'Cobras', 'Jaguares', 'Panteras', 'Zorros',
+    'Ana', 'Luis', 'Sofia', 'Mateo',
+    'Carla', 'Diego', 'Elena', 'Marco',
   ];
 
   const state = {
@@ -44,6 +46,7 @@
     },
     teams: [],
     thirdPlaceEnabled: true,
+    consolationEnabled: true,
     bracket: null,
     presets: [],
   };
@@ -52,6 +55,7 @@
     editableTitle: document.getElementById('editable-title'),
     modeTeamsBtn: document.getElementById('mode-teams-btn'),
     modeBracketBtn: document.getElementById('mode-bracket-btn'),
+    clearEverythingBtn: document.getElementById('clear-everything-btn'),
     openPresetsBtn: document.getElementById('open-presets-btn'),
     presetsCountBadge: document.getElementById('presets-count-badge'),
     soundToggleBtn: document.getElementById('sound-toggle-btn'),
@@ -59,6 +63,8 @@
     soundIconOff: document.getElementById('sound-icon-off'),
     rdevAuthBtn: document.getElementById('rdev-auth-btn'),
 
+    participantsHeading: document.getElementById('participants-heading'),
+    participantsHint: document.getElementById('participants-hint'),
     participantsCount: document.getElementById('participants-count'),
     addParticipantForm: document.getElementById('add-participant-form'),
     participantInput: document.getElementById('participant-input'),
@@ -83,6 +89,7 @@
     teamSplitValue: document.getElementById('team-split-value'),
     teamBalanceToggle: document.getElementById('team-balance-toggle'),
     teamCaptainToggle: document.getElementById('team-captain-toggle'),
+    teamsLivePreview: document.getElementById('teams-live-preview'),
     generateTeamsBtn: document.getElementById('generate-teams-btn'),
     sendTeamsToBracketBtn: document.getElementById('send-teams-to-bracket-btn'),
     copyTeamsBtn: document.getElementById('copy-teams-btn'),
@@ -97,15 +104,24 @@
     copyBracketBtn: document.getElementById('copy-bracket-btn'),
     exportBracketExcelBtn: document.getElementById('export-bracket-excel-btn'),
     thirdPlaceToggle: document.getElementById('third-place-toggle'),
+    consolationToggle: document.getElementById('consolation-toggle'),
     championBanner: document.getElementById('champion-banner'),
     championNameDisplay: document.getElementById('champion-name-display'),
     runnerupNameDisplay: document.getElementById('runnerup-name-display'),
     thirdBadge: document.getElementById('third-badge'),
     thirdNameDisplay: document.getElementById('third-name-display'),
     bracketBoardWrap: document.getElementById('bracket-board-wrap'),
+    bracketCanvasWrap: document.getElementById('bracket-canvas-wrap'),
+    bracketConnectors: document.getElementById('bracket-connectors'),
     bracketBoard: document.getElementById('bracket-board'),
     thirdPlaceWrap: document.getElementById('third-place-wrap'),
     thirdPlaceMatch: document.getElementById('third-place-match'),
+    consolationWrap: document.getElementById('consolation-wrap'),
+    consolationChampBadge: document.getElementById('consolation-champ-badge'),
+    consolationChampName: document.getElementById('consolation-champ-name'),
+    consolationCanvasWrap: document.getElementById('consolation-canvas-wrap'),
+    consolationConnectors: document.getElementById('consolation-connectors'),
+    consolationBoard: document.getElementById('consolation-board'),
     bracketEmpty: document.getElementById('bracket-empty'),
 
     presetsModal: document.getElementById('presets-modal'),
@@ -199,7 +215,7 @@
     setTimeout(function () {
       toast.classList.add('opacity-0', 'translate-y-2');
       setTimeout(function () { toast.remove(); }, 300);
-    }, opts.duration || 3000);
+    }, opts.duration || 3200);
   }
 
   function isAdminMode() {
@@ -277,8 +293,47 @@
   }
 
   // =========================================================================
-  // 3. MODO DE TRABAJO Y PARTICIPANTES
+  // 3. MODO DE TRABAJO, TEXTOS CLAROS Y VISTA PREVIA
   // =========================================================================
+
+  function updateModeCopyAndPreview() {
+    const isTeams = state.mode === 'teams';
+    if (el.participantsHeading) {
+      el.participantsHeading.textContent = isTeams
+        ? 'Jugadores / Personas'
+        : 'Competidores (Jugadores o Equipos)';
+    }
+    if (el.participantInput) {
+      el.participantInput.placeholder = isTeams
+        ? 'Nombre del jugador...'
+        : 'Nombre del jugador o equipo...';
+    }
+    if (el.participantsHint) {
+      el.participantsHint.innerHTML = isTeams
+        ? 'Agrega <strong>personas individuales</strong>. El generador las repartirá en equipos al azar (o equilibradas por <strong>Nv 1-5</strong>).'
+        : 'Agrega <strong>jugadores o equipos ya armados</strong>. Se acomodan en llaves con <strong>BYEs</strong> y <strong>Consolación</strong> automática.';
+    }
+
+    if (el.teamsLivePreview) {
+      const total = state.participants.length;
+      if (total < 2) {
+        el.teamsLivePreview.textContent = 'Agrega al menos 2 jugadores a la izquierda para calcular los equipos.';
+      } else {
+        const val = Math.max(2, Math.min(16, parseInt(state.teamSettings.splitValue, 10) || 2));
+        const numTeams = state.teamSettings.splitMode === 'count'
+          ? Math.max(2, Math.min(total, val))
+          : Math.max(2, Math.ceil(total / val));
+        const baseSize = Math.floor(total / numTeams);
+        const extra = total % numTeams;
+        const sizeLabel = extra === 0
+          ? baseSize + (baseSize === 1 ? ' jugador' : ' jugadores')
+          : baseSize + ' a ' + (baseSize + 1) + ' jugadores';
+        el.teamsLivePreview.textContent =
+          'Resultado: ' + total + ' jugadores  ->  ' + numTeams + ' equipos de ' + sizeLabel +
+          (state.teamSettings.balance ? ' (balanceados por nivel)' : ' (al azar)');
+      }
+    }
+  }
 
   function setMode(mode) {
     state.mode = mode === 'bracket' ? 'bracket' : 'teams';
@@ -295,6 +350,8 @@
       ? 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 bg-gradient-to-r from-amber-400 to-emerald-400 text-slate-950 shadow-md'
       : 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-400 hover:text-white';
 
+    updateModeCopyAndPreview();
+    if (!isTeams) scheduleConnectorRedraw();
     saveState();
   }
 
@@ -339,6 +396,45 @@
       frag.appendChild(row);
     });
     el.participantsList.appendChild(frag);
+    updateModeCopyAndPreview();
+  }
+
+  function clearEverything() {
+    const hasAnything = state.participants.length > 0 || state.teams.length > 0 || Boolean(state.bracket);
+    if (!hasAnything) {
+      showToast('No hay nada que limpiar.');
+      return;
+    }
+
+    const backup = {
+      participants: JSON.parse(JSON.stringify(state.participants)),
+      teams: JSON.parse(JSON.stringify(state.teams)),
+      bracket: state.bracket ? JSON.parse(JSON.stringify(state.bracket)) : null,
+    };
+
+    state.participants = [];
+    state.teams = [];
+    state.bracket = null;
+    closeChampionModal();
+    saveState();
+    renderParticipants();
+    renderTeams();
+    renderBracket();
+    AUDIO.playRemove();
+
+    showToast('Se limpiaron jugadores, equipos y llaves.', {
+      actionLabel: 'Deshacer',
+      duration: 6000,
+      onAction: function () {
+        state.participants = backup.participants;
+        state.teams = backup.teams;
+        state.bracket = backup.bracket;
+        saveState();
+        renderParticipants();
+        renderTeams();
+        renderBracket();
+      },
+    });
   }
 
   // =========================================================================
@@ -349,7 +445,7 @@
     AUDIO.unlock();
     const list = state.participants;
     if (list.length < 2) {
-      showToast('Añade al menos 2 participantes para generar equipos.');
+      showToast('Añade al menos 2 jugadores para generar equipos.');
       el.participantInput.focus();
       return;
     }
@@ -377,7 +473,6 @@
     });
 
     if (state.teamSettings.balance) {
-      // Snake draft para equilibrar niveles entre equipos
       ordered.forEach(function (member, idx) {
         const round = Math.floor(idx / numTeams);
         const pos = idx % numTeams;
@@ -419,6 +514,7 @@
     el.teamSplitValue.value = String(state.teamSettings.splitValue);
     el.teamBalanceToggle.checked = Boolean(state.teamSettings.balance);
     el.teamCaptainToggle.checked = Boolean(state.teamSettings.captain);
+    updateModeCopyAndPreview();
 
     if (!hasTeams) {
       el.teamsGrid.innerHTML = '';
@@ -480,7 +576,7 @@
   }
 
   // =========================================================================
-  // 5. MOTOR DE LLAVES DE TORNEO (ELIMINACIÓN DIRECTA)
+  // 5. MOTOR DE LLAVES (PRINCIPAL + PERDEDORES R1 + CONECTORES SVG)
   // =========================================================================
 
   function nextPowerOf2(n) {
@@ -489,8 +585,14 @@
     return p;
   }
 
-  function getRoundLabel(roundIdx, totalRounds) {
+  function getRoundLabel(roundIdx, totalRounds, isConsolation) {
     const remaining = totalRounds - roundIdx;
+    if (isConsolation) {
+      if (remaining === 1) return 'Final Consolación';
+      if (remaining === 2) return 'Semi Consolación';
+      if (remaining === 3) return 'Cuartos Cons.';
+      return 'Ronda ' + (roundIdx + 1) + ' Cons.';
+    }
     if (remaining === 1) return 'Gran Final';
     if (remaining === 2) return 'Semifinal';
     if (remaining === 3) return 'Cuartos';
@@ -500,7 +602,6 @@
   }
 
   function buildSeedOrder(size) {
-    // Genera emparejamientos estándar para distribuir BYEs uniformemente
     let seeds = [1, 2];
     while (seeds.length < size) {
       const nextSize = seeds.length * 2;
@@ -519,6 +620,30 @@
     return { id: e.id, name: e.name, bye: Boolean(e.bye), seed: e.seed || null };
   }
 
+  function createEmptyTree(size, prefix, isConsolation) {
+    const totalRounds = Math.max(1, Math.round(Math.log2(size)));
+    const rounds = [];
+    for (let r = 0; r < totalRounds; r++) {
+      const matchCount = size / Math.pow(2, r + 1);
+      const matches = [];
+      for (let m = 0; m < matchCount; m++) {
+        matches.push({
+          id: prefix + '_r' + r + '_m' + m,
+          a: null,
+          b: null,
+          scoreA: '',
+          scoreB: '',
+          winner: null,
+        });
+      }
+      rounds.push({
+        label: getRoundLabel(r, totalRounds, isConsolation),
+        matches: matches,
+      });
+    }
+    return { size: size, rounds: rounds };
+  }
+
   function buildBracket(rawEntrants) {
     const trimmed = rawEntrants.slice(0, MAX_BRACKET_PARTICIPANTS);
     const shuffled = shuffleArray(trimmed);
@@ -535,84 +660,67 @@
       }
     }
 
-    const rounds = [];
-    for (let r = 0; r < totalRounds; r++) {
-      const matchCount = size / Math.pow(2, r + 1);
-      const matches = [];
-      for (let m = 0; m < matchCount; m++) {
-        const a = r === 0 ? cloneEntrant(slotBySeed[seedOrder[m * 2]]) : null;
-        const b = r === 0 ? cloneEntrant(slotBySeed[seedOrder[m * 2 + 1]]) : null;
-        matches.push({
-          id: 'r' + r + '_m' + m,
-          a: a,
-          b: b,
-          scoreA: '',
-          scoreB: '',
-          winner: null,
-        });
-      }
-      rounds.push({
-        label: getRoundLabel(r, totalRounds),
-        matches: matches,
-      });
+    const mainTree = createEmptyTree(size, 'm', false);
+    for (let m = 0; m < mainTree.rounds[0].matches.length; m++) {
+      mainTree.rounds[0].matches[m].a = cloneEntrant(slotBySeed[seedOrder[m * 2]]);
+      mainTree.rounds[0].matches[m].b = cloneEntrant(slotBySeed[seedOrder[m * 2 + 1]]);
     }
 
     const bracket = {
       size: size,
-      rounds: rounds,
+      rounds: mainTree.rounds,
       thirdPlace: totalRounds >= 2
         ? { id: 'third_place', a: null, b: null, scoreA: '', scoreB: '', winner: null }
         : null,
+      consolation: totalRounds >= 2
+        ? createEmptyTree(size / 2, 'c', true)
+        : null,
     };
 
-    // Avanzar automáticamente los BYEs de la Ronda 1
-    rounds[0].matches.forEach(function (match, mIdx) {
+    // Avanzar BYEs de Ronda 1
+    bracket.rounds[0].matches.forEach(function (match, mIdx) {
       if (match.a && match.a.bye && match.b && !match.b.bye) {
         match.winner = cloneEntrant(match.b);
-        propagateWinner(bracket, 0, mIdx, match.winner);
+        propagateWinnerInTree(bracket.rounds, 0, mIdx, match.winner);
       } else if (match.b && match.b.bye && match.a && !match.a.bye) {
         match.winner = cloneEntrant(match.a);
-        propagateWinner(bracket, 0, mIdx, match.winner);
+        propagateWinnerInTree(bracket.rounds, 0, mIdx, match.winner);
       }
     });
 
+    syncConsolationFromMainRound0(bracket);
     return bracket;
   }
 
-  function clearDownstream(bracket, fromRound, fromMatch) {
+  function clearDownstreamInTree(rounds, fromRound, fromMatch) {
     let r = fromRound + 1;
     let m = Math.floor(fromMatch / 2);
     let slotKey = fromMatch % 2 === 0 ? 'a' : 'b';
 
-    while (r < bracket.rounds.length) {
-      const target = bracket.rounds[r].matches[m];
+    while (r < rounds.length) {
+      const target = rounds[r].matches[m];
       if (!target) break;
       target[slotKey] = null;
       target.scoreA = '';
       target.scoreB = '';
       const hadWinner = Boolean(target.winner);
       target.winner = null;
-
-      if (!hadWinner && r + 1 >= bracket.rounds.length) break;
+      if (!hadWinner && r + 1 >= rounds.length) break;
       slotKey = m % 2 === 0 ? 'a' : 'b';
       m = Math.floor(m / 2);
       r++;
     }
-
-    syncThirdPlaceParticipants(bracket);
   }
 
-  function propagateWinner(bracket, roundIdx, matchIdx, winnerObj) {
-    const nextRound = bracket.rounds[roundIdx + 1];
-    if (nextRound) {
-      const nextMatchIdx = Math.floor(matchIdx / 2);
-      const slotKey = matchIdx % 2 === 0 ? 'a' : 'b';
-      const nextMatch = nextRound.matches[nextMatchIdx];
-      if (nextMatch) {
-        nextMatch[slotKey] = winnerObj ? cloneEntrant(winnerObj) : null;
-      }
+  function propagateWinnerInTree(rounds, roundIdx, matchIdx, winnerObj) {
+    const nextRound = rounds[roundIdx + 1];
+    if (!nextRound) return;
+    const nextMatchIdx = Math.floor(matchIdx / 2);
+    const slotKey = matchIdx % 2 === 0 ? 'a' : 'b';
+    const nextMatch = nextRound.matches[nextMatchIdx];
+    if (nextMatch) {
+      nextMatch[slotKey] = winnerObj ? cloneEntrant(winnerObj) : null;
     }
-    syncThirdPlaceParticipants(bracket);
   }
 
   function syncThirdPlaceParticipants(bracket) {
@@ -630,12 +738,10 @@
 
     const nextA = loserOf(semiRound.matches[0]);
     const nextB = loserOf(semiRound.matches[1]);
-    const prevAId = tp.a ? tp.a.id : null;
-    const prevBId = tp.b ? tp.b.id : null;
-    const nextAId = nextA ? nextA.id : null;
-    const nextBId = nextB ? nextB.id : null;
+    const changed = (tp.a ? tp.a.id : null) !== (nextA ? nextA.id : null) ||
+                    (tp.b ? tp.b.id : null) !== (nextB ? nextB.id : null);
 
-    if (prevAId !== nextAId || prevBId !== nextBId) {
+    if (changed) {
       tp.a = nextA;
       tp.b = nextB;
       tp.scoreA = '';
@@ -644,11 +750,64 @@
     }
   }
 
+  function syncConsolationFromMainRound0(bracket) {
+    if (!bracket || !bracket.consolation || !bracket.consolation.rounds.length) return;
+    const mainR0 = bracket.rounds[0].matches;
+    const consRounds = bracket.consolation.rounds;
+    const consR0 = consRounds[0].matches;
+
+    for (let m = 0; m < mainR0.length; m++) {
+      const mainMatch = mainR0[m];
+      const cIdx = Math.floor(m / 2);
+      const cSide = m % 2 === 0 ? 'a' : 'b';
+      const cMatch = consR0[cIdx];
+      if (!cMatch) continue;
+
+      let nextEntrant = null;
+      if (mainMatch.a && mainMatch.a.bye || mainMatch.b && mainMatch.b.bye) {
+        nextEntrant = { id: 'cbye_' + m, name: 'BYE', bye: true, seed: null };
+      } else if (mainMatch.winner && mainMatch.a && mainMatch.b) {
+        const loser = mainMatch.winner.id === mainMatch.a.id ? mainMatch.b : mainMatch.a;
+        nextEntrant = cloneEntrant(loser);
+      }
+
+      const prevId = cMatch[cSide] ? cMatch[cSide].id : null;
+      const nextId = nextEntrant ? nextEntrant.id : null;
+      if (prevId !== nextId) {
+        cMatch[cSide] = nextEntrant;
+        cMatch.scoreA = '';
+        cMatch.scoreB = '';
+        if (cMatch.winner) {
+          clearDownstreamInTree(consRounds, 0, cIdx);
+          cMatch.winner = null;
+        }
+      }
+    }
+
+    // Auto-avanzar BYEs en Ronda 0 de Consolación cuando su rival real ya llegó
+    for (let c = 0; c < consR0.length; c++) {
+      const cm = consR0[c];
+      if (cm.winner) continue;
+      if (cm.a && cm.a.bye && cm.b && !cm.b.bye) {
+        cm.winner = cloneEntrant(cm.b);
+        propagateWinnerInTree(consRounds, 0, c, cm.winner);
+      } else if (cm.b && cm.b.bye && cm.a && !cm.a.bye) {
+        cm.winner = cloneEntrant(cm.a);
+        propagateWinnerInTree(consRounds, 0, c, cm.winner);
+      }
+    }
+  }
+
   function getTournamentSummary() {
     const b = state.bracket;
     if (!b || !b.rounds.length) return null;
     const finalMatch = b.rounds[b.rounds.length - 1].matches[0];
-    if (!finalMatch || !finalMatch.winner) return null;
+    const consChamp = (b.consolation && state.consolationEnabled && b.consolation.rounds.length)
+      ? b.consolation.rounds[b.consolation.rounds.length - 1].matches[0].winner
+      : null;
+    if (!finalMatch || !finalMatch.winner) {
+      return consChamp ? { champion: null, runnerUp: null, third: null, consolationChamp: consChamp } : null;
+    }
     const runnerUp = finalMatch.a && finalMatch.b
       ? (finalMatch.winner.id === finalMatch.a.id ? finalMatch.b : finalMatch.a)
       : null;
@@ -659,18 +818,19 @@
       champion: finalMatch.winner,
       runnerUp: runnerUp && !runnerUp.bye ? runnerUp : null,
       third: third,
+      consolationChamp: consChamp,
     };
   }
 
   function generateBracket() {
     AUDIO.unlock();
     if (state.participants.length < 2) {
-      showToast('Añade al menos 2 participantes para sortear las llaves.');
+      showToast('Añade al menos 2 competidores para sortear las llaves.');
       el.participantInput.focus();
       return;
     }
     if (state.participants.length > MAX_BRACKET_PARTICIPANTS) {
-      showToast('Se tomarán los primeros ' + MAX_BRACKET_PARTICIPANTS + ' participantes.');
+      showToast('Se tomarán los primeros ' + MAX_BRACKET_PARTICIPANTS + ' competidores.');
     }
     state.bracket = buildBracket(state.participants);
     saveState();
@@ -679,11 +839,14 @@
     showToast('Llaves sorteadas (' + state.bracket.size + ' lugares).');
   }
 
-  function selectMatchWinner(roundIdx, matchIdx, side, silent) {
+  function selectMatchWinner(tree, roundIdx, matchIdx, side, silent) {
     const b = state.bracket;
     if (!b) return;
-    const isThird = roundIdx === 'third';
-    const match = isThird ? b.thirdPlace : (b.rounds[roundIdx] && b.rounds[roundIdx].matches[matchIdx]);
+
+    const isThird = tree === 'third';
+    const isCons = tree === 'cons';
+    const rounds = isCons ? (b.consolation && b.consolation.rounds) : b.rounds;
+    const match = isThird ? b.thirdPlace : (rounds && rounds[roundIdx] && rounds[roundIdx].matches[matchIdx]);
     if (!match || !match.a || !match.b) return;
     if (match.a.bye || match.b.bye) return;
 
@@ -699,23 +862,33 @@
       return;
     }
 
-    // Limpiar rondas siguientes solo si ya había un ganador distinto
     if (match.winner) {
-      clearDownstream(b, roundIdx, matchIdx);
+      clearDownstreamInTree(rounds, roundIdx, matchIdx);
     }
 
     match.winner = cloneEntrant(chosen);
-    propagateWinner(b, roundIdx, matchIdx, match.winner);
+    propagateWinnerInTree(rounds, roundIdx, matchIdx, match.winner);
 
-    const isFinal = roundIdx === b.rounds.length - 1;
+    if (!isCons) {
+      syncThirdPlaceParticipants(b);
+      if (roundIdx === 0) syncConsolationFromMainRound0(b);
+    }
+
+    const isFinal = roundIdx === rounds.length - 1;
     saveState();
     renderBracket();
 
-    if (isFinal) {
+    if (isFinal && !isCons) {
       if (!silent) {
         AUDIO.playChampion();
         launchConfetti();
         openChampionModal();
+      }
+    } else if (isFinal && isCons) {
+      if (!silent) {
+        AUDIO.playChampion();
+        launchConfetti();
+        showToast('Campeón de Consolación: ' + match.winner.name);
       }
     } else if (!silent) {
       AUDIO.playAdvance();
@@ -728,6 +901,9 @@
     AUDIO.unlock();
 
     let resolved = 0;
+    let decidedMainFinal = false;
+
+    // 1. Buscar la primera ronda pendiente en la llave principal
     for (let r = 0; r < b.rounds.length; r++) {
       const pending = b.rounds[r].matches.filter(function (m) {
         return m.a && m.b && !m.a.bye && !m.b.bye && !m.winner;
@@ -735,27 +911,46 @@
       if (pending.length > 0) {
         b.rounds[r].matches.forEach(function (m, mIdx) {
           if (m.a && m.b && !m.a.bye && !m.b.bye && !m.winner) {
-            const side = secureRandom() < 0.5 ? 'a' : 'b';
-            selectMatchWinner(r, mIdx, side, true);
+            selectMatchWinner('main', r, mIdx, secureRandom() < 0.5 ? 'a' : 'b', true);
             resolved++;
+            if (r === b.rounds.length - 1) decidedMainFinal = true;
           }
         });
         break;
       }
     }
 
+    // 2. Si no hubo partidos en principal, intentar 3er lugar
     if (resolved === 0 && state.thirdPlaceEnabled && b.thirdPlace && b.thirdPlace.a && b.thirdPlace.b && !b.thirdPlace.winner) {
-      selectMatchWinner('third', 0, secureRandom() < 0.5 ? 'a' : 'b', true);
+      selectMatchWinner('third', 0, 0, secureRandom() < 0.5 ? 'a' : 'b', true);
       resolved = 1;
     }
 
+    // 3. Si tampoco hubo, simular siguiente ronda pendiente en Llave de Perdedores
+    if (resolved === 0 && state.consolationEnabled && b.consolation && Array.isArray(b.consolation.rounds)) {
+      const cRounds = b.consolation.rounds;
+      for (let r = 0; r < cRounds.length; r++) {
+        const pending = cRounds[r].matches.filter(function (m) {
+          return m.a && m.b && !m.a.bye && !m.b.bye && !m.winner;
+        });
+        if (pending.length > 0) {
+          cRounds[r].matches.forEach(function (m, mIdx) {
+            if (m.a && m.b && !m.a.bye && !m.b.bye && !m.winner) {
+              selectMatchWinner('cons', r, mIdx, secureRandom() < 0.5 ? 'a' : 'b', true);
+              resolved++;
+            }
+          });
+          break;
+        }
+      }
+    }
+
     if (resolved === 0) {
-      showToast('No hay partidos pendientes en la ronda actual.');
+      showToast('No hay partidos pendientes para simular.');
       return;
     }
 
-    const summary = getTournamentSummary();
-    if (summary && summary.champion) {
+    if (decidedMainFinal) {
       AUDIO.playChampion();
       launchConfetti();
       openChampionModal();
@@ -786,22 +981,34 @@
       b.thirdPlace.scoreB = '';
       b.thirdPlace.winner = null;
     }
+    if (b.consolation && Array.isArray(b.consolation.rounds)) {
+      b.consolation.rounds.forEach(function (rnd) {
+        rnd.matches.forEach(function (m) {
+          m.a = null;
+          m.b = null;
+          m.scoreA = '';
+          m.scoreB = '';
+          m.winner = null;
+        });
+      });
+    }
     b.rounds[0].matches.forEach(function (m, mIdx) {
       if (m.a && m.a.bye && m.b && !m.b.bye) {
         m.winner = cloneEntrant(m.b);
-        propagateWinner(b, 0, mIdx, m.winner);
+        propagateWinnerInTree(b.rounds, 0, mIdx, m.winner);
       } else if (m.b && m.b.bye && m.a && !m.a.bye) {
         m.winner = cloneEntrant(m.a);
-        propagateWinner(b, 0, mIdx, m.winner);
+        propagateWinnerInTree(b.rounds, 0, mIdx, m.winner);
       }
     });
+    syncConsolationFromMainRound0(b);
     saveState();
     renderBracket();
     AUDIO.playRemove();
     showToast('Avances del torneo reiniciados.');
   }
 
-  function buildMatchCardHtml(match, roundKey, matchIdx, isFinal) {
+  function buildMatchCardHtml(match, tree, roundKey, matchIdx, isFinal, isConsolation) {
     const ready = Boolean(match.a && match.b && !match.a.bye && !match.b.bye);
     const aWon = Boolean(match.winner && match.a && match.winner.id === match.a.id);
     const bWon = Boolean(match.winner && match.b && match.winner.id === match.b.id);
@@ -823,21 +1030,105 @@
 
       return (
         '<div class="' + cls + '">' +
-          '<button type="button" class="bracket-slot-btn" data-pick-round="' + roundKey + '" data-pick-match="' + matchIdx + '" data-pick-side="' + side + '"' + (clickable ? '' : ' disabled') + ' title="' + (clickable ? 'Clic para avanzar a ' + escapeHtml(label) : escapeHtml(label)) + '">' +
+          '<button type="button" class="bracket-slot-btn" data-pick-tree="' + tree + '" data-pick-round="' + roundKey + '" data-pick-match="' + matchIdx + '" data-pick-side="' + side + '"' + (clickable ? '' : ' disabled') + ' title="' + (clickable ? 'Clic para avanzar a ' + escapeHtml(label) : escapeHtml(label)) + '">' +
             '<span class="bracket-seed">' + seedText + '</span>' +
             '<span class="bracket-name">' + escapeHtml(label) + '</span>' +
           '</button>' +
-          '<input type="number" min="0" max="999" class="bracket-score-input" data-score-round="' + roundKey + '" data-score-match="' + matchIdx + '" data-score-side="' + side + '" value="' + escapeHtml(scoreVal == null ? '' : scoreVal) + '" placeholder="-" aria-label="Marcador"' + (clickable ? '' : ' disabled') + ' />' +
+          '<input type="number" min="0" max="999" class="bracket-score-input" data-score-tree="' + tree + '" data-score-round="' + roundKey + '" data-score-match="' + matchIdx + '" data-score-side="' + side + '" value="' + escapeHtml(scoreVal == null ? '' : scoreVal) + '" placeholder="-" aria-label="Marcador"' + (clickable ? '' : ' disabled') + ' />' +
         '</div>'
       );
     }
 
+    const boxAttr = (tree === 'main' || tree === 'cons')
+      ? ' data-match-box="' + roundKey + '_' + matchIdx + '"'
+      : '';
+
     return (
-      '<div class="bracket-match' + (isFinal ? ' is-final' : '') + (ready ? ' is-ready' : '') + '">' +
+      '<div class="bracket-match' + (isConsolation ? ' is-consolation' : '') + (isFinal ? ' is-final' : '') + (ready ? ' is-ready' : '') + '"' + boxAttr + '>' +
         slotHtml(match.a, 'a', aWon, aLost, match.scoreA) +
         slotHtml(match.b, 'b', bWon, bLost, match.scoreB) +
       '</div>'
     );
+  }
+
+  function drawBracketConnectors(wrapEl, svgEl, boardEl, rounds, isConsolation) {
+    if (!wrapEl || !svgEl || !boardEl || !Array.isArray(rounds) || rounds.length < 2) {
+      if (svgEl) svgEl.innerHTML = '';
+      return;
+    }
+
+    const wrapRect = wrapEl.getBoundingClientRect();
+    if (!wrapRect.width || !wrapRect.height) return;
+
+    svgEl.setAttribute('viewBox', '0 0 ' + Math.ceil(wrapRect.width) + ' ' + Math.ceil(wrapRect.height));
+    svgEl.setAttribute('width', String(Math.ceil(wrapRect.width)));
+    svgEl.setAttribute('height', String(Math.ceil(wrapRect.height)));
+
+    const defaultStroke = isConsolation ? 'rgba(192,132,252,0.34)' : 'rgba(56,189,248,0.34)';
+    const wonStroke = isConsolation ? '#c084fc' : '#34d399';
+    const paths = [];
+
+    for (let r = 0; r < rounds.length - 1; r++) {
+      const roundMatches = rounds[r].matches;
+      for (let m = 0; m < roundMatches.length; m++) {
+        const fromEl = boardEl.querySelector('[data-match-box="' + r + '_' + m + '"]');
+        const toEl = boardEl.querySelector('[data-match-box="' + (r + 1) + '_' + Math.floor(m / 2) + '"]');
+        if (!fromEl || !toEl) continue;
+
+        const fRect = fromEl.getBoundingClientRect();
+        const tRect = toEl.getBoundingClientRect();
+        const x1 = fRect.right - wrapRect.left;
+        const y1 = fRect.top - wrapRect.top + fRect.height / 2;
+        const x2 = tRect.left - wrapRect.left;
+        const y2 = tRect.top - wrapRect.top + tRect.height / 2;
+        const midX = x1 + (x2 - x1) / 2;
+        const hasWin = Boolean(roundMatches[m].winner);
+
+        paths.push(
+          '<path d="M ' + x1.toFixed(1) + ' ' + y1.toFixed(1) +
+          ' H ' + midX.toFixed(1) +
+          ' V ' + y2.toFixed(1) +
+          ' H ' + x2.toFixed(1) +
+          '" fill="none" stroke="' + (hasWin ? wonStroke : defaultStroke) +
+          '" stroke-width="' + (hasWin ? '2.2' : '1.5') +
+          '" stroke-linecap="round" stroke-linejoin="round" />'
+        );
+      }
+    }
+
+    svgEl.innerHTML = paths.join('');
+  }
+
+  let connectorRaf = null;
+  function scheduleConnectorRedraw() {
+    if (connectorRaf) cancelAnimationFrame(connectorRaf);
+    connectorRaf = requestAnimationFrame(function () {
+      connectorRaf = null;
+      const b = state.bracket;
+      if (!b || state.mode !== 'bracket') return;
+      drawBracketConnectors(el.bracketCanvasWrap, el.bracketConnectors, el.bracketBoard, b.rounds, false);
+      if (state.consolationEnabled && b.consolation && Array.isArray(b.consolation.rounds)) {
+        drawBracketConnectors(el.consolationCanvasWrap, el.consolationConnectors, el.consolationBoard, b.consolation.rounds, true);
+      }
+    });
+  }
+
+  function renderTreeInto(boardEl, rounds, tree, isConsolation) {
+    boardEl.innerHTML = rounds.map(function (round, rIdx) {
+      const isFinalRound = rIdx === rounds.length - 1;
+      const matchesHtml = round.matches.map(function (match, mIdx) {
+        return buildMatchCardHtml(match, tree, String(rIdx), mIdx, isFinalRound, isConsolation);
+      }).join('');
+      return (
+        '<div class="bracket-round">' +
+          '<div class="bracket-round-header">' +
+            '<p class="bracket-round-title"' + (isConsolation ? ' style="color:#d8b4fe;"' : '') + '>' + escapeHtml(round.label) + '</p>' +
+            '<p class="bracket-round-sub">' + round.matches.length + (round.matches.length === 1 ? ' partido' : ' partidos') + '</p>' +
+          '</div>' +
+          '<div class="bracket-matches">' + matchesHtml + '</div>' +
+        '</div>'
+      );
+    }).join('');
   }
 
   function renderBracket() {
@@ -850,34 +1141,40 @@
     el.copyBracketBtn.disabled = !hasBracket;
     el.exportBracketExcelBtn.disabled = !hasBracket;
     el.thirdPlaceToggle.checked = Boolean(state.thirdPlaceEnabled);
+    el.consolationToggle.checked = Boolean(state.consolationEnabled);
 
     if (!hasBracket) {
       el.bracketBoard.innerHTML = '';
+      el.bracketConnectors.innerHTML = '';
+      el.consolationBoard.innerHTML = '';
+      el.consolationConnectors.innerHTML = '';
       el.thirdPlaceWrap.classList.add('hidden');
+      el.consolationWrap.classList.add('hidden');
       el.championBanner.classList.add('hidden');
       return;
     }
 
-    el.bracketBoard.innerHTML = b.rounds.map(function (round, rIdx) {
-      const isFinalRound = rIdx === b.rounds.length - 1;
-      const matchesHtml = round.matches.map(function (match, mIdx) {
-        return buildMatchCardHtml(match, String(rIdx), mIdx, isFinalRound);
-      }).join('');
-      return (
-        '<div class="bracket-round">' +
-          '<div class="bracket-round-header">' +
-            '<p class="bracket-round-title">' + escapeHtml(round.label) + '</p>' +
-            '<p class="bracket-round-sub">' + round.matches.length + (round.matches.length === 1 ? ' partido' : ' partidos') + '</p>' +
-          '</div>' +
-          '<div class="bracket-matches">' + matchesHtml + '</div>' +
-        '</div>'
-      );
-    }).join('');
+    renderTreeInto(el.bracketBoard, b.rounds, 'main', false);
 
     const showThird = Boolean(state.thirdPlaceEnabled && b.thirdPlace);
     el.thirdPlaceWrap.classList.toggle('hidden', !showThird);
     if (showThird) {
-      el.thirdPlaceMatch.innerHTML = buildMatchCardHtml(b.thirdPlace, 'third', 0, false);
+      el.thirdPlaceMatch.innerHTML = buildMatchCardHtml(b.thirdPlace, 'third', '0', 0, false, false);
+    }
+
+    const showCons = Boolean(state.consolationEnabled && b.consolation && Array.isArray(b.consolation.rounds));
+    el.consolationWrap.classList.toggle('hidden', !showCons);
+    if (showCons) {
+      renderTreeInto(el.consolationBoard, b.consolation.rounds, 'cons', true);
+      const cFinal = b.consolation.rounds[b.consolation.rounds.length - 1].matches[0];
+      if (cFinal && cFinal.winner) {
+        el.consolationChampBadge.classList.remove('hidden');
+        el.consolationChampName.textContent = cFinal.winner.name;
+      } else {
+        el.consolationChampBadge.classList.add('hidden');
+      }
+    } else {
+      el.consolationConnectors.innerHTML = '';
     }
 
     const summary = getTournamentSummary();
@@ -894,6 +1191,8 @@
     } else {
       el.championBanner.classList.add('hidden');
     }
+
+    scheduleConnectorRedraw();
   }
 
   function openChampionModal() {
@@ -981,7 +1280,13 @@
     }
     state.teams = Array.isArray(src.teams) ? src.teams : [];
     state.thirdPlaceEnabled = src.thirdPlaceEnabled !== false;
+    state.consolationEnabled = src.consolationEnabled !== false;
     state.bracket = src.bracket && Array.isArray(src.bracket.rounds) ? src.bracket : null;
+
+    if (state.bracket && !state.bracket.consolation && state.bracket.rounds.length >= 2) {
+      state.bracket.consolation = createEmptyTree(state.bracket.size / 2, 'c', true);
+      syncConsolationFromMainRound0(state.bracket);
+    }
 
     el.editableTitle.textContent = state.title;
     saveState();
@@ -1019,6 +1324,7 @@
         teamSettings: state.teamSettings,
         teams: state.teams,
         thirdPlaceEnabled: state.thirdPlaceEnabled,
+        consolationEnabled: state.consolationEnabled,
         bracket: state.bracket,
       },
     };
@@ -1100,6 +1406,12 @@
   function bindEvents() {
     document.addEventListener('pointerdown', function () { AUDIO.unlock(); }, { once: true });
 
+    let resizeTimer = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(scheduleConnectorRedraw, 80);
+    });
+
     el.editableTitle.addEventListener('blur', function () {
       state.title = el.editableTitle.textContent.trim().slice(0, 48) || 'Torneo & Equipos';
       el.editableTitle.textContent = state.title;
@@ -1114,6 +1426,7 @@
 
     el.modeTeamsBtn.addEventListener('click', function () { AUDIO.playClick(); setMode('teams'); });
     el.modeBracketBtn.addEventListener('click', function () { AUDIO.playClick(); setMode('bracket'); });
+    el.clearEverythingBtn.addEventListener('click', clearEverything);
 
     el.soundToggleBtn.addEventListener('click', function () {
       state.soundEnabled = !state.soundEnabled;
@@ -1258,11 +1571,17 @@
     el.teamSplitMode.addEventListener('change', function (e) {
       state.teamSettings.splitMode = e.target.value === 'size' ? 'size' : 'count';
       el.teamSplitLabel.textContent = state.teamSettings.splitMode === 'count' ? 'Equipos:' : 'Por equipo:';
+      updateModeCopyAndPreview();
       saveState();
+    });
+    el.teamSplitValue.addEventListener('input', function (e) {
+      state.teamSettings.splitValue = Math.max(2, Math.min(16, parseInt(e.target.value, 10) || 2));
+      updateModeCopyAndPreview();
     });
     el.teamSplitValue.addEventListener('change', function (e) {
       state.teamSettings.splitValue = Math.max(2, Math.min(16, parseInt(e.target.value, 10) || 2));
       e.target.value = String(state.teamSettings.splitValue);
+      updateModeCopyAndPreview();
       saveState();
     });
     el.teamBalanceToggle.addEventListener('change', function (e) {
@@ -1316,26 +1635,33 @@
       saveState();
       renderBracket();
     });
+    el.consolationToggle.addEventListener('change', function (e) {
+      state.consolationEnabled = e.target.checked;
+      saveState();
+      renderBracket();
+    });
 
     function handleBracketClick(e) {
-      const btn = e.target.closest('[data-pick-round]');
+      const btn = e.target.closest('[data-pick-tree]');
       if (!btn || btn.disabled) return;
-      const rawRound = btn.getAttribute('data-pick-round');
-      const roundKey = rawRound === 'third' ? 'third' : parseInt(rawRound, 10);
+      const tree = btn.getAttribute('data-pick-tree');
+      const roundIdx = parseInt(btn.getAttribute('data-pick-round'), 10);
       const matchIdx = parseInt(btn.getAttribute('data-pick-match'), 10);
       const side = btn.getAttribute('data-pick-side');
-      selectMatchWinner(roundKey, matchIdx, side, false);
+      selectMatchWinner(tree, roundIdx, matchIdx, side, false);
     }
 
     function handleBracketScore(e) {
-      const inp = e.target.closest('[data-score-round]');
+      const inp = e.target.closest('[data-score-tree]');
       if (!inp || !state.bracket) return;
-      const rawRound = inp.getAttribute('data-score-round');
-      const isThird = rawRound === 'third';
-      const roundIdx = isThird ? 'third' : parseInt(rawRound, 10);
+      const tree = inp.getAttribute('data-score-tree');
+      const roundIdx = parseInt(inp.getAttribute('data-score-round'), 10);
       const matchIdx = parseInt(inp.getAttribute('data-score-match'), 10);
       const side = inp.getAttribute('data-score-side');
-      const match = isThird ? state.bracket.thirdPlace : (state.bracket.rounds[roundIdx] && state.bracket.rounds[roundIdx].matches[matchIdx]);
+      let match = null;
+      if (tree === 'third') match = state.bracket.thirdPlace;
+      else if (tree === 'cons') match = state.bracket.consolation && state.bracket.consolation.rounds[roundIdx] && state.bracket.consolation.rounds[roundIdx].matches[matchIdx];
+      else match = state.bracket.rounds[roundIdx] && state.bracket.rounds[roundIdx].matches[matchIdx];
       if (!match) return;
       if (side === 'a') match.scoreA = inp.value;
       else match.scoreB = inp.value;
@@ -1346,6 +1672,8 @@
     el.bracketBoard.addEventListener('input', handleBracketScore);
     el.thirdPlaceMatch.addEventListener('click', handleBracketClick);
     el.thirdPlaceMatch.addEventListener('input', handleBracketScore);
+    el.consolationBoard.addEventListener('click', handleBracketClick);
+    el.consolationBoard.addEventListener('input', handleBracketScore);
 
     function copyBracket() {
       if (!state.bracket) return;
@@ -1400,6 +1728,7 @@
         teamSettings: Object.assign({}, state.teamSettings),
         teams: JSON.parse(JSON.stringify(state.teams)),
         thirdPlaceEnabled: state.thirdPlaceEnabled,
+        consolationEnabled: state.consolationEnabled,
         bracket: state.bracket ? JSON.parse(JSON.stringify(state.bracket)) : null,
       };
       state.presets.unshift(snap);
@@ -1491,7 +1820,12 @@
       }
       state.teams = Array.isArray(saved.teams) ? saved.teams : [];
       state.thirdPlaceEnabled = saved.thirdPlaceEnabled !== false;
+      state.consolationEnabled = saved.consolationEnabled !== false;
       state.bracket = saved.bracket && Array.isArray(saved.bracket.rounds) ? saved.bracket : null;
+      if (state.bracket && !state.bracket.consolation && state.bracket.rounds.length >= 2) {
+        state.bracket.consolation = createEmptyTree(state.bracket.size / 2, 'c', true);
+        syncConsolationFromMainRound0(state.bracket);
+      }
     } else {
       state.participants = DEFAULT_PARTICIPANTS.map(function (name, i) {
         return { id: 'seed_' + i, name: name, level: 3 };

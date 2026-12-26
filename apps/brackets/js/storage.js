@@ -78,6 +78,7 @@ window.BRACKETS_STORAGE = (function () {
       teamSettings: state.teamSettings,
       teams: state.teams,
       thirdPlaceEnabled: state.thirdPlaceEnabled,
+      consolationEnabled: state.consolationEnabled,
       bracket: state.bracket,
     };
     return safeWrite(STATE_KEY, snapshot);
@@ -173,6 +174,26 @@ window.BRACKETS_STORAGE = (function () {
       const winTag = tm.winner ? '  -> 3er Lugar: ' + tm.winner.name : '';
       lines.push('*Partido por el 3er Lugar*');
       lines.push('  ' + aName + sA + ' vs ' + bName + sB + winTag);
+      lines.push('');
+    }
+
+    if (bracket && bracket.consolation && state.consolationEnabled && Array.isArray(bracket.consolation.rounds)) {
+      lines.push('*--- LLAVE DE PERDEDORES (CONSOLACION) ---*');
+      if (summary && summary.consolationChamp) {
+        lines.push('*Campeon Consolacion:* ' + summary.consolationChamp.name);
+      }
+      bracket.consolation.rounds.forEach(function (round) {
+        lines.push('*' + round.label + '*');
+        round.matches.forEach(function (m, idx) {
+          const aName = m.a ? (m.a.bye ? 'BYE' : m.a.name) : 'Por definir';
+          const bName = m.b ? (m.b.bye ? 'BYE' : m.b.name) : 'Por definir';
+          const sA = m.scoreA !== '' && m.scoreA != null ? ' [' + m.scoreA + ']' : '';
+          const sB = m.scoreB !== '' && m.scoreB != null ? ' [' + m.scoreB + ']' : '';
+          const winTag = m.winner ? '  -> Ganador: ' + m.winner.name : '';
+          lines.push('  C' + (idx + 1) + ': ' + aName + sA + ' vs ' + bName + sB + winTag);
+        });
+        lines.push('');
+      });
     }
 
     return lines.join('\n').trim();
@@ -282,6 +303,25 @@ window.BRACKETS_STORAGE = (function () {
       rows.push(['Campeon', summary.champion.name]);
       if (summary.runnerUp) rows.push(['Subcampeon', summary.runnerUp.name]);
       if (summary.third) rows.push(['3er Lugar', summary.third.name]);
+      if (summary.consolationChamp) rows.push(['Campeon Consolacion', summary.consolationChamp.name]);
+    }
+
+    if (state.bracket.consolation && state.consolationEnabled && Array.isArray(state.bracket.consolation.rounds)) {
+      rows.push([]);
+      rows.push(['LLAVE DE PERDEDORES (CONSOLACION)']);
+      state.bracket.consolation.rounds.forEach(function (round) {
+        round.matches.forEach(function (m, idx) {
+          rows.push([
+            'Cons. - ' + round.label,
+            'Partido ' + (idx + 1),
+            m.a ? (m.a.bye ? 'BYE' : m.a.name) : 'Por definir',
+            m.scoreA !== '' && m.scoreA != null ? m.scoreA : '',
+            m.b ? (m.b.bye ? 'BYE' : m.b.name) : 'Por definir',
+            m.scoreB !== '' && m.scoreB != null ? m.scoreB : '',
+            m.winner ? m.winner.name : '',
+          ]);
+        });
+      });
     }
 
     if (window.XLSX && window.XLSX.utils) {
@@ -299,7 +339,7 @@ window.BRACKETS_STORAGE = (function () {
   function exportJSON(state) {
     const payload = {
       app: 'Torneo & Equipos',
-      version: 'v1.0',
+      version: 'v1.1',
       exportedAt: new Date().toISOString(),
       state: {
         title: state.title,
@@ -308,6 +348,7 @@ window.BRACKETS_STORAGE = (function () {
         teamSettings: state.teamSettings,
         teams: state.teams,
         thirdPlaceEnabled: state.thirdPlaceEnabled,
+        consolationEnabled: state.consolationEnabled,
         bracket: state.bracket,
       },
     };

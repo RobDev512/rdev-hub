@@ -48,20 +48,20 @@
 
   function resolveProjectUrl(proj) {
     if (proj.id === 'proj_proyectmapg') {
-      return './proyectmapg/';
+      return './apps/proyectmapg/';
     }
     const raw = (proj.url || '').trim();
-    if (proj.id === 'proj_iatlas' && (!raw || /sites\.google\.com/i.test(raw) || raw === '../iatlas/')) {
-      return './iatlas/';
+    if (proj.id === 'proj_iatlas' && (!raw || /sites\.google\.com/i.test(raw) || raw === '../iatlas/' || raw === './iatlas/')) {
+      return './apps/iatlas/';
     }
-    if (proj.id === 'proj_ruleta' && (!raw || /sites\.google\.com/i.test(raw) || raw === '../ruleta/')) {
-      return './ruleta/';
+    if (proj.id === 'proj_ruleta' && (!raw || /sites\.google\.com/i.test(raw) || raw === '../ruleta/' || raw === './ruleta/')) {
+      return './apps/ruleta/';
     }
-    if (proj.id === 'proj_brackets' && (!raw || raw === '../brackets/')) {
-      return './brackets/';
+    if (proj.id === 'proj_brackets' && (!raw || raw === '../brackets/' || raw === './brackets/')) {
+      return './apps/brackets/';
     }
     if (raw.startsWith('../')) {
-      return './' + raw.slice(3);
+      return './apps/' + raw.slice(3);
     }
     return raw;
   }
@@ -80,7 +80,7 @@
       if (p.id === 'proj_ruleta' && (!p.version || p.version === 'v3.1')) {
         return { ...p, version: def.version, url: def.url, description: def.description, tags: def.tags, tasks: def.tasks };
       }
-      if (p.id === 'proj_brackets' && (!p.version || p.version === 'v0.1' || p.status === 'pending')) {
+      if (p.id === 'proj_brackets' && (!p.version || p.version === 'v0.1' || p.version === 'v1.0' || p.status === 'pending')) {
         return { ...p, emoji: def.emoji, title: def.title, version: def.version, status: def.status, progress: def.progress, url: def.url, description: def.description, tags: def.tags, tasks: def.tasks };
       }
       return p;
@@ -181,7 +181,7 @@
                <span>${external ? '↗' : '→'}</span>
              </a>`
           : `<a
-               href="./proyectmapg/"
+               href="./apps/proyectmapg/"
                class="w-full py-2.5 px-4 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-300 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-2"
              >
                <span>Configurar enlace en ProyectMapG</span>
@@ -236,7 +236,7 @@
           : '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-400/35">📌 Próximo</span>';
 
         return `
-          <a href="./proyectmapg/" class="portal-card glass-card rounded-2xl p-4 border border-slate-800/90 hover:border-indigo-400/45 flex flex-col justify-between gap-3">
+          <a href="./apps/proyectmapg/" class="portal-card glass-card rounded-2xl p-4 border border-slate-800/90 hover:border-indigo-400/45 flex flex-col justify-between gap-3">
             <div class="space-y-2.5">
               <div class="flex items-start justify-between gap-2">
                 <div class="flex items-center gap-2.5 min-w-0">
