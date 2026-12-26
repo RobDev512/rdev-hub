@@ -14,6 +14,7 @@ window.RDEV_CLOUD = (function () {
 
   const CLOUD_URL = 'https://script.google.com/macros/s/AKfycbyRCAmwR49PaqXD58TqHRqqjKkwOHlztnZn8BGbIDWP4ddVSReDEwa8jqvRzBxEbwoQ/exec';
   const USER_STORAGE_KEY = 'rdev_admin_user';
+  const DISPLAY_NAME_STORAGE_KEY = 'rdev_admin_display_name';
   const PASS_STORAGE_KEY = 'rdev_admin_password';
   const LEGACY_PIN_KEY = 'proyectmapg_admin_pin';
   const DB_VERSION = 'rdev-db-v2';
@@ -63,6 +64,7 @@ window.RDEV_CLOUD = (function () {
     try {
       localStorage.removeItem(PASS_STORAGE_KEY);
       localStorage.removeItem(USER_STORAGE_KEY);
+      localStorage.removeItem(DISPLAY_NAME_STORAGE_KEY);
       localStorage.removeItem(LEGACY_PIN_KEY);
     } catch (_) {}
   }
@@ -75,8 +77,25 @@ window.RDEV_CLOUD = (function () {
     }
   }
 
+  function getDisplayName() {
+    try {
+      return (localStorage.getItem(DISPLAY_NAME_STORAGE_KEY) || '').trim();
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function setDisplayName(name) {
+    const clean = String(name || '').trim().slice(0, 36);
+    try {
+      if (clean) localStorage.setItem(DISPLAY_NAME_STORAGE_KEY, clean);
+      else localStorage.removeItem(DISPLAY_NAME_STORAGE_KEY);
+    } catch (_) {}
+    return clean;
+  }
+
   function getDisplayUser() {
-    return getAdminUser() || 'Admin';
+    return getDisplayName() || getAdminUser() || 'Admin';
   }
 
   function setAdminUser(name) {
@@ -192,6 +211,9 @@ window.RDEV_CLOUD = (function () {
       '.rdev-auth-badge{display:inline-flex;align-items:center;gap:5px;margin-top:4px;padding:3px 9px;border-radius:999px;background:rgba(16,185,129,.15);border:1px solid rgba(52,211,153,.4);color:#6ee7b7;font-size:.68rem;font-weight:800;}',
       '.rdev-auth-modules{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;}',
       '.rdev-auth-chip{padding:4px 10px;border-radius:999px;background:rgba(30,41,59,.85);border:1px solid rgba(71,85,105,.65);color:#cbd5e1;font-size:.7rem;font-weight:700;}',
+      '.rdev-auth-inline-row{display:flex;gap:8px;align-items:center;}',
+      '.rdev-auth-btn-sm{padding:9px 13px;border-radius:12px;border:1px solid rgba(56,189,248,.42);background:rgba(14,165,233,.16);color:#bae6fd;font-size:.76rem;font-weight:800;cursor:pointer;white-space:nowrap;transition:all .15s ease;}',
+      '.rdev-auth-btn-sm:hover{background:rgba(14,165,233,.28);color:#fff;}',
       '.rdev-auth-pill{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:12px;background:rgba(15,23,42,.92);border:1px solid rgba(71,85,105,.82);color:#e2e8f0;font-family:Inter,system-ui,-apple-system,sans-serif;font-size:.78rem;font-weight:700;line-height:1.15;white-space:nowrap;cursor:pointer;flex-shrink:0;transition:background .15s ease,border-color .15s ease,color .15s ease,transform .12s ease;}',
       '.rdev-auth-pill:hover{background:rgba(30,41,59,.96);border-color:rgba(148,163,184,.65);color:#fff;}',
       '.rdev-auth-pill:active{transform:scale(.95);}',
@@ -264,6 +286,13 @@ window.RDEV_CLOUD = (function () {
         '      <span class="rdev-auth-badge">🟢 Sesión Admin · Auto-Sync Google Sheets</span>',
         '    </div>',
         '  </div>',
+        '  <form id="rdev-auth-display-form" class="rdev-auth-field">',
+        '    <label class="rdev-auth-label" for="rdev-auth-edit-display">Nombre visible (opcional)</label>',
+        '    <div class="rdev-auth-inline-row">',
+        '      <input id="rdev-auth-edit-display" type="text" class="rdev-auth-input" maxlength="36" value="' + escapeHtml(getDisplayName()) + '" placeholder="Ej. RobDev - Admin" />',
+        '      <button type="submit" class="rdev-auth-btn-sm">Guardar</button>',
+        '    </div>',
+        '  </form>',
         '  <div class="rdev-auth-modules">',
         '    <span class="rdev-auth-chip">🗺️ ProyectMapG</span>',
         '    <span class="rdev-auth-chip">🎡 Ruleta Universal</span>',
@@ -275,8 +304,18 @@ window.RDEV_CLOUD = (function () {
       ].join('\n');
 
       const closeBtn = modal.querySelector('[data-rdev-auth-close]');
+      const displayForm = modal.querySelector('#rdev-auth-display-form');
+      const displayInput = modal.querySelector('#rdev-auth-edit-display');
       const logoutBtn = modal.querySelector('[data-rdev-auth-logout]');
       if (closeBtn) closeBtn.addEventListener('click', closeAuthModal);
+      if (displayForm && displayInput) {
+        displayForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          setDisplayName(displayInput.value);
+          emitAdminChange();
+          renderAuthModalContent(modal);
+        });
+      }
       if (logoutBtn) {
         logoutBtn.addEventListener('click', function () {
           logoutAdmin();
@@ -302,8 +341,8 @@ window.RDEV_CLOUD = (function () {
       '  </div>',
       '  <form id="rdev-auth-form">',
       '    <div class="rdev-auth-field">',
-      '      <label class="rdev-auth-label" for="rdev-auth-user">Usuario</label>',
-      '      <input id="rdev-auth-user" type="text" class="rdev-auth-input" maxlength="48" value="" placeholder="Tu usuario de administrador" autocomplete="username" />',
+      '      <label class="rdev-auth-label" for="rdev-auth-user">Usuario o correo</label>',
+      '      <input id="rdev-auth-user" type="text" class="rdev-auth-input" maxlength="48" value="" placeholder="Tu usuario o correo de administrador" autocomplete="username" />',
       '    </div>',
       '    <div class="rdev-auth-field">',
       '      <label class="rdev-auth-label" for="rdev-auth-password">Contraseña</label>',
@@ -311,6 +350,10 @@ window.RDEV_CLOUD = (function () {
       '        <input id="rdev-auth-password" type="password" class="rdev-auth-input has-eye" placeholder="Tu contraseña..." autocomplete="current-password" />',
       '        <button type="button" class="rdev-auth-eye" data-rdev-auth-eye title="Mostrar u ocultar contraseña">👁️</button>',
       '      </div>',
+      '    </div>',
+      '    <div class="rdev-auth-field">',
+      '      <label class="rdev-auth-label" for="rdev-auth-display-name">Nombre visible (opcional)</label>',
+      '      <input id="rdev-auth-display-name" type="text" class="rdev-auth-input" maxlength="36" value="" placeholder="Ej. RobDev - Admin" autocomplete="nickname" />',
       '    </div>',
       '    <p id="rdev-auth-error" class="rdev-auth-error rdev-auth-hidden"></p>',
       '    <button type="submit" id="rdev-auth-submit" class="rdev-auth-btn rdev-auth-btn-primary">🔑 Iniciar sesión</button>',
@@ -323,6 +366,7 @@ window.RDEV_CLOUD = (function () {
     const form = modal.querySelector('#rdev-auth-form');
     const userInput = modal.querySelector('#rdev-auth-user');
     const passInput = modal.querySelector('#rdev-auth-password');
+    const displayNameInput = modal.querySelector('#rdev-auth-display-name');
     const eyeBtn = modal.querySelector('[data-rdev-auth-eye]');
     const errEl = modal.querySelector('#rdev-auth-error');
     const submitBtn = modal.querySelector('#rdev-auth-submit');
@@ -341,6 +385,7 @@ window.RDEV_CLOUD = (function () {
         e.preventDefault();
         const enteredUser = userInput ? userInput.value.trim() : '';
         const enteredPass = passInput ? passInput.value : '';
+        const enteredDisplayName = displayNameInput ? displayNameInput.value.trim() : '';
 
         errEl.classList.add('rdev-auth-hidden');
         errEl.textContent = '';
@@ -364,6 +409,10 @@ window.RDEV_CLOUD = (function () {
 
         const result = await verifyCredentials(enteredUser, enteredPass);
         if (result.ok) {
+          if (enteredDisplayName) {
+            setDisplayName(enteredDisplayName);
+            emitAdminChange();
+          }
           if (typeof authModalOnChange === 'function') authModalOnChange(true);
           closeAuthModal();
         } else {
@@ -658,6 +707,8 @@ window.RDEV_CLOUD = (function () {
     setSavedPassword,
     clearSession,
     getAdminUser,
+    getDisplayName,
+    setDisplayName,
     getDisplayUser,
     setAdminUser,
     isAdmin,
