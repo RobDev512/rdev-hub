@@ -57,6 +57,9 @@
     if (proj.id === 'proj_ruleta' && (!raw || /sites\.google\.com/i.test(raw) || raw === '../ruleta/')) {
       return './ruleta/';
     }
+    if (proj.id === 'proj_brackets' && (!raw || raw === '../brackets/')) {
+      return './brackets/';
+    }
     if (raw.startsWith('../')) {
       return './' + raw.slice(3);
     }
@@ -76,6 +79,9 @@
       }
       if (p.id === 'proj_ruleta' && (!p.version || p.version === 'v3.1')) {
         return { ...p, version: def.version, url: def.url, description: def.description, tags: def.tags, tasks: def.tasks };
+      }
+      if (p.id === 'proj_brackets' && (!p.version || p.version === 'v0.1' || p.status === 'pending')) {
+        return { ...p, emoji: def.emoji, title: def.title, version: def.version, status: def.status, progress: def.progress, url: def.url, description: def.description, tags: def.tags, tasks: def.tasks };
       }
       return p;
     });

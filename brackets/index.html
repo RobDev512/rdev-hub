@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Torneo &amp; Equipos v1.0 · RDev × Gemini • Hub</title>
+
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body class="ambient-bg min-h-[100dvh] flex flex-col selection:bg-cyan-500/30 selection:text-white">
+
+  <canvas id="confetti-canvas"></canvas>
+  <div id="toast-container" class="fixed top-4 right-4 z-[70] flex flex-col gap-2 w-[calc(100vw-2rem)] max-w-sm pointer-events-none"></div>
+
+  <!-- =========================================================================
+       BARRA SUPERIOR UNIFICADA
+       ========================================================================= -->
+  <header class="w-full border-b border-slate-800/80 bg-[#060a14]/85 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl 2xl:max-w-[1560px] mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5">
+
+      <!-- Identidad -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 sm:w-10 sm:h-10 shrink-0 flex items-center justify-center">
+          <img src="./favicon.svg" alt="Torneo & Equipos" class="w-full h-full drop-shadow-[0_0_10px_rgba(34,211,238,0.35)]" />
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1
+              id="editable-title"
+              contenteditable="true"
+              spellcheck="false"
+              title="Haz clic para personalizar el título"
+              class="text-sm sm:text-lg font-black tracking-tight text-white truncate outline-none focus:ring-1 focus:ring-cyan-400/60 rounded px-1 -ml-1 max-w-[165px] sm:max-w-[260px]"
+            >Torneo &amp; Equipos</h1>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-cyan-200 text-[10px] font-extrabold tracking-wide shrink-0">
+              <span>v1.0</span>
+              <span class="hidden sm:inline text-slate-300 font-semibold">· Estudio</span>
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block truncate">
+            Equipos balanceados y llaves de eliminación directa con avance en un clic
+          </p>
+        </div>
+      </div>
+
+      <!-- Selector de Modo + Controles + Auth -->
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <div class="inline-flex items-center p-1 rounded-xl bg-slate-900/95 border border-slate-700/80" role="tablist" aria-label="Modo de trabajo">
+          <button
+            id="mode-teams-btn"
+            type="button"
+            role="tab"
+            class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span>Equipos</span>
+          </button>
+          <button
+            id="mode-bracket-btn"
+            type="button"
+            role="tab"
+            class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+            <span>Llaves</span>
+          </button>
+        </div>
+
+        <button
+          id="open-presets-btn"
+          type="button"
+          class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/35 text-indigo-200 text-xs font-bold transition active:scale-95 shrink-0"
+          title="Guardar, cargar o exportar torneos en JSON"
+        >
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+          <span class="hidden sm:inline">Guardados</span>
+          <span id="presets-count-badge" class="hidden text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-500/30 text-indigo-100">0</span>
+        </button>
+
+        <button
+          id="sound-toggle-btn"
+          type="button"
+          aria-pressed="true"
+          class="px-2.5 py-1.5 rounded-xl bg-slate-900/95 hover:bg-slate-800 border border-slate-700/80 text-emerald-300 text-xs font-bold transition active:scale-95 shrink-0"
+          title="Activar o silenciar sonidos"
+        >
+          <svg id="sound-icon-on" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <svg id="sound-icon-off" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+        </button>
+
+        <button
+          id="rdev-auth-btn"
+          type="button"
+          class="rdev-auth-pill"
+          title="Iniciar sesión de administrador (RDev Hub)"
+        >
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 3-9.6 9.6"/><path d="m15.5 7.5 3 3"/></svg>
+          <span class="rdev-auth-label-sm">Acceder</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       CONTENIDO PRINCIPAL
+       ========================================================================= -->
+  <main class="flex-1 w-full max-w-7xl 2xl:max-w-[1560px] mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-20">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
+
+      <!-- COLUMNA IZQUIERDA: PARTICIPANTES -->
+      <aside class="lg:col-span-4 glass-card rounded-3xl p-4 sm:p-5 space-y-3.5 shadow-2xl">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm sm:text-base font-black text-white flex items-center gap-2">
+            <svg class="w-4 h-4 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+            <span>Participantes</span>
+          </h2>
+          <span id="participants-count" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-cyan-200 tabular-nums">0</span>
+        </div>
+
+        <!-- Agregar individual -->
+        <form id="add-participant-form" class="flex gap-2">
+          <input
+            id="participant-input"
+            name="brackets-participant-name"
+            type="text"
+            maxlength="42"
+            placeholder="Nombre o Equipo..."
+            autocomplete="off"
+            data-lpignore="true"
+            data-1p-ignore="true"
+            class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-700/80 focus:border-cyan-400 outline-none text-xs sm:text-sm text-white placeholder:text-slate-500 transition"
+          />
+          <button
+            type="submit"
+            class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 hover:from-indigo-400 hover:to-cyan-400 text-slate-950 font-black text-xs transition active:scale-95 shrink-0"
+          >
+            + Añadir
+          </button>
+          <button
+            id="bulk-toggle-btn"
+            type="button"
+            class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition shrink-0"
+          >
+            Pegar
+          </button>
+        </form>
+
+        <!-- Pegado masivo -->
+        <div id="bulk-box" class="hidden p-3 rounded-2xl bg-slate-900/90 border border-slate-700/70 space-y-2">
+          <textarea
+            id="bulk-textarea"
+            rows="4"
+            placeholder="Pega un nombre por línea o separados por comas.&#10;Opcional: usa 'Ana *5' (nivel 1-5) para balancear equipos."
+            class="w-full px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-800 focus:border-cyan-400 outline-none text-xs text-white placeholder:text-slate-500 resize-y custom-scroll"
+          ></textarea>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="bulk-append-btn" type="button" class="py-1.5 px-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs transition">+ Añadir</button>
+            <button id="bulk-replace-btn" type="button" class="py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition">Reemplazar lista</button>
+          </div>
+        </div>
+
+        <!-- Generador rápido -->
+        <div class="p-3 rounded-2xl bg-indigo-500/10 border border-indigo-500/25 space-y-2">
+          <div class="flex items-center justify-between">
+            <p class="text-[11px] font-extrabold text-indigo-200 flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <span>Generador rápido</span>
+            </p>
+            <span class="text-[10px] text-slate-400">Prefijo + 1..N</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <input id="gen-prefix" type="text" value="Jugador" maxlength="20" aria-label="Prefijo" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-indigo-400 outline-none text-xs font-semibold text-white" />
+            <input id="gen-count" type="number" min="2" max="64" value="8" aria-label="Cantidad" class="w-14 px-2 py-1.5 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-indigo-400 outline-none text-xs font-bold text-center text-white" />
+            <button id="gen-replace-btn" type="button" class="px-2.5 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs transition active:scale-95 shrink-0">Generar</button>
+            <button id="gen-append-btn" type="button" class="px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-indigo-200 font-bold text-xs transition shrink-0" title="Añadir al final">+</button>
+          </div>
+        </div>
+
+        <!-- Utilidades de lista -->
+        <div class="grid grid-cols-3 gap-1.5">
+          <button id="shuffle-btn" type="button" class="py-2 px-2 rounded-xl bg-slate-800/85 hover:bg-slate-700/85 border border-slate-700/70 text-slate-200 text-xs font-bold transition flex items-center justify-center gap-1">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+            <span>Mezclar</span>
+          </button>
+          <button id="sort-btn" type="button" class="py-2 px-2 rounded-xl bg-slate-800/85 hover:bg-slate-700/85 border border-slate-700/70 text-sky-200 text-xs font-bold transition flex items-center justify-center gap-1">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="M20 8h-5"/><path d="M15 10V6.5a2.5 2.5 0 0 1 5 0V10"/><path d="M15 14h5l-5 6h5"/></svg>
+            <span>A-Z</span>
+          </button>
+          <button id="clear-all-btn" type="button" class="py-2 px-2 rounded-xl bg-rose-500/12 hover:bg-rose-500/25 border border-rose-500/35 text-rose-200 text-xs font-bold transition flex items-center justify-center gap-1">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+            <span>Limpiar</span>
+          </button>
+        </div>
+
+        <!-- Lista -->
+        <div id="participants-list" class="max-h-[380px] overflow-y-auto custom-scroll space-y-1.5 pr-1"></div>
+        <div id="participants-empty" class="py-8 px-3 text-center rounded-2xl border border-dashed border-slate-700/70 bg-slate-950/40">
+          <p class="text-xs font-semibold text-slate-300">Aún no hay participantes</p>
+          <p class="text-[11px] text-slate-500 mt-1">Escribe nombres, pega una lista o usa el generador rápido.</p>
+        </div>
+        <p class="text-[10px] text-slate-500 leading-relaxed">
+          Nivel (1-5) opcional por jugador para equilibrar equipos automáticamente cuando activas <strong>Balancear por nivel</strong>.
+        </p>
+      </aside>
+
+      <!-- COLUMNA DERECHA: EQUIPOS O LLAVES -->
+      <section class="lg:col-span-8 space-y-4 min-w-0">
+
+        <!-- ================= VISTA 1: EQUIPOS ALEATORIOS ================= -->
+        <div id="view-teams" class="glass-card rounded-3xl p-4 sm:p-6 space-y-4 shadow-2xl">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-black text-white flex items-center gap-2">
+                <svg class="w-5 h-5 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                <span>Generador de Equipos Aleatorios</span>
+              </h2>
+              <p class="text-xs text-slate-400 mt-0.5">
+                Reparte participantes al azar o equilibrados por nivel, asigna capitán y mándalos directo al torneo.
+              </p>
+            </div>
+          </div>
+
+          <!-- Controles de reparto -->
+          <div class="p-3.5 rounded-2xl bg-slate-950/65 border border-slate-800/90 flex flex-wrap items-center gap-3">
+            <div class="flex items-center gap-2">
+              <label for="team-split-mode" class="text-[11px] font-bold text-slate-400">Repartir:</label>
+              <select id="team-split-mode" class="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-cyan-200 outline-none cursor-pointer">
+                <option value="count">Por cantidad de equipos</option>
+                <option value="size">Por integrantes por equipo</option>
+              </select>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <label id="team-split-label" for="team-split-value" class="text-[11px] font-bold text-slate-400">Equipos:</label>
+              <input id="team-split-value" type="number" min="2" max="16" value="2" class="w-16 px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-extrabold text-center text-white outline-none focus:border-cyan-400" />
+            </div>
+
+            <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-300 cursor-pointer select-none">
+              <input id="team-balance-toggle" type="checkbox" class="w-4 h-4 accent-cyan-400 rounded cursor-pointer" />
+              <span>Balancear por nivel</span>
+            </label>
+
+            <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-300 cursor-pointer select-none">
+              <input id="team-captain-toggle" type="checkbox" class="w-4 h-4 accent-emerald-400 rounded cursor-pointer" checked />
+              <span>Elegir capitán</span>
+            </label>
+          </div>
+
+          <!-- Botones de acción Equipos -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              id="generate-teams-btn"
+              type="button"
+              class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 via-cyan-500 to-emerald-500 hover:from-indigo-400 hover:via-cyan-400 hover:to-emerald-400 text-slate-950 font-black text-xs sm:text-sm transition active:scale-95 shadow-lg shadow-cyan-500/20 flex items-center gap-1.5"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+              <span>Generar Equipos</span>
+            </button>
+
+            <button
+              id="send-teams-to-bracket-btn"
+              type="button"
+              class="px-3.5 py-2.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 font-bold text-xs sm:text-sm transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+              <span>Enviar equipos a Llaves</span>
+            </button>
+
+            <button
+              id="copy-teams-btn"
+              type="button"
+              class="px-3 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 font-bold text-xs transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
+            >
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+              <span>WhatsApp</span>
+            </button>
+
+            <button
+              id="export-teams-excel-btn"
+              type="button"
+              class="px-3 py-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-200 font-bold text-xs transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
+            >
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>
+              <span>Excel</span>
+            </button>
+          </div>
+
+          <div id="teams-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+          <div id="teams-empty" class="py-14 px-4 text-center rounded-2xl border border-dashed border-slate-700/70 bg-slate-950/35">
+            <p class="text-sm font-bold text-slate-300">Aún no se han generado equipos</p>
+            <p class="text-xs text-slate-500 mt-1">Añade al menos 2 participantes a la izquierda y pulsa <strong>Generar Equipos</strong>.</p>
+          </div>
+        </div>
+
+        <!-- ================= VISTA 2: LLAVES DE TORNEO ================= -->
+        <div id="view-bracket" class="hidden glass-card rounded-3xl p-4 sm:p-6 space-y-4 shadow-2xl">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-black text-white flex items-center gap-2">
+                <svg class="w-5 h-5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+                <span>Llaves de Eliminación Directa</span>
+              </h2>
+              <p class="text-xs text-slate-400 mt-0.5">
+                Soporta de 2 a 32 competidores (con BYEs automáticos). Toca al ganador en cada partido para avanzar.
+              </p>
+            </div>
+          </div>
+
+          <!-- Controles de torneo -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              id="generate-bracket-btn"
+              type="button"
+              class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 via-cyan-500 to-emerald-500 hover:from-indigo-400 hover:via-cyan-400 hover:to-emerald-400 text-slate-950 font-black text-xs sm:text-sm transition active:scale-95 shadow-lg shadow-cyan-500/20 flex items-center gap-1.5"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+              <span>Sortear Llaves</span>
+            </button>
+
+            <button
+              id="simulate-round-btn"
+              type="button"
+              class="px-3 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 font-bold text-xs transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
+              title="Resolver al azar los partidos pendientes de la ronda actual"
+            >
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <span>Simular ronda</span>
+            </button>
+
+            <button
+              id="reset-bracket-btn"
+              type="button"
+              class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
+            >
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><polyline points="21 3 21 8 16 8"/></svg>
+              <span>Reiniciar</span>
+            </button>
+
+            <button
+              id="copy-bracket-btn"
+              type="button"
+              class="px-3 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 font-bold text-xs transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
+            >
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+              <span>WhatsApp</span>
+            </button>
+
+            <button
+              id="export-bracket-excel-btn"
+              type="button"
+              class="px-3 py-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-200 font-bold text-xs transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
+            >
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>
+              <span>Excel</span>
+            </button>
+
+            <label class="inline-flex items-center gap-2 ml-auto text-xs font-semibold text-slate-300 cursor-pointer select-none px-2 py-1">
+              <input id="third-place-toggle" type="checkbox" class="w-4 h-4 accent-amber-400 rounded cursor-pointer" checked />
+              <span>Partido 3er Lugar</span>
+            </label>
+          </div>
+
+          <!-- Banner de Campeón -->
+          <div id="champion-banner" class="hidden p-4 rounded-2xl bg-gradient-to-r from-amber-500/15 via-emerald-500/15 to-cyan-500/15 border border-amber-400/45 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-11 h-11 rounded-2xl bg-amber-500/20 border border-amber-400/45 flex items-center justify-center text-amber-300 shrink-0">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+              </div>
+              <div class="min-w-0">
+                <p class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">Campeón del Torneo</p>
+                <p id="champion-name-display" class="text-lg sm:text-xl font-black text-white truncate">—</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-2 text-xs">
+              <span class="px-2.5 py-1 rounded-full bg-slate-900/90 border border-slate-700 text-slate-200 font-bold">2do: <strong id="runnerup-name-display">—</strong></span>
+              <span id="third-badge" class="hidden px-2.5 py-1 rounded-full bg-slate-900/90 border border-orange-400/40 text-orange-200 font-bold">3ro: <strong id="third-name-display">—</strong></span>
+            </div>
+          </div>
+
+          <!-- Tablero de Llaves -->
+          <div id="bracket-board-wrap" class="hidden bracket-scroll custom-scroll">
+            <div id="bracket-board" class="bracket-board"></div>
+          </div>
+
+          <!-- Partido 3er Lugar -->
+          <div id="third-place-wrap" class="hidden pt-2 border-t border-slate-800/80">
+            <div class="max-w-[260px]">
+              <p class="text-[11px] font-extrabold uppercase tracking-wider text-orange-300 mb-2">Partido por el 3er Lugar</p>
+              <div id="third-place-match"></div>
+            </div>
+          </div>
+
+          <div id="bracket-empty" class="py-14 px-4 text-center rounded-2xl border border-dashed border-slate-700/70 bg-slate-950/35">
+            <p class="text-sm font-bold text-slate-300">Aún no se han sorteado las llaves</p>
+            <p class="text-xs text-slate-500 mt-1">Añade de 2 a 32 participantes a la izquierda y pulsa <strong>Sortear Llaves</strong> (o genera equipos primero).</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- =========================================================================
+       MODAL 1: GUARDADOS, NUBE RDEV Y RESPALDO JSON
+       ========================================================================= -->
+  <div id="presets-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-3 sm:p-4 bg-slate-950/85 backdrop-blur-md" role="dialog" aria-modal="true">
+    <div class="glass-card animate-pop-in w-full max-w-lg rounded-3xl p-5 sm:p-6 relative overflow-hidden shadow-2xl border border-indigo-500/40 max-h-[92dvh] flex flex-col">
+      <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-indigo-500 via-cyan-400 to-emerald-400"></div>
+
+      <button id="presets-close-x" type="button" class="absolute top-4 right-4 p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/80 transition" aria-label="Cerrar">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+
+      <div class="mb-4 pr-8">
+        <h2 class="text-lg font-black text-white">Torneos y Equipos Guardados</h2>
+        <p class="text-xs text-slate-400 mt-0.5">Guarda listas, equipos y llaves completas en este navegador o en JSON.</p>
+      </div>
+
+      <form id="save-preset-form" class="flex gap-2 mb-4">
+        <input id="preset-name-input" type="text" maxlength="40" placeholder="Ej. Copa Viernes, Torneo FIFA..." autocomplete="off" class="flex-1 min-w-0 px-3.5 py-2 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-cyan-400 outline-none text-xs sm:text-sm text-white placeholder:text-slate-500" />
+        <button type="submit" class="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 text-slate-950 font-black text-xs sm:text-sm transition active:scale-95 shrink-0">Guardar</button>
+      </form>
+
+      <div class="flex-1 overflow-y-auto custom-scroll pr-0.5 space-y-2 min-h-[100px] max-h-[36dvh]">
+        <div id="presets-list" class="space-y-2"></div>
+        <div id="presets-empty" class="py-8 px-4 text-center rounded-2xl border border-dashed border-slate-700/70 bg-slate-950/40">
+          <p class="text-xs font-semibold text-slate-300">Aún no tienes torneos guardados</p>
+        </div>
+      </div>
+
+      <div class="mt-4 pt-3.5 border-t border-slate-800/80 space-y-2.5">
+        <div id="brackets-cloud-box" class="hidden p-3 rounded-2xl bg-slate-900/85 border border-cyan-500/25 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-[11px] font-extrabold uppercase tracking-wider text-cyan-300">Admin · Auto-Sync Sheets (App_brackets)</p>
+            <span id="brackets-cloud-status" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300">Auto-Sync activo</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="brackets-cloud-save-btn" type="button" class="py-2 px-3 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 font-bold text-xs transition">Sincronizar ahora</button>
+            <button id="brackets-cloud-load-btn" type="button" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition">Cargar de Sheets</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="export-json-btn" type="button" class="py-2.5 px-3 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-cyan-200 font-bold text-xs sm:text-sm transition">Exportar JSON</button>
+          <button id="import-json-btn" type="button" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs sm:text-sm transition">Importar JSON</button>
+          <input id="import-json-file" type="file" accept=".json,application/json" class="hidden" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 2: CELEBRACIÓN DEL CAMPEÓN
+       ========================================================================= -->
+  <div id="champion-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md" role="dialog" aria-modal="true">
+    <div class="glass-card animate-pop-in w-full max-w-md rounded-3xl p-6 text-center relative overflow-hidden shadow-2xl border border-amber-400/45">
+      <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-amber-400 via-emerald-400 to-cyan-400"></div>
+
+      <button id="champion-close-x" type="button" class="absolute top-4 right-4 p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/80 transition" aria-label="Cerrar">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+
+      <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-amber-500/20 border border-amber-400/45 flex items-center justify-center text-amber-300">
+        <svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+      </div>
+
+      <p class="text-[11px] font-extrabold uppercase tracking-widest text-amber-300">Torneo Finalizado</p>
+      <h2 id="modal-champion-name" class="text-2xl font-black text-white mt-1 break-words">—</h2>
+
+      <div class="mt-4 space-y-2 text-xs">
+        <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-700/80 flex items-center justify-between">
+          <span class="text-slate-400 font-bold">Subcampeón</span>
+          <span id="modal-runnerup-name" class="text-slate-100 font-extrabold">—</span>
+        </div>
+        <div id="modal-third-row" class="hidden p-2.5 rounded-xl bg-slate-900/90 border border-orange-400/35 flex items-center justify-between">
+          <span class="text-orange-300 font-bold">Tercer Lugar</span>
+          <span id="modal-third-name" class="text-slate-100 font-extrabold">—</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 mt-5">
+        <button id="modal-champ-whatsapp" type="button" class="py-2.5 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-bold text-xs transition">Copiar WhatsApp</button>
+        <button id="modal-champ-excel" type="button" class="py-2.5 px-3 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-bold text-xs transition">Exportar Excel</button>
+        <button id="modal-champ-reset" type="button" class="col-span-2 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold text-xs transition">Nuevo Sorteo / Reiniciar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pie de página unificado -->
+  <footer class="w-full text-center py-4 px-3 text-xs text-slate-500 border-t border-slate-900/80">
+    <strong>Torneo &amp; Equipos</strong> · <span class="text-cyan-400/90 font-semibold">v1.0 Edición Estudio</span> · RDev × Gemini • Hub · Equipos Balanceados &amp; Llaves
+  </footer>
+
+  <!-- Botón flotante de regreso al portal -->
+  <a href="../" id="rdev-hub-back" class="rdev-hub-back" title="Volver a RDev × Gemini • Hub">← RDev Hub</a>
+
+  <!-- Módulos clásicos en window (sin ES Modules) -->
+  <script src="../js/rdev-icons.js"></script>
+  <script src="../js/rdev-cloud.js"></script>
+  <script src="./js/audio.js"></script>
+  <script src="./js/storage.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
