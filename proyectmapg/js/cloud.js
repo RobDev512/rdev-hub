@@ -50,20 +50,27 @@ window.PMG_CLOUD = (function () {
     return await res.json();
   }
 
-  async function saveCloudState(payload, pin) {
+  async function saveCloudState(payload, creds) {
     const c = core();
     if (c) {
       return c.saveApp('proyectmapg', {
         hubTitle: payload.hubTitle,
         projects: payload.projects,
-      }, pin);
+      }, creds);
     }
     if (!isConfigured()) throw new Error('Nube no configurada');
+    const user = (creds && typeof creds === 'object' && creds.user !== undefined)
+      ? String(creds.user || '').trim()
+      : '';
+    const password = (creds && typeof creds === 'object' && creds.password !== undefined)
+      ? String(creds.password || '')
+      : String(creds || '');
     const res = await fetch(FALLBACK_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
-        pin: String(pin || ''),
+        user: user,
+        password: password,
         app: 'proyectmapg',
         hubTitle: payload.hubTitle,
         projects: payload.projects,

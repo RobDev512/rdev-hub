@@ -3,7 +3,7 @@
  * RDEV HUB · CONECTOR UNIFICADO EN LA NUBE Y SESIÓN ADMIN (window.RDEV_CLOUD)
  * - Conecta todos los proyectos del Hub (ProyectMapG, Ruleta, IAtlas y futuros)
  *   a la pseudo-BD multi-hoja en Google Sheets (cloud/rdev-sheets-db.gs).
- * - Modal unificado y autocontenido de Inicio de Sesión (Usuario + PIN),
+ * - Modal unificado y autocontenido de Inicio de Sesión (Usuario + Contraseña),
  *   sin depender de Tailwind (funciona igual en Portal, ProyectMapG, Ruleta e IAtlas).
  * - Visitantes: ven ProyectMapG en solo lectura y usan Ruleta/IAtlas en localStorage.
  * - Admin: 1 solo inicio de sesión para todo el Hub con Auto-Sync en segundo plano.
@@ -13,8 +13,9 @@ window.RDEV_CLOUD = (function () {
   'use strict';
 
   const CLOUD_URL = 'https://script.google.com/macros/s/AKfycbyRCAmwR49PaqXD58TqHRqqjKkwOHlztnZn8BGbIDWP4ddVSReDEwa8jqvRzBxEbwoQ/exec';
-  const PIN_STORAGE_KEY = 'proyectmapg_admin_pin';
   const USER_STORAGE_KEY = 'rdev_admin_user';
+  const PASS_STORAGE_KEY = 'rdev_admin_password';
+  const LEGACY_PIN_KEY = 'proyectmapg_admin_pin';
   const DB_VERSION = 'rdev-db-v2';
 
   let cachedMultiSheetSupport = null;
@@ -44,61 +45,69 @@ window.RDEV_CLOUD = (function () {
       .replace(/'/g, '&#39;');
   }
 
-  function getSavedPin() {
+  function getSavedPassword() {
     try {
-      return localStorage.getItem(PIN_STORAGE_KEY) || '';
+      return localStorage.getItem(PASS_STORAGE_KEY) || '';
     } catch (_) {
       return '';
     }
   }
 
-  function setSavedPin(pin) {
+  function setSavedPassword(pass) {
     try {
-      localStorage.setItem(PIN_STORAGE_KEY, String(pin));
+      localStorage.setItem(PASS_STORAGE_KEY, String(pass));
     } catch (_) {}
   }
 
-  function clearSavedPin() {
+  function clearSession() {
     try {
-      localStorage.removeItem(PIN_STORAGE_KEY);
+      localStorage.removeItem(PASS_STORAGE_KEY);
+      localStorage.removeItem(USER_STORAGE_KEY);
+      localStorage.removeItem(LEGACY_PIN_KEY);
     } catch (_) {}
   }
 
   function getAdminUser() {
     try {
-      const name = (localStorage.getItem(USER_STORAGE_KEY) || '').trim();
-      return name || 'RobDev';
+      return (localStorage.getItem(USER_STORAGE_KEY) || '').trim();
     } catch (_) {
-      return 'RobDev';
+      return '';
     }
   }
 
+  function getDisplayUser() {
+    return getAdminUser() || 'Admin';
+  }
+
   function setAdminUser(name) {
-    const clean = String(name || '').trim().slice(0, 28) || 'RobDev';
+    const clean = String(name || '').trim().slice(0, 48);
     try {
-      localStorage.setItem(USER_STORAGE_KEY, clean);
+      if (clean) localStorage.setItem(USER_STORAGE_KEY, clean);
+      else localStorage.removeItem(USER_STORAGE_KEY);
     } catch (_) {}
     return clean;
   }
 
   function isAdmin() {
-    return Boolean(getSavedPin());
+    return Boolean(getAdminUser() && getSavedPassword());
   }
 
   function emitAdminChange() {
     try {
       window.dispatchEvent(new CustomEvent('rdev:admin-changed', {
-        detail: { isAdmin: isAdmin(), user: getAdminUser() },
+        detail: { isAdmin: isAdmin(), user: getDisplayUser() },
       }));
     } catch (_) {}
   }
 
   /**
-   * Valida el PIN directo contra Google Apps Script sin crear hojas ni sobrescribir datos.
+   * Valida usuario y contraseña directo contra Google Apps Script sin crear hojas ni sobrescribir datos.
    */
-  async function verifyPin(pin) {
-    const cleanPin = String(pin || '').trim();
-    if (!cleanPin) return { ok: false, error: 'Ingresa tu PIN de administrador.' };
+  async function verifyCredentials(user, password) {
+    const cleanUser = String(user || '').trim();
+    const cleanPass = String(password || '');
+    if (!cleanUser) return { ok: false, error: 'Ingresa tu usuario de administrador.' };
+    if (!cleanPass) return { ok: false, error: 'Ingresa tu contraseña de administrador.' };
     if (!isConfigured()) return { ok: false, error: 'Nube no configurada.' };
 
     try {
@@ -106,28 +115,32 @@ window.RDEV_CLOUD = (function () {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
-          pin: cleanPin,
-          app: 'ruleta',
-          data: null,
+          action: 'login',
+          user: cleanUser,
+          password: cleanPass,
         }),
       });
       if (!res.ok) throw new Error('Error HTTP ' + res.status);
       const json = await res.json();
-      const errMsg = String((json && json.error) || '').toLowerCase();
-      if (errMsg.includes('pin')) {
-        clearSavedPin();
-        return { ok: false, error: 'PIN incorrecto. Verifica e intenta de nuevo.' };
+      if (json && json.ok) {
+        setAdminUser(json.user || cleanUser);
+        setSavedPassword(cleanPass);
+        emitAdminChange();
+        return { ok: true };
       }
-      setSavedPin(cleanPin);
+      clearSession();
       emitAdminChange();
-      return { ok: true };
+      return {
+        ok: false,
+        error: (json && json.error) || 'Usuario o contraseña incorrectos.',
+      };
     } catch (err) {
       return { ok: false, error: String((err && err.message) || 'Error de conexión') };
     }
   }
 
   function logoutAdmin() {
-    clearSavedPin();
+    clearSession();
     Object.keys(autoSaveTimers).forEach(function (k) {
       clearTimeout(autoSaveTimers[k]);
       delete autoSaveTimers[k];
@@ -227,8 +240,8 @@ window.RDEV_CLOUD = (function () {
 
   function renderAuthModalContent(modal) {
     const admin = isAdmin();
-    const user = getAdminUser();
-    const initial = (user.charAt(0) || 'R').toUpperCase();
+    const displayUser = getDisplayUser();
+    const initial = (displayUser.charAt(0) || 'A').toUpperCase();
 
     if (admin) {
       modal.innerHTML = [
@@ -247,7 +260,7 @@ window.RDEV_CLOUD = (function () {
         '  <div class="rdev-auth-profile">',
         '    <div class="rdev-auth-avatar">' + escapeHtml(initial) + '</div>',
         '    <div style="min-width:0;flex:1;">',
-        '      <p class="rdev-auth-name">' + escapeHtml(user) + '</p>',
+        '      <p class="rdev-auth-name">' + escapeHtml(displayUser) + '</p>',
         '      <span class="rdev-auth-badge">🟢 Sesión Admin · Auto-Sync Google Sheets</span>',
         '    </div>',
         '  </div>',
@@ -290,13 +303,13 @@ window.RDEV_CLOUD = (function () {
       '  <form id="rdev-auth-form">',
       '    <div class="rdev-auth-field">',
       '      <label class="rdev-auth-label" for="rdev-auth-user">Usuario</label>',
-      '      <input id="rdev-auth-user" type="text" class="rdev-auth-input" maxlength="28" value="' + escapeHtml(user) + '" autocomplete="username" />',
+      '      <input id="rdev-auth-user" type="text" class="rdev-auth-input" maxlength="48" value="" placeholder="Tu usuario de administrador" autocomplete="username" />',
       '    </div>',
       '    <div class="rdev-auth-field">',
-      '      <label class="rdev-auth-label" for="rdev-auth-pin">PIN de administrador</label>',
+      '      <label class="rdev-auth-label" for="rdev-auth-password">Contraseña</label>',
       '      <div class="rdev-auth-input-wrap">',
-      '        <input id="rdev-auth-pin" type="password" class="rdev-auth-input has-eye" placeholder="Tu PIN secreto..." autocomplete="current-password" />',
-      '        <button type="button" class="rdev-auth-eye" data-rdev-auth-eye title="Mostrar u ocultar PIN">👁️</button>',
+      '        <input id="rdev-auth-password" type="password" class="rdev-auth-input has-eye" placeholder="Tu contraseña..." autocomplete="current-password" />',
+      '        <button type="button" class="rdev-auth-eye" data-rdev-auth-eye title="Mostrar u ocultar contraseña">👁️</button>',
       '      </div>',
       '    </div>',
       '    <p id="rdev-auth-error" class="rdev-auth-error rdev-auth-hidden"></p>',
@@ -309,16 +322,16 @@ window.RDEV_CLOUD = (function () {
     const closeBtn = modal.querySelector('[data-rdev-auth-close]');
     const form = modal.querySelector('#rdev-auth-form');
     const userInput = modal.querySelector('#rdev-auth-user');
-    const pinInput = modal.querySelector('#rdev-auth-pin');
+    const passInput = modal.querySelector('#rdev-auth-password');
     const eyeBtn = modal.querySelector('[data-rdev-auth-eye]');
     const errEl = modal.querySelector('#rdev-auth-error');
     const submitBtn = modal.querySelector('#rdev-auth-submit');
 
     if (closeBtn) closeBtn.addEventListener('click', closeAuthModal);
-    if (eyeBtn && pinInput) {
+    if (eyeBtn && passInput) {
       eyeBtn.addEventListener('click', function () {
-        const show = pinInput.type === 'password';
-        pinInput.type = show ? 'text' : 'password';
+        const show = passInput.type === 'password';
+        passInput.type = show ? 'text' : 'password';
         eyeBtn.textContent = show ? '🙈' : '👁️';
       });
     }
@@ -326,40 +339,45 @@ window.RDEV_CLOUD = (function () {
     if (form) {
       form.addEventListener('submit', async function (e) {
         e.preventDefault();
-        const enteredUser = userInput ? userInput.value.trim() : 'RobDev';
-        const enteredPin = pinInput ? pinInput.value.trim() : '';
+        const enteredUser = userInput ? userInput.value.trim() : '';
+        const enteredPass = passInput ? passInput.value : '';
 
         errEl.classList.add('rdev-auth-hidden');
         errEl.textContent = '';
 
-        if (!enteredPin) {
-          errEl.textContent = 'Ingresa tu PIN de administrador.';
+        if (!enteredUser) {
+          errEl.textContent = 'Ingresa tu usuario de administrador.';
           errEl.classList.remove('rdev-auth-hidden');
-          if (pinInput) pinInput.focus();
+          if (userInput) userInput.focus();
+          return;
+        }
+
+        if (!enteredPass) {
+          errEl.textContent = 'Ingresa tu contraseña de administrador.';
+          errEl.classList.remove('rdev-auth-hidden');
+          if (passInput) passInput.focus();
           return;
         }
 
         submitBtn.disabled = true;
         submitBtn.textContent = '⏳ Verificando...';
 
-        const result = await verifyPin(enteredPin);
+        const result = await verifyCredentials(enteredUser, enteredPass);
         if (result.ok) {
-          setAdminUser(enteredUser || 'RobDev');
-          emitAdminChange();
           if (typeof authModalOnChange === 'function') authModalOnChange(true);
           closeAuthModal();
         } else {
-          errEl.textContent = result.error || 'No se pudo verificar el PIN.';
+          errEl.textContent = result.error || 'No se pudo verificar tus credenciales.';
           errEl.classList.remove('rdev-auth-hidden');
           submitBtn.disabled = false;
           submitBtn.textContent = '🔑 Iniciar sesión';
-          if (pinInput) pinInput.select();
+          if (passInput) passInput.select();
         }
       });
     }
 
     setTimeout(function () {
-      if (pinInput) pinInput.focus();
+      if (userInput) userInput.focus();
     }, 60);
   }
 
@@ -394,7 +412,7 @@ window.RDEV_CLOUD = (function () {
         const payload = typeof getPayloadFn === 'function' ? getPayloadFn() : getPayloadFn;
         if (payload == null) return;
         if (typeof cb.onStart === 'function') cb.onStart();
-        const resp = await saveApp(cleanId, payload, getSavedPin());
+        const resp = await saveApp(cleanId, payload);
         if (resp && resp.ok) {
           if (typeof cb.onSuccess === 'function') cb.onSuccess(resp);
         } else {
@@ -417,7 +435,7 @@ window.RDEV_CLOUD = (function () {
     function syncBtn() {
       if (!buttonEl) return;
       const admin = isAdmin();
-      const user = getAdminUser();
+      const user = getDisplayUser();
       buttonEl.setAttribute('data-admin-active', admin ? 'true' : 'false');
 
       if (variant === 'header') {
@@ -480,15 +498,10 @@ window.RDEV_CLOUD = (function () {
   }
 
   /**
-   * Devuelve el PIN guardado en localStorage o solicita uno al usuario.
-   * No guarda el PIN hasta que el servidor confirme ok: true.
+   * Mantenido por retrocompatibilidad: devuelve la contraseña guardada si hay sesión activa.
    */
-  function ensurePin(promptMsg) {
-    const saved = getSavedPin();
-    if (saved) return saved;
-    const input = window.prompt(promptMsg || '🔐 Ingresa tu PIN de administrador de RDev Hub:');
-    if (!input || !String(input).trim()) return '';
-    return String(input).trim();
+  function ensurePin() {
+    return getSavedPassword();
   }
 
   /**
@@ -572,7 +585,7 @@ window.RDEV_CLOUD = (function () {
     };
   }
 
-  async function saveApp(appId, data, pin) {
+  async function saveApp(appId, data, creds) {
     if (!isConfigured()) {
       return { ok: false, error: 'Nube no configurada' };
     }
@@ -590,8 +603,16 @@ window.RDEV_CLOUD = (function () {
       }
     }
 
+    const user = (creds && typeof creds === 'object' && creds.user !== undefined)
+      ? String(creds.user || '').trim()
+      : getAdminUser();
+    const password = (creds && typeof creds === 'object' && creds.password !== undefined)
+      ? String(creds.password || '')
+      : ((typeof creds === 'string' && creds) ? creds : getSavedPassword());
+
     const bodyObj = {
-      pin: String(pin || ''),
+      user: user,
+      password: password,
       app: cleanId,
       data: data,
     };
@@ -612,13 +633,14 @@ window.RDEV_CLOUD = (function () {
     const json = await res.json();
 
     if (json && json.ok) {
-      if (pin) {
+      if (user && password) {
         const wasAdmin = isAdmin();
-        setSavedPin(pin);
+        setAdminUser(user);
+        setSavedPassword(password);
         if (!wasAdmin) emitAdminChange();
       }
-    } else if (json && String(json.error || '').toLowerCase().includes('pin')) {
-      clearSavedPin();
+    } else if (json && (json.authError || /usuario|contraseña|pin/i.test(String(json.error || '')))) {
+      clearSession();
       emitAdminChange();
     }
 
@@ -629,13 +651,18 @@ window.RDEV_CLOUD = (function () {
     CLOUD_URL,
     DB_VERSION,
     isConfigured,
-    getSavedPin,
-    setSavedPin,
-    clearSavedPin,
+    getSavedPin: getSavedPassword,
+    setSavedPin: setSavedPassword,
+    clearSavedPin: clearSession,
+    getSavedPassword,
+    setSavedPassword,
+    clearSession,
     getAdminUser,
+    getDisplayUser,
     setAdminUser,
     isAdmin,
-    verifyPin,
+    verifyPin: verifyCredentials,
+    verifyCredentials,
     logoutAdmin,
     openAuthModal,
     promptToggleAdmin,

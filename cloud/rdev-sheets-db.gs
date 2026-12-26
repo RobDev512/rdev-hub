@@ -6,7 +6,8 @@
  * INSTRUCCIONES:
  * 1. Abre tu proyecto de Google Apps Script vinculado a la hoja de ProyectMapG.
  * 2. Reemplaza el contenido de Code.gs con este archivo completo.
- * 3. Cambia DEFAULT_ADMIN_PIN abajo por tu PIN actual (o define ADMIN_PIN en
+ * 3. Cambia DEFAULT_ADMIN_USER y DEFAULT_ADMIN_PASSWORD abajo por tu usuario
+ *    y contraseña seguros (o define ADMIN_USER y ADMIN_PASSWORD en
  *    Configuración del proyecto -> Propiedades del script).
  * 4. Ve a "Implementar" -> "Administrar implementaciones" -> icono de lápiz
  *    -> Versión: "Nueva versión" -> "Implementar" (así conservas la misma URL /exec).
@@ -24,7 +25,8 @@
  */
 
 const DB_VERSION = 'rdev-db-v2';
-const DEFAULT_ADMIN_PIN = 'CAMBIA_ESTE_PIN_POR_TU_PIN_ACTUAL';
+const DEFAULT_ADMIN_USER = 'CAMBIA_ESTE_USUARIO';
+const DEFAULT_ADMIN_PASSWORD = 'CAMBIA_ESTA_CONTRASENA_SEGURA';
 const CHUNK_SIZE = 40000;
 
 const APP_SHEETS = {
@@ -33,12 +35,20 @@ const APP_SHEETS = {
   iatlas: 'IAtlas',
 };
 
-function getAdminPin() {
+function getAdminUser() {
   try {
-    const prop = PropertiesService.getScriptProperties().getProperty('ADMIN_PIN');
+    const prop = PropertiesService.getScriptProperties().getProperty('ADMIN_USER');
     if (prop && String(prop).trim()) return String(prop).trim();
   } catch (_) {}
-  return String(DEFAULT_ADMIN_PIN);
+  return String(DEFAULT_ADMIN_USER);
+}
+
+function getAdminPassword() {
+  try {
+    const prop = PropertiesService.getScriptProperties().getProperty('ADMIN_PASSWORD');
+    if (prop && String(prop).trim()) return String(prop).trim();
+  } catch (_) {}
+  return String(DEFAULT_ADMIN_PASSWORD);
 }
 
 function sanitizeAppId(raw) {
@@ -230,6 +240,7 @@ function doGet(e) {
       return jsonResponse({
         ok: true,
         version: DB_VERSION,
+        auth: 'user+password',
         sheets: ss.getSheets().map(function (s) { return s.getName(); }),
       });
     }
@@ -339,12 +350,29 @@ function doPost(e) {
     const rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
     const body = JSON.parse(rawBody);
 
-    const expectedPin = getAdminPin();
-    if (!expectedPin || String(body.pin || '') !== expectedPin) {
+    const expectedUser = getAdminUser();
+    const expectedPass = getAdminPassword();
+    const incomingUser = String(body.user || '').trim().toLowerCase();
+    const incomingPass = String(body.password !== undefined ? body.password : (body.pin || ''));
+    if (
+      !expectedUser ||
+      !expectedPass ||
+      incomingUser !== expectedUser.trim().toLowerCase() ||
+      incomingPass !== expectedPass
+    ) {
       return jsonResponse({
         ok: false,
         version: DB_VERSION,
-        error: 'PIN incorrecto',
+        authError: true,
+        error: 'Usuario o contraseña incorrectos',
+      });
+    }
+
+    if (body.action === 'login') {
+      return jsonResponse({
+        ok: true,
+        version: DB_VERSION,
+        user: expectedUser,
       });
     }
 

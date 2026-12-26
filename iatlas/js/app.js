@@ -1967,8 +1967,15 @@
       return;
     }
 
-    const pin = cloud.getSavedPin() || cloud.ensurePin('🔐 Ingresa tu PIN de administrador para guardar IAtlas en Sheets:');
-    if (!pin) return;
+    if (!isIAtlasAdmin()) {
+      if (typeof cloud.openAuthModal === 'function') {
+        cloud.openAuthModal(function (isAdmin) {
+          updateIAtlasAdminUI();
+          if (isAdmin) saveIAtlasToCloud();
+        });
+      }
+      return;
+    }
 
     setIAtlasCloudStatus('loading', '☁️ Guardando...');
     if (el.iatlasCloudSaveBtn) el.iatlasCloudSaveBtn.disabled = true;
@@ -1976,7 +1983,7 @@
 
     try {
       const payload = buildIAtlasCloudPayload();
-      const resp = await cloud.saveApp('iatlas', payload, pin);
+      const resp = await cloud.saveApp('iatlas', payload);
 
       if (resp && resp.legacyBackend) {
         setIAtlasCloudStatus('local', '⚠️ Actualiza Code.gs');

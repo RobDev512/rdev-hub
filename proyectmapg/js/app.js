@@ -366,14 +366,11 @@
         }
 
         // Pedir sesión Admin con el modal unificado si aún no está activa
-        let pin = window.PMG_CLOUD.getSavedPin();
-        if (!pin) {
+        if (!isPmgAdmin()) {
           if (window.RDEV_CLOUD && typeof window.RDEV_CLOUD.openAuthModal === 'function') {
             window.RDEV_CLOUD.openAuthModal((isAdmin) => syncAdminAccessUI(isAdmin));
-            return;
           }
-          pin = window.prompt('🔐 Ingresa tu PIN de administrador para guardar en la nube:');
-          if (!pin) return;
+          return;
         }
 
         el.btnSaveLabel.textContent = 'Subiendo...';
@@ -381,20 +378,19 @@
 
         try {
         const resp = await window.PMG_CLOUD.saveCloudState(
-            { hubTitle: state.hubTitle, projects: state.projects },
-            pin
+            { hubTitle: state.hubTitle, projects: state.projects }
         );
 
         if (resp && resp.ok) {
-            window.PMG_CLOUD.setSavedPin(pin);
             setUnsavedIndicator(false);
             UIAudio.save();
             el.btnSaveLabel.textContent = '☁️ Guardado';
             setTimeout(() => { el.btnSaveLabel.textContent = 'Guardar'; }, 2200);
             showToast('☁️ ¡Guardado en Google Sheets! Ya está actualizado para todos.');
         } else {
-            if (resp && String(resp.error).toLowerCase().includes('pin')) {
-            window.PMG_CLOUD.clearSavedPin();
+            if (resp && (resp.authError || /usuario|contraseña|pin/i.test(String(resp.error || '')))) {
+              window.PMG_CLOUD.clearSavedPin();
+              togglePortfolioMode(true, true);
             }
             el.btnSaveLabel.textContent = 'Guardar';
             showToast('❌ ' + (resp && resp.error ? resp.error : 'No se pudo guardar en la nube.'));

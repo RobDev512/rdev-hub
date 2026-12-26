@@ -2536,8 +2536,15 @@
       return;
     }
 
-    const pin = cloud.getSavedPin() || cloud.ensurePin('🔐 Ingresa tu PIN de administrador para guardar Ruleta en Sheets:');
-    if (!pin) return;
+    if (!isAdminMode()) {
+      if (typeof cloud.openAuthModal === 'function') {
+        cloud.openAuthModal((isAdmin) => {
+          updateAdminUI();
+          if (isAdmin) saveRuletaToCloud();
+        });
+      }
+      return;
+    }
 
     setCloudStatus('syncing', '☁️ Guardando...');
     if (el.ruletaCloudSaveBtn) el.ruletaCloudSaveBtn.disabled = true;
@@ -2547,7 +2554,7 @@
         presets: state.presets,
         activeConfig: STORAGE.buildConfigSnapshot(state, state.appTitle),
       };
-      const resp = await cloud.saveApp('ruleta', payload, pin);
+      const resp = await cloud.saveApp('ruleta', payload);
 
       if (resp && resp.legacyBackend) {
         setCloudStatus('warn', '⚠️ Actualiza Code.gs');
