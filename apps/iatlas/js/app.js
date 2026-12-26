@@ -1585,11 +1585,6 @@
     if (el.sourcesModalClose) {
       el.sourcesModalClose.addEventListener('click', function () { el.sourcesModal.classList.add('hidden'); });
     }
-    if (el.sourcesModal) {
-      el.sourcesModal.addEventListener('click', function (e) {
-        if (e.target === el.sourcesModal) el.sourcesModal.classList.add('hidden');
-      });
-    }
 
     if (el.saveSourcesBtn) {
       el.saveSourcesBtn.addEventListener('click', function () {
@@ -1730,15 +1725,9 @@
 
     if (el.detailModal) {
       el.detailModal.addEventListener('click', function (e) {
-        if (e.target === el.detailModal || e.target.closest('[data-close-detail]')) {
+        if (e.target.closest('[data-close-detail]')) {
           el.detailModal.classList.add('hidden');
         }
-      });
-    }
-
-    if (el.compareModal) {
-      el.compareModal.addEventListener('click', function (e) {
-        if (e.target === el.compareModal) el.compareModal.classList.add('hidden');
       });
     }
 

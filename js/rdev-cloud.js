@@ -251,9 +251,6 @@ window.RDEV_CLOUD = (function () {
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
     modal.setAttribute('aria-label', 'Sesión de administrador RDev Hub');
-    modal.addEventListener('click', function (e) {
-      if (e.target === modal) closeAuthModal();
-    });
     document.body.appendChild(modal);
 
     if (!authKeyListenerBound) {

@@ -2202,9 +2202,6 @@
 
     // Modal Campeón
     el.championCloseX.addEventListener('click', closeChampionModal);
-    el.championModal.addEventListener('click', function (e) {
-      if (e.target === el.championModal) closeChampionModal();
-    });
     el.modalChampWhatsapp.addEventListener('click', copyBracket);
     el.modalChampExcel.addEventListener('click', exportBracket);
     el.modalChampReset.addEventListener('click', function () {
@@ -2215,9 +2212,6 @@
     // Modal Guardados / JSON / Nube
     el.openPresetsBtn.addEventListener('click', openPresetsModal);
     el.presetsCloseX.addEventListener('click', closePresetsModal);
-    el.presetsModal.addEventListener('click', function (e) {
-      if (e.target === el.presetsModal) closePresetsModal();
-    });
 
     el.savePresetForm.addEventListener('submit', function (e) {
       e.preventDefault();

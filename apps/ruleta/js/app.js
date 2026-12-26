@@ -2639,9 +2639,6 @@
     // Ruletas Guardadas / JSON
     el.openPresetsBtn.addEventListener('click', openPresetsModal);
     el.presetsCloseX.addEventListener('click', closePresetsModal);
-    el.presetsModal.addEventListener('click', (e) => {
-      if (e.target === el.presetsModal) closePresetsModal();
-    });
     el.savePresetForm.addEventListener('submit', (e) => {
       e.preventDefault();
       saveCurrentAsPreset(el.presetNameInput.value);
@@ -2677,9 +2674,6 @@
     // Modal Pre-Giro
     el.preSpinCloseX.addEventListener('click', closePreSpinModal);
     el.preSpinCancelBtn.addEventListener('click', closePreSpinModal);
-    el.preSpinModal.addEventListener('click', (e) => {
-      if (e.target === el.preSpinModal) closePreSpinModal();
-    });
     el.preSpinList.addEventListener('change', (e) => {
       const toggle = e.target.closest('[data-prespin-toggle]');
       if (!toggle) return;
@@ -2933,15 +2927,9 @@
     el.modalPrimaryBtn.addEventListener('click', () => applyPendingRemovals(true));
     el.modalKeepBtn.addEventListener('click', () => applyPendingRemovals(false));
     el.modalCloseX.addEventListener('click', () => applyPendingRemovals(true));
-    el.resultModal.addEventListener('click', (e) => {
-      if (e.target === el.resultModal) applyPendingRemovals(true);
-    });
 
     // Modal 2: Sorteo Completo
     el.completeCloseX.addEventListener('click', closeCompleteModal);
-    el.completeModal.addEventListener('click', (e) => {
-      if (e.target === el.completeModal) closeCompleteModal();
-    });
     el.completeCopyBtn.addEventListener('click', () => copyResultsToClipboard(el.completeCopyLabel));
     el.completeExcelBtn.addEventListener('click', handleExportExcel);
     el.completeNewGameBtn.addEventListener('click', startNewDraw);

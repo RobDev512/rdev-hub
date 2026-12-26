@@ -339,9 +339,6 @@ window.BRACKETS_ROOMS = (function () {
     modal.className = 'br-org-backdrop is-hidden';
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
-    modal.addEventListener('click', function (e) {
-      if (e.target === modal) closeOrgModal();
-    });
     if (!keyBound) {
       keyBound = true;
       document.addEventListener('keydown', function (e) {

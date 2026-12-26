@@ -1029,7 +1029,6 @@
     });
 
     el.detailCloseX.addEventListener('click', closeDetailModal);
-    el.detailModal.addEventListener('click', (e) => { if (e.target === el.detailModal) closeDetailModal(); });
     el.detailQuickStatus.addEventListener('change', (e) => {
       if (!state.activeDetailId) return;
       moveProjectStatus(state.activeDetailId, e.target.value);
@@ -1079,16 +1078,10 @@
 
     el.editorCloseX.addEventListener('click', closeEditorModal);
     el.editorCancelBtn.addEventListener('click', closeEditorModal);
-    el.editorModal.addEventListener('click', (e) => { if (e.target === el.editorModal) closeEditorModal(); });
     el.formProgress.addEventListener('input', (e) => { el.formProgressVal.textContent = `${e.target.value}%`; });
 
     if (el.btnOpenIconPicker) el.btnOpenIconPicker.addEventListener('click', openIconPickerModal);
     if (el.iconPickerCloseX) el.iconPickerCloseX.addEventListener('click', closeIconPickerModal);
-    if (el.iconPickerModal) {
-      el.iconPickerModal.addEventListener('click', (e) => {
-        if (e.target === el.iconPickerModal) closeIconPickerModal();
-      });
-    }
     if (el.iconPickerSearch) {
       el.iconPickerSearch.addEventListener('input', (e) => {
         iconPickerState.search = e.target.value;
@@ -1150,7 +1143,6 @@
     });
 
     el.dataCloseX.addEventListener('click', closeDataModal);
-    el.dataModal.addEventListener('click', (e) => { if (e.target === el.dataModal) closeDataModal(); });
     el.btnDownloadDataJs.addEventListener('click', downloadUpdatedDataJs);
     el.btnCopyDataJs.addEventListener('click', copyUpdatedDataJs);
     el.btnExportJson.addEventListener('click', exportJSON);
