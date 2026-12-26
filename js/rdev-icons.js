@@ -378,9 +378,319 @@ window.RDEV_ICONS = (function () {
     boot();
   }
 
+  // =========================================================================
+  // GALERIA EXTENDIDA LUCIDE (1,500+ ICONOS SVG CON RESPALDO OFFLINE)
+  // =========================================================================
+  const GALLERY_CATEGORIES = [
+    'Todos',
+    'Destacados',
+    'Código y Tech',
+    'Diseño y Media',
+    'Juegos y Audio',
+    'Ciencia y 3D',
+    'Interfaz y Datos',
+    'General',
+  ];
+
+  const FEATURED_SET = {
+    'rocket': 1, 'globe': 1, 'map': 1, 'wheel': 1, 'cpu': 1, 'bot': 1,
+    'sparkles': 1, 'zap': 1, 'flame': 1, 'trophy': 1, 'gamepad-2': 1,
+    'gamepad': 1, 'compass': 1, 'layers': 1, 'code': 1, 'terminal': 1,
+    'database': 1, 'cloud': 1, 'shield': 1, 'lock': 1, 'key': 1,
+    'music': 1, 'headphones': 1, 'palette': 1, 'cube': 1, 'box': 1,
+    'atom': 1, 'flask-conical': 1, 'orbit': 1, 'bar-chart-3': 1,
+    'trending-up': 1, 'brain': 1, 'dice-5': 1, 'target': 1, 'wrench': 1,
+    'lightbulb': 1, 'star': 1, 'heart': 1, 'film': 1, 'camera': 1,
+    'smartphone': 1, 'monitor': 1, 'laptop': 1, 'plug': 1, 'folder': 1,
+    'book-open': 1, 'network': 1, 'sliders-horizontal': 1,
+  };
+
+  const SPANISH_ALIASES = {
+    'rocket': 'cohete lanzar publicado inicio espacio',
+    'globe': 'mundo web internet global sitio atlas',
+    'map': 'mapa ruta roadmap proyecto hub',
+    'wheel': 'ruleta rueda giro sorteo',
+    'compass': 'brujula laberinto navegacion camino algoritmo',
+    'orbit': 'orbita planeta sistema solar fisica espacio',
+    'network': 'red grafo nodos interconexion mapa',
+    'cpu': 'procesador chip ia cerebro tecnologia',
+    'bot': 'robot ia asistente agente automatizacion',
+    'brain': 'cerebro mente ia inteligencia aprendizaje',
+    'code': 'codigo programacion desarrollo html js',
+    'terminal': 'consola comandos shell cli',
+    'database': 'base datos bd sheets sql almacenamiento',
+    'cloud': 'nube sync sheets respaldo servidor',
+    'server': 'servidor backend hosting api',
+    'shield': 'escudo seguridad cifrado admin proteccion',
+    'lock': 'candado bloqueo seguridad privado',
+    'key': 'llave acceso clave password login',
+    'user': 'usuario perfil persona cuenta admin',
+    'users': 'usuarios equipo grupo comunidad',
+    'star': 'estrella favorito media prioridad destacado',
+    'flame': 'fuego alta prioridad caliente popular',
+    'zap': 'rayo rapido energia desarrollo reflejos',
+    'sparkles': 'brillo magia ia nuevo destacado',
+    'lightbulb': 'idea foco bombilla creatividad',
+    'trophy': 'trofeo torneo ganador premio competencia',
+    'target': 'objetivo meta punteria precision',
+    'gamepad': 'juego control mando arcade consola',
+    'dice': 'dado azar suerte 3d mesa',
+    'music': 'musica audio sonido nota cancion',
+    'headphones': 'audifonos musica focus podcast ambiente',
+    'volume': 'volumen sonido audio altavoz bocina',
+    'mic': 'microfono voz grabar audio',
+    'radio': 'radio senal transmision vivo radar',
+    'piano': 'piano teclado musica sintetizador',
+    'palette': 'paleta color diseno arte pintura',
+    'brush': 'pincel dibujo arte limpiar diseno',
+    'pen': 'lapiz pluma editar dibujar firma',
+    'camera': 'camara foto imagen captura',
+    'video': 'video pelicula clip grabacion',
+    'film': 'cine video edicion montaje',
+    'clapper': 'claqueta video cine edicion',
+    'image': 'imagen foto galeria png',
+    'layers': 'capas pila tier list orden estructura',
+    'box': 'caja cubo 3d paquete blender',
+    'cube': 'cubo 3d blender geometria malla',
+    'atom': 'atomo ciencia fisica quimica energia',
+    'flask': 'matraz laboratorio ciencia experimento quimica',
+    'dna': 'adn biologia vida conway evolucion',
+    'waves': 'ondas fluido agua plasma sonido',
+    'swirl': 'espiral caos vortice remolino',
+    'tree': 'arbol binario grafo naturaleza datos',
+    'bird': 'ave pajaro parvada boids',
+    'chart': 'grafico estadistica metricas datos analytics',
+    'trending': 'tendencia crecimiento ranking ordenamiento',
+    'bar': 'barras grafico estadistica ranking',
+    'sliders': 'controles mezclador ajustes consola ecualizador',
+    'wrench': 'llave herramienta ajuste reparacion dev',
+    'settings': 'engrane configuracion ajustes opciones',
+    'plug': 'enchufe conector compuerta logica electronica api',
+    'laptop': 'laptop computadora codigo escritorio app',
+    'monitor': 'pantalla monitor escritorio pc',
+    'smartphone': 'celular telefono movil qr app',
+    'qr': 'codigo qr escaner enlace',
+    'folder': 'carpeta archivos proyectos directorio',
+    'file': 'archivo documento nota texto json',
+    'book': 'libro notas estudio conocimiento wiki',
+    'calendar': 'calendario fecha meta agenda',
+    'clock': 'reloj tiempo cronometro pomodoro',
+    'timer': 'temporizador cronometro pomodoro',
+    'hourglass': 'reloj arena tiempo espera fisica',
+    'search': 'buscar lupa filtro explorar',
+    'link': 'enlace link url compartir',
+    'download': 'descargar exportar guardar',
+    'upload': 'subir importar cargar',
+    'save': 'guardar respaldo disco',
+    'trash': 'basura eliminar borrar limpiar',
+    'heart': 'corazon me gusta salud favorito',
+    'home': 'inicio casa portal hub',
+    'sun': 'sol luz tema dia',
+    'moon': 'luna noche tema oscuro',
+    'eye': 'ojo vista mostrar portafolio',
+    'check': 'check listo completado tarea aprobado',
+    'pin': 'chincheta pendiente fijar',
+    'flag': 'bandera meta hito torneo',
+    'award': 'medalla premio logro',
+    'crown': 'corona rey top lider primero',
+    'gauge': 'medidor velocidad rendimiento benchmark',
+    'activity': 'actividad pulso senal monitor vivo',
+    'wifi': 'wifi conexion red internet',
+    'bluetooth': 'bluetooth inalambrico dispositivo',
+    'battery': 'bateria energia carga',
+    'mail': 'correo email mensaje contacto',
+    'message': 'mensaje chat conversacion asistente',
+    'bell': 'campana notificacion alerta',
+    'gift': 'regalo premio sorpresa',
+    'shopping': 'tienda compras carrito',
+    'wallet': 'cartera dinero presupuesto pago',
+    'map-pin': 'ubicacion pin lugar mapa',
+  };
+
+  let cachedLucideByKebab = null;
+  let cachedGalleryCatalog = null;
+
+  function escapeAttr(val) {
+    return String(val == null ? '' : val)
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function pascalToKebab(name) {
+    return String(name || '')
+      .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+      .replace(/([A-Z])([A-Z][a-z])/g, '$1-$2')
+      .replace(/([a-zA-Z])([0-9])/g, '$1-$2')
+      .toLowerCase();
+  }
+
+  function getLucideIndex() {
+    const lib = window.lucide && window.lucide.icons;
+    if (!lib || typeof lib !== 'object') return null;
+    if (cachedLucideByKebab) return cachedLucideByKebab;
+    cachedLucideByKebab = Object.create(null);
+    const keys = Object.keys(lib);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      const kebab = pascalToKebab(k);
+      if (!cachedLucideByKebab[kebab]) {
+        cachedLucideByKebab[kebab] = lib[k];
+      }
+      if (!cachedLucideByKebab[k.toLowerCase()]) {
+        cachedLucideByKebab[k.toLowerCase()] = lib[k];
+      }
+    }
+    return cachedLucideByKebab;
+  }
+
+  function serializeChildren(list) {
+    if (!Array.isArray(list)) return '';
+    let out = '';
+    for (let i = 0; i < list.length; i++) {
+      const entry = list[i];
+      if (!Array.isArray(entry) || !entry[0]) continue;
+      const tag = String(entry[0]);
+      const attrs = entry[1] && typeof entry[1] === 'object' ? entry[1] : {};
+      let attrStr = '';
+      const attrKeys = Object.keys(attrs);
+      for (let j = 0; j < attrKeys.length; j++) {
+        const ak = attrKeys[j];
+        if (ak === 'key') continue;
+        attrStr += ' ' + ak + '="' + escapeAttr(attrs[ak]) + '"';
+      }
+      if (Array.isArray(entry[2]) && entry[2].length) {
+        out += '<' + tag + attrStr + '>' + serializeChildren(entry[2]) + '</' + tag + '>';
+      } else {
+        out += '<' + tag + attrStr + '/>';
+      }
+    }
+    return out;
+  }
+
+  function renderLucideNode(iconDef, extraClass) {
+    if (!Array.isArray(iconDef) || !iconDef.length) return '';
+    let children = iconDef;
+    if (typeof iconDef[0] === 'string' && iconDef[0] === 'svg' && Array.isArray(iconDef[2])) {
+      children = iconDef[2];
+    }
+    const inner = serializeChildren(children);
+    if (!inner) return '';
+    const cls = extraClass ? 'rdev-ico ' + extraClass : 'rdev-ico';
+    return (
+      '<svg class="' + cls + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+      'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      inner +
+      '</svg>'
+    );
+  }
+
+  function renderIcon(value, extraClass) {
+    const raw = String(value || '').trim();
+    if (!raw) return svg('rocket', extraClass);
+
+    let name = raw;
+    if (raw.indexOf('ico:') === 0) {
+      name = raw.slice(4).trim().toLowerCase();
+    } else if (EMOJI_MAP[raw]) {
+      return svg(EMOJI_MAP[raw], extraClass);
+    }
+
+    if (ICONS[name]) {
+      return svg(name, extraClass);
+    }
+
+    const lucideIdx = getLucideIndex();
+    if (lucideIdx) {
+      const def = lucideIdx[name] || lucideIdx[name.replace(/-/g, '')];
+      if (def) {
+        const rendered = renderLucideNode(def, extraClass);
+        if (rendered) return rendered;
+      }
+    }
+
+    return svg('rocket', extraClass);
+  }
+
+  function classifyIcon(kebab) {
+    if (/(code|terminal|cpu|chip|bot|brain|database|server|cloud|wifi|bluetooth|bug|git|binary|braces|brackets|laptop|monitor|smartphone|tablet|hard-drive|usb|plug|circuit|qr|webhook|network|router|cable|battery|power|keyboard|mouse)/.test(kebab)) {
+      return 'Código y Tech';
+    }
+    if (/(palette|brush|pen|pencil|eraser|camera|video|film|clapper|image|frame|aperture|layers|layout|grid|crop|ruler|scissors|eye|wand|paint|pipette|type|font|figma|sparkles)/.test(kebab)) {
+      return 'Diseño y Media';
+    }
+    if (/(game|dice|music|audio|headphone|mic|volume|speaker|radio|disc|guitar|drum|piano|trophy|medal|award|crown|target|sword|shield|swords|flag|ticket|puzzle|joystick|club|spade|diamond|heart)/.test(kebab)) {
+      return 'Juegos y Audio';
+    }
+    if (/(atom|flask|test-tube|microscope|dna|orbit|planet|rocket|compass|telescope|magnet|wave|flame|droplet|snowflake|sun|moon|wind|zap|bolt|tree|leaf|sprout|flower|bird|fish|bug|box|cube|hexagon|octagon|triangle|pentagon|prism)/.test(kebab)) {
+      return 'Ciencia y 3D';
+    }
+    if (/(chart|bar|line|pie|trending|activity|gauge|calendar|clock|timer|alarm|hourglass|check|circle|square|arrow|chevron|search|filter|sliders|settings|wrench|hammer|lock|unlock|key|user|users|mail|message|bell|folder|file|book|bookmark|clipboard|list|table|tag|hash|link|share|download|upload|save|trash)/.test(kebab)) {
+      return 'Interfaz y Datos';
+    }
+    return 'General';
+  }
+
+  function buildAliases(kebab) {
+    const parts = [kebab.replace(/-/g, ' ')];
+    const keys = Object.keys(SPANISH_ALIASES);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (kebab === k || kebab.indexOf(k) !== -1) {
+        parts.push(SPANISH_ALIASES[k]);
+      }
+    }
+    return parts.join(' ').toLowerCase();
+  }
+
+  function getGalleryCatalog() {
+    const lucideIdx = getLucideIndex();
+    const hasLucide = Boolean(lucideIdx);
+    if (cachedGalleryCatalog && cachedGalleryCatalog._hasLucide === hasLucide) {
+      return cachedGalleryCatalog;
+    }
+
+    const seen = Object.create(null);
+    const items = [];
+
+    function pushName(kebab) {
+      if (!kebab || seen[kebab]) return;
+      if (kebab.indexOf('dot-') === 0 || kebab.indexOf('medal-') === 0) return;
+      seen[kebab] = 1;
+      items.push({
+        id: 'ico:' + kebab,
+        name: kebab,
+        category: classifyIcon(kebab),
+        featured: Boolean(FEATURED_SET[kebab]),
+        searchText: buildAliases(kebab),
+      });
+    }
+
+    Object.keys(FEATURED_SET).forEach(pushName);
+    if (hasLucide && window.lucide && window.lucide.icons) {
+      const lucideKeys = Object.keys(window.lucide.icons);
+      for (let i = 0; i < lucideKeys.length; i++) {
+        pushName(pascalToKebab(lucideKeys[i]));
+      }
+    }
+    Object.keys(ICONS).forEach(pushName);
+
+    const catalog = {
+      total: items.length,
+      categories: GALLERY_CATEGORIES,
+      items: items,
+      _hasLucide: hasLucide,
+    };
+    cachedGalleryCatalog = catalog;
+    return catalog;
+  }
+
   return {
     svg: svg,
     fromEmoji: fromEmoji,
+    renderIcon: renderIcon,
+    getGalleryCatalog: getGalleryCatalog,
     scan: scan,
     ICONS: ICONS,
   };

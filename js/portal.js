@@ -20,6 +20,13 @@
   let allProjects = [];
   let searchQuery = '';
 
+  function renderProjIconHtml(val, cls = 'w-5 h-5') {
+    if (window.RDEV_ICONS && typeof window.RDEV_ICONS.renderIcon === 'function') {
+      return window.RDEV_ICONS.renderIcon(val, cls);
+    }
+    return escapeHtml(val || '');
+  }
+
   function escapeHtml(str) {
     return String(str == null ? '' : str)
       .replace(/&/g, '&amp;')
@@ -180,7 +187,7 @@
 
             <div class="space-y-3">
               <div class="flex items-start justify-between gap-2">
-                <span class="w-12 h-12 rounded-2xl bg-slate-950/90 border border-slate-800 flex items-center justify-center text-2xl shrink-0">${escapeHtml(proj.emoji || '🚀')}</span>
+                <span class="w-12 h-12 rounded-2xl bg-slate-950/90 border border-slate-800 flex items-center justify-center text-cyan-300 shrink-0">${renderProjIconHtml(proj.emoji, 'w-6 h-6')}</span>
                 ${badgeHtml}
               </div>
 
@@ -227,7 +234,7 @@
             <div class="space-y-2.5">
               <div class="flex items-start justify-between gap-2">
                 <div class="flex items-center gap-2.5 min-w-0">
-                  <span class="w-10 h-10 rounded-xl bg-slate-950/90 border border-slate-800 flex items-center justify-center text-xl shrink-0">${escapeHtml(proj.emoji || '📌')}</span>
+                  <span class="w-10 h-10 rounded-xl bg-slate-950/90 border border-slate-800 flex items-center justify-center text-indigo-300 shrink-0">${renderProjIconHtml(proj.emoji, 'w-5 h-5')}</span>
                   <div class="min-w-0">
                     <h3 class="text-sm font-extrabold text-white truncate">${escapeHtml(proj.title)}</h3>
                     <p class="text-[11px] text-slate-400">${escapeHtml(proj.category || '')} · Meta: ${escapeHtml(proj.targetDate || 'Pronto')}</p>

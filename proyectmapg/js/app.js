@@ -99,6 +99,16 @@
     projectForm: document.getElementById('project-form'),
     formId: document.getElementById('form-id'),
     formEmoji: document.getElementById('form-emoji'),
+    btnOpenIconPicker: document.getElementById('btn-open-icon-picker'),
+    formIconPreview: document.getElementById('form-icon-preview'),
+    iconPickerModal: document.getElementById('icon-picker-modal'),
+    iconPickerCloseX: document.getElementById('icon-picker-close-x'),
+    iconPickerCount: document.getElementById('icon-picker-count'),
+    iconPickerSearch: document.getElementById('icon-picker-search'),
+    iconPickerCats: document.getElementById('icon-picker-cats'),
+    iconPickerGrid: document.getElementById('icon-picker-grid'),
+    iconPickerShowing: document.getElementById('icon-picker-showing'),
+    iconPickerLoadMore: document.getElementById('icon-picker-load-more'),
     formTitle: document.getElementById('form-title'),
     formStatus: document.getElementById('form-status'),
     formCategory: document.getElementById('form-category'),
@@ -124,6 +134,97 @@
     btnCopySummary: document.getElementById('btn-copy-summary'),
     btnResetDefaults: document.getElementById('btn-reset-defaults'),
   };
+
+  function renderProjIconHtml(val, cls = 'w-5 h-5') {
+    if (window.RDEV_ICONS && typeof window.RDEV_ICONS.renderIcon === 'function') {
+      return window.RDEV_ICONS.renderIcon(val, cls);
+    }
+    return escapeHtml(val || '');
+  }
+
+  function setEditorIcon(val) {
+    const clean = String(val || 'ico:rocket').trim() || 'ico:rocket';
+    if (el.formEmoji) el.formEmoji.value = clean;
+    if (el.formIconPreview) el.formIconPreview.innerHTML = renderProjIconHtml(clean, 'w-5 h-5 text-cyan-300');
+  }
+
+  const iconPickerState = {
+    category: 'Todos',
+    search: '',
+    limit: 120,
+  };
+
+  function renderIconPickerCats() {
+    if (!el.iconPickerCats || !window.RDEV_ICONS || typeof window.RDEV_ICONS.getGalleryCatalog !== 'function') return;
+    const catalog = window.RDEV_ICONS.getGalleryCatalog();
+    el.iconPickerCats.innerHTML = catalog.categories
+      .map((cat) => {
+        const active = iconPickerState.category === cat;
+        return `<button type="button" data-icon-cat="${escapeHtml(cat)}" class="px-2.5 py-1 rounded-full text-[11px] font-bold transition border ${active ? 'bg-cyan-500/20 border-cyan-400/55 text-cyan-200' : 'bg-slate-900/80 border-slate-700/70 text-slate-400 hover:text-white'}">${escapeHtml(cat)}</button>`;
+      })
+      .join('');
+  }
+
+  function renderIconPickerGrid(resetLimit = false) {
+    if (!el.iconPickerGrid || !window.RDEV_ICONS || typeof window.RDEV_ICONS.getGalleryCatalog !== 'function') return;
+    if (resetLimit) iconPickerState.limit = 120;
+    const catalog = window.RDEV_ICONS.getGalleryCatalog();
+    const q = iconPickerState.search.trim().toLowerCase();
+    const currentVal = (el.formEmoji && el.formEmoji.value) || 'ico:rocket';
+
+    const filtered = catalog.items.filter((item) => {
+      if (iconPickerState.category === 'Destacados' && !item.featured) return false;
+      if (
+        iconPickerState.category !== 'Todos' &&
+        iconPickerState.category !== 'Destacados' &&
+        item.category !== iconPickerState.category
+      ) {
+        return false;
+      }
+      if (q && item.searchText.indexOf(q) === -1) return false;
+      return true;
+    });
+
+    if (el.iconPickerCount) el.iconPickerCount.textContent = `${catalog.total} SVG`;
+
+    const slice = filtered.slice(0, iconPickerState.limit);
+    if (!slice.length) {
+      el.iconPickerGrid.innerHTML = '<p class="col-span-full py-10 text-center text-xs text-slate-400">No encontramos iconos con esa búsqueda.</p>';
+    } else {
+      el.iconPickerGrid.innerHTML = slice
+        .map((item) => {
+          const isSelected = currentVal === item.id;
+          return `<button type="button" data-pick-icon="${escapeHtml(item.id)}" title="${escapeHtml(item.name)}" class="aspect-square rounded-xl border flex items-center justify-center transition active:scale-90 ${isSelected ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200 ring-1 ring-cyan-400/50' : 'bg-slate-900/75 border-slate-800 text-slate-300 hover:bg-slate-800 hover:border-cyan-400/45 hover:text-cyan-200'}">${renderProjIconHtml(item.id, 'w-5 h-5')}</button>`;
+        })
+        .join('');
+    }
+
+    if (el.iconPickerShowing) {
+      el.iconPickerShowing.textContent = `Mostrando ${slice.length} de ${filtered.length} iconos`;
+    }
+    if (el.iconPickerLoadMore) {
+      el.iconPickerLoadMore.classList.toggle('hidden', filtered.length <= slice.length);
+    }
+  }
+
+  function openIconPickerModal() {
+    if (!el.iconPickerModal) return;
+    iconPickerState.category = 'Todos';
+    iconPickerState.search = '';
+    iconPickerState.limit = 120;
+    if (el.iconPickerSearch) el.iconPickerSearch.value = '';
+    renderIconPickerCats();
+    renderIconPickerGrid(true);
+    el.iconPickerModal.classList.remove('hidden');
+    el.iconPickerModal.classList.add('flex');
+    setTimeout(() => { if (el.iconPickerSearch) el.iconPickerSearch.focus(); }, 60);
+  }
+
+  function closeIconPickerModal() {
+    if (!el.iconPickerModal) return;
+    el.iconPickerModal.classList.add('hidden');
+    el.iconPickerModal.classList.remove('flex');
+  }
 
   function cloneDeep(obj) {
     return JSON.parse(JSON.stringify(obj));
@@ -459,7 +560,8 @@
       lines.push(`${meta.emoji} *${meta.label} (${items.length}):*`);
       items.forEach((p) => {
         const pct = getProjectProgress(p);
-        lines.push(`• ${p.emoji || '🚀'} *${p.title}* (${p.version || 'v1.0'} · ${pct}%)${p.url ? ` — ${p.url}` : ''}`);
+        const prefix = p.emoji && !String(p.emoji).startsWith('ico:') ? `${p.emoji} ` : '';
+        lines.push(`• ${prefix}*${p.title}* (${p.version || 'v1.0'} · ${pct}%)${p.url ? ` — ${p.url}` : ''}`);
       });
       lines.push('');
     });
@@ -520,7 +622,7 @@
       <article ${dragAttr} data-project-id="${escapeHtml(proj.id)}" class="kanban-card group cursor-pointer p-3.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800/95 border border-slate-800/90 hover:border-cyan-400/45 shadow-lg flex flex-col gap-2.5">
         <div class="flex items-start justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
-            <span class="w-9 h-9 rounded-xl bg-slate-950/90 border border-slate-800 flex items-center justify-center text-lg shrink-0">${escapeHtml(proj.emoji || '🚀')}</span>
+            <span class="w-9 h-9 rounded-xl bg-slate-950/90 border border-slate-800 flex items-center justify-center text-cyan-300 shrink-0">${renderProjIconHtml(proj.emoji, 'w-5 h-5')}</span>
             <div class="min-w-0">
               <h3 class="text-xs sm:text-sm font-extrabold text-white group-hover:text-cyan-200 transition leading-snug truncate">${escapeHtml(proj.title)}</h3>
               <div class="flex items-center gap-1.5 mt-0.5">
@@ -606,7 +708,7 @@
               <article data-project-id="${escapeHtml(proj.id)}" class="glass-card cursor-pointer hover:border-cyan-400/45 rounded-2xl p-4 transition flex flex-col gap-2.5">
                 <div class="flex items-start justify-between gap-2">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-2xl shrink-0">${escapeHtml(proj.emoji || '🚀')}</span>
+                    <span class="w-10 h-10 rounded-xl bg-slate-950/90 border border-slate-800 flex items-center justify-center text-cyan-300 shrink-0">${renderProjIconHtml(proj.emoji, 'w-6 h-6')}</span>
                     <div class="min-w-0">
                       <h3 class="text-sm font-black text-white truncate">${escapeHtml(proj.title)}</h3>
                       <p class="text-[11px] text-slate-400">${escapeHtml(proj.version || 'v1.0')} · Meta: ${escapeHtml(proj.targetDate || 'Pendiente')}</p>
@@ -641,7 +743,7 @@
           <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${sMeta.accentGrad}"></div>
           <div class="space-y-3">
             <div class="flex items-start justify-between gap-2">
-              <span class="w-11 h-11 rounded-2xl bg-slate-950/90 border border-slate-800 flex items-center justify-center text-2xl shrink-0">${escapeHtml(proj.emoji || '🚀')}</span>
+              <span class="w-11 h-11 rounded-2xl bg-slate-950/90 border border-slate-800 flex items-center justify-center text-cyan-300 shrink-0">${renderProjIconHtml(proj.emoji, 'w-6 h-6')}</span>
               <span class="text-[10px] font-extrabold px-2.5 py-1 rounded-full ${sMeta.badgeClass}">${sMeta.emoji} ${sMeta.label}</span>
             </div>
             <div>
@@ -716,7 +818,7 @@
     const pct = getProjectProgress(proj);
 
     el.detailAccentBar.className = `absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r ${sMeta.accentGrad}`;
-    el.detailEmoji.textContent = proj.emoji || '🚀';
+    el.detailEmoji.innerHTML = renderProjIconHtml(proj.emoji, 'w-6 h-6 text-cyan-300');
     el.detailStatusBadge.textContent = `${sMeta.emoji} ${sMeta.label}`;
     el.detailStatusBadge.className = `text-[10px] font-extrabold px-2 py-0.5 rounded-full ${sMeta.badgeClass}`;
     el.detailVersionBadge.textContent = proj.version || 'v1.0';
@@ -776,7 +878,7 @@
     const proj = projectId ? state.projects.find((p) => p.id === projectId) : null;
     el.editorHeading.textContent = proj ? 'Editar Proyecto' : 'Nuevo Proyecto';
     el.formId.value = proj ? proj.id : '';
-    el.formEmoji.value = proj ? proj.emoji || '🚀' : '🚀';
+    setEditorIcon(proj ? proj.emoji || 'ico:rocket' : 'ico:rocket');
     el.formTitle.value = proj ? proj.title : '';
     el.formStatus.value = proj ? proj.status : 'pending';
     el.formCategory.value = proj ? proj.category : 'Herramienta';
@@ -980,13 +1082,51 @@
     el.editorModal.addEventListener('click', (e) => { if (e.target === el.editorModal) closeEditorModal(); });
     el.formProgress.addEventListener('input', (e) => { el.formProgressVal.textContent = `${e.target.value}%`; });
 
+    if (el.btnOpenIconPicker) el.btnOpenIconPicker.addEventListener('click', openIconPickerModal);
+    if (el.iconPickerCloseX) el.iconPickerCloseX.addEventListener('click', closeIconPickerModal);
+    if (el.iconPickerModal) {
+      el.iconPickerModal.addEventListener('click', (e) => {
+        if (e.target === el.iconPickerModal) closeIconPickerModal();
+      });
+    }
+    if (el.iconPickerSearch) {
+      el.iconPickerSearch.addEventListener('input', (e) => {
+        iconPickerState.search = e.target.value;
+        renderIconPickerGrid(true);
+      });
+    }
+    if (el.iconPickerCats) {
+      el.iconPickerCats.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-icon-cat]');
+        if (!btn) return;
+        iconPickerState.category = btn.getAttribute('data-icon-cat');
+        renderIconPickerCats();
+        renderIconPickerGrid(true);
+      });
+    }
+    if (el.iconPickerGrid) {
+      el.iconPickerGrid.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pick-icon]');
+        if (!btn) return;
+        setEditorIcon(btn.getAttribute('data-pick-icon'));
+        closeIconPickerModal();
+        UIAudio.click();
+      });
+    }
+    if (el.iconPickerLoadMore) {
+      el.iconPickerLoadMore.addEventListener('click', () => {
+        iconPickerState.limit += 120;
+        renderIconPickerGrid(false);
+      });
+    }
+
     el.projectForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const title = el.formTitle.value.trim();
       if (!title) return;
       const id = el.formId.value.trim();
       const data = {
-        emoji: el.formEmoji.value.trim() || '🚀',
+        emoji: el.formEmoji.value.trim() || 'ico:rocket',
         title,
         status: el.formStatus.value,
         category: el.formCategory.value,
@@ -1032,7 +1172,8 @@
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        if (!el.editorModal.classList.contains('hidden')) closeEditorModal();
+        if (el.iconPickerModal && !el.iconPickerModal.classList.contains('hidden')) closeIconPickerModal();
+        else if (!el.editorModal.classList.contains('hidden')) closeEditorModal();
         else if (!el.detailModal.classList.contains('hidden')) closeDetailModal();
         else if (!el.dataModal.classList.contains('hidden')) closeDataModal();
       }
